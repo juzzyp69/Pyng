@@ -711,7 +711,7 @@ fun LinkCard(url: String, me: Boolean, modifier: Modifier = Modifier, onLong: ((
 private fun LinkText(text: String, size: Float, color: Color, weight: FontWeight) {
     // Web links, and street addresses (they open in your maps app).
     val links = remember(text) {
-        val web = Regex("https?://[^\\s]+").findAll(text).map { it.range to it.value }.toList()
+        val web = WebLinks.find(text)
         val places = AddressRx.findAll(text).filter { a -> web.none { it.first.first <= a.range.last && a.range.first <= it.first.last } }
             .map { it.range to "geo:0,0?q=" + android.net.Uri.encode(it.value) }
         (web + places).sortedBy { it.first.first }

@@ -273,11 +273,14 @@ private fun transition(forward: Boolean, mo: com.jpetrydesign.pyng.ui.kit.Mo): C
         com.jpetrydesign.pyng.ui.kit.Mo.Drop -> spring(dampingRatio = 0.76f, stiffness = 420f)
         else -> spring(dampingRatio = 0.86f, stiffness = 380f)
     }
-    val far = if (mo == com.jpetrydesign.pyng.ui.kit.Mo.Simple) 12 else 5
-    return if (forward) (slideInHorizontally(sp) { it / far } + fadeIn(tween(220))) togetherWith
-        (slideOutHorizontally(tween(220)) { -it / 10 } + fadeOut(tween(180)))
-    else (slideInHorizontally(sp) { -it / 10 } + fadeIn(tween(220))) togetherWith
-        (slideOutHorizontally(tween(220)) { it / far } + fadeOut(tween(160)))
+    // Both screens move on the same curve so the slide reads as one smooth motion: the new one comes in a
+    // short way and fades up quickly; the old one drifts back a little and fades under it.
+    val far = if (mo == com.jpetrydesign.pyng.ui.kit.Mo.Simple) 12 else 6
+    val outSp = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 1f, stiffness = 420f)
+    return if (forward) (slideInHorizontally(sp) { it / far } + fadeIn(tween(160))) togetherWith
+        (slideOutHorizontally(outSp) { -it / 12 } + fadeOut(tween(200)))
+    else (slideInHorizontally(sp) { -it / 12 } + fadeIn(tween(160))) togetherWith
+        (slideOutHorizontally(outSp) { it / far } + fadeOut(tween(180)))
 }
 
 /** Screens that grow out of what you tapped stay over (or under) the last one until they're done moving. */

@@ -474,8 +474,11 @@ private fun DockAction(label: String, icon: String, emoji: String? = null, onCli
 }
 
 /** The viewer's frosted glass: the photo behind blurred and darkened, with a fine bright edge. */
+@OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
 internal fun Modifier.vFrost(hz: dev.chrisbanes.haze.HazeState, shape: androidx.compose.ui.graphics.Shape): Modifier =
-    this.hazeEffect(hz, dev.chrisbanes.haze.HazeStyle(backgroundColor = VBg, tint = dev.chrisbanes.haze.HazeTint(Color(0x611E2028)), blurRadius = 28.dp, noiseFactor = 0f))
+    this.hazeEffect(hz, dev.chrisbanes.haze.HazeStyle(backgroundColor = VBg, tint = dev.chrisbanes.haze.HazeTint(Color(0x611E2028)), blurRadius = 28.dp, noiseFactor = 0f)) {
+        inputScale = dev.chrisbanes.haze.HazeInputScale.Auto
+    }
         .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.08f))), shape)
 
 private fun viewerTime(ts: Long): String {

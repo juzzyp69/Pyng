@@ -217,7 +217,7 @@ fun detect(text: String): Detected {
     val addr = AddressRx.find(text)?.value
     val dm = Regex("(?i)\\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b[^.?!]*?\\b(\\d{1,2}(:\\d{2})?\\s?(am|pm))").find(text)
     val date = dm?.let { it.groupValues[1].replaceFirstChar { c -> c.uppercase() }.let { d -> d.take(1) + d.drop(1).lowercase() } + " at " + it.groupValues[2].uppercase() }
-    val url = Regex("https?://[^\\s]+").find(text)?.value
+    val url = WebLinks.find(text).firstOrNull()?.second
     return Detected(code, track, addr, date, url)
 }
 

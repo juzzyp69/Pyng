@@ -123,9 +123,44 @@ private fun saveOne(ctx: Context, path: String, mime: String, name: String, onBy
     uri
 }.getOrNull()
 
-/** Web links in a message's text, cleaned of trailing punctuation. */
-fun linksIn(text: String): List<String> =
-    Regex("https?://[^\\s]+").findAll(text).map { it.value.trimEnd('.', ',', ')', '!', '?', ';', ':', '"', '\'') }.distinct().toList()
+/** Web links in a message's text, ready to open, without repeats. */
+fun linksIn(text: String): List<String> = WebLinks.find(text).map { it.second }.distinct()
+
+/**
+ * Finds web links in text, with or without https:// (texts often send "bby.us/abc" or "www.site.com").
+ * Each comes back with where it sits in the text and an address a browser can open.
+ */
+object WebLinks {
+    private val common = setOf("com", "net", "org", "io", "co", "us", "me", "app", "dev", "ly", "gg", "tv", "ai", "edu", "gov", "ca", "uk", "info", "biz", "link", "page", "store", "shop", "site")
+    private val trail = charArrayOf('.', ',', ')', '!', '?', ';', ':', '"', '\'', ']', '>')
+
+    fun find(text: String): List<Pair<IntRange, String>> {
+        if (text.isEmpty()) return emptyList()
+        val out = ArrayList<Pair<IntRange, String>>()
+        val m = android.util.Patterns.WEB_URL.matcher(text)
+        while (m.find()) {
+            var start = m.start(); var end = m.end()
+            // Part of an email address, not a link.
+            if (start > 0 && (text[start - 1] == '@' || text[start - 1].isLetterOrDigit())) continue
+            var v = text.substring(start, end)
+            val trimmed = v.trimEnd(*trail)
+            end -= v.length - trimmed.length
+            v = trimmed
+            if (v.isEmpty()) continue
+            val lower = v.lowercase()
+            val scheme = lower.startsWith("http://") || lower.startsWith("https://")
+            if (!scheme && lower.contains("://")) continue
+            val host = lower.removePrefix("http://").removePrefix("https://").substringBefore('/').substringBefore('?').substringBefore(':')
+            val tld = host.substringAfterLast('.', "")
+            val path = lower.removePrefix("http://").removePrefix("https://").contains('/')
+            // Bare words with a dot ("ready.View") only count when they look like a real address.
+            if (!scheme && !host.startsWith("www.") && !path && tld !in common) continue
+            if (host.count { it == '.' } == 0) continue
+            out += (start until end) to (if (scheme) v else "https://$v")
+        }
+        return out
+    }
+}
 
 /** How far along each message's save is (0 to 1), by message, so its save button can fill to match. */
 object Saves {

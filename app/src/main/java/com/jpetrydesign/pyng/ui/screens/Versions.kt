@@ -44,6 +44,8 @@ val RELEASES = listOf(
         fixed = listOf(
             "The menu under your photo frosts what's behind it",
             "Liquid Glass bends a little more gently on small buttons",
+            "Links without https:// (like bby.us/…) are tappable and open in your browser",
+            "Smoother motion: page slides move as one, lists settle faster, and glass blur costs less to draw",
         ),
     ),
     Release(

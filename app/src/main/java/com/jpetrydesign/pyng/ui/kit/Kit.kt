@@ -1,3 +1,5 @@
+@file:OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
+
 package com.jpetrydesign.pyng.ui.kit
 
 import androidx.activity.compose.BackHandler
@@ -111,6 +113,7 @@ import com.jpetrydesign.pyng.ui.theme.Tok
 import com.jpetrydesign.pyng.ui.theme.wallBrushes
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
@@ -195,12 +198,12 @@ fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = comp
         // tint, and a lit rim. The frost underneath only shows on phones that can't bend light.
         val light = tint.copy(alpha = (tint.alpha * 0.4f * gs).coerceAtMost(0.9f))
         this.clip(shape)
-            .hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(light), blurRadius = blur * 0.5f * gb, noiseFactor = 0f))
+            .hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(light), blurRadius = blur * 0.5f * gb, noiseFactor = 0f)) { inputScale = HazeInputScale.Auto }
             .liquidLens(hz, shape, light.copy(alpha = light.alpha * 0.8f), blur * 0.22f * gb)
             .liquidShine(shape)
     } else if (hz != null && !t.solid) {
         // Frost: mostly blur with a lighter tint, so what's behind shows through softly, and a slight reflection.
-        this.clip(shape).hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(tint.copy(alpha = (tint.alpha * 0.9f * gs).coerceAtMost(0.92f))), blurRadius = blur * 1.4f * gb, noiseFactor = 0f))
+        this.clip(shape).hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(tint.copy(alpha = (tint.alpha * 0.9f * gs).coerceAtMost(0.92f))), blurRadius = blur * 1.4f * gb, noiseFactor = 0f)) { inputScale = HazeInputScale.Auto }
             .frostShine(shape)
     } else if (!t.solid && LocalGlass.current) {
         this.clip(shape).background(tint.copy(alpha = tint.alpha * 0.7f)).liquidShine(shape)
@@ -259,8 +262,9 @@ fun Modifier.enter(index: Int, pop: Boolean = false): Modifier = composed {
     val a = remember { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(Unit) {
         if (!motion) return@LaunchedEffect
-        kotlinx.coroutines.delay((30 + minOf(index, 12) * 35).toLong())
-        a.animateTo(1f, spring(dampingRatio = if (pop) 0.55f else 0.8f, stiffness = 260f))
+        // Short, capped stagger so lists settle quickly and don't keep moving under a page slide.
+        kotlinx.coroutines.delay((20 + minOf(index, 8) * 28).toLong())
+        a.animateTo(1f, spring(dampingRatio = if (pop) 0.62f else 0.9f, stiffness = 380f))
     }
     val dy = with(LocalDensity.current) { 14.dp.toPx() }
     this.graphicsLayer {
