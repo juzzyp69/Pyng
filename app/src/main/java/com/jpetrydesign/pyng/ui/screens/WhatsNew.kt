@@ -1,5 +1,8 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -226,6 +229,7 @@ private fun HeroArt(art: String, t: Tok) {
         "looks" -> LooksArt(t)
         "palettes" -> PalettesArt()
         "photos" -> PhotosArt(t)
+        "links" -> LinksArt(t)
         "live" -> LiveArt(t)
         "groupname" -> GroupNameArt(t)
         else -> Box(Modifier.size(84.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) { Ico(Icons.spark, t.p, 38.dp, 1.8f) }
@@ -361,6 +365,24 @@ private fun LooksArt(t: Tok) {
                 T(if (i == 0) "Light" else "Dark", size = 11.sp, weight = FontWeight.Bold, color = ink.copy(alpha = 0.55f))
                 Box(Modifier.clip(RoundedCornerShape(12.dp)).background(ink.copy(alpha = 0.09f)).padding(horizontal = 10.dp, vertical = 6.dp)) { T("Dinner at 7?", size = 11.5.sp, color = ink, maxLines = 1) }
                 Box(Modifier.align(Alignment.End).clip(RoundedCornerShape(12.dp)).background(accent).padding(horizontal = 10.dp, vertical = 6.dp)) { T("Sounds good", size = 11.5.sp, color = Color.White, maxLines = 1) }
+            }
+        }
+    }
+}
+
+/** A received bubble with a link, a phone number and an email, each underlined, with where it goes. */
+@Composable
+private fun LinksArt(t: Tok) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+        listOf(Icons.link to "bby.us/order", Icons.phone to "(303) 555-0142", Icons.message to "hello@pyng.app").forEach { (icon, label) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.clip(RoundedCornerShape(16.dp)).background(t.inBg.compositeOver(t.bg)).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    T(label, size = 13.sp, color = t.inInk, modifier = Modifier.drawBehind {
+                        drawLine(t.inInk, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 1.dp.toPx())
+                    })
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.size(28.dp).clip(CircleShape).background(t.plusFlat), contentAlignment = Alignment.Center) { Ico(icon, t.plusInk, 14.dp, 2.2f) }
             }
         }
     }

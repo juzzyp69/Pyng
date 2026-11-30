@@ -709,13 +709,9 @@ fun LinkCard(url: String, me: Boolean, modifier: Modifier = Modifier, onLong: ((
 
 @Composable
 private fun LinkText(text: String, size: Float, color: Color, weight: FontWeight) {
-    // Web links, and street addresses (they open in your maps app).
-    val links = remember(text) {
-        val web = WebLinks.find(text)
-        val places = AddressRx.findAll(text).filter { a -> web.none { it.first.first <= a.range.last && a.range.first <= it.first.last } }
-            .map { it.range to "geo:0,0?q=" + android.net.Uri.encode(it.value) }
-        (web + places).sortedBy { it.first.first }
-    }
+    // Everything tappable: email addresses (your email app), phone numbers (the phone app), web links
+    // (your browser) and street addresses (your maps app). Earlier kinds win where two overlap.
+    val links = remember(text) { TapTargets.find(text) }
     val annotated = remember(text, color) {
         androidx.compose.ui.text.buildAnnotatedString {
             var i = 0

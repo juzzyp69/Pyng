@@ -126,6 +126,25 @@ private fun saveOne(ctx: Context, path: String, mime: String, name: String, onBy
 /** Web links in a message's text, ready to open, without repeats. */
 fun linksIn(text: String): List<String> = WebLinks.find(text).map { it.second }.distinct()
 
+/** What in a message's text can be tapped, and what tapping it opens. */
+object TapTargets {
+    // US numbers ((303) 555-1234, 303-555-1234, +1 303 555 1234) and international ones that start with +.
+    // Short codes and verification codes (4 to 8 digits) aren't phone numbers here.
+    private val phone = Regex("""(?<![\w+])(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)|(?<![\w+])\+\d{1,3}[\s.-]?\d[\d\s.-]{6,14}\d(?!\d)""")
+
+    fun find(text: String): List<Pair<IntRange, String>> {
+        if (text.isEmpty()) return emptyList()
+        val out = ArrayList<Pair<IntRange, String>>()
+        fun free(r: IntRange) = out.none { it.first.first <= r.last && r.first <= it.first.last }
+        val em = android.util.Patterns.EMAIL_ADDRESS.matcher(text)
+        while (em.find()) { val r = em.start() until em.end(); if (free(r)) out += r to "mailto:" + text.substring(r) }
+        WebLinks.find(text).forEach { (r, url) -> if (free(r)) out += r to url }
+        phone.findAll(text).forEach { m -> if (free(m.range)) out += m.range to "tel:" + m.value.filter { it.isDigit() || it == '+' } }
+        AddressRx.findAll(text).forEach { m -> if (free(m.range)) out += m.range to "geo:0,0?q=" + android.net.Uri.encode(m.value) }
+        return out.sortedBy { it.first.first }
+    }
+}
+
 /**
  * Finds web links in text, with or without https:// (texts often send "bby.us/abc" or "www.site.com").
  * Each comes back with where it sits in the text and an address a browser can open.

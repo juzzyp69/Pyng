@@ -36,6 +36,16 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.7.8", "Nov 30, 2026",
+        highlights = listOf(
+            Highlight("Tap to call, email or visit", "Phone numbers open your phone app, email addresses open your email app, and links open your browser, right from the message.", "links"),
+        ),
+        added = emptyList(),
+        fixed = listOf(
+            "Smoother scrolling in chats and your list",
+        ),
+    ),
+    Release(
         "0.9.7.7", "Nov 26, 2026",
         highlights = listOf(
             Highlight("Softer Frost", "Frost is mostly blur now, with a lighter tint, a slight reflection and simpler edges on cards, bars and menus. The menu under your photo frosts what's behind it too.", "glass"),

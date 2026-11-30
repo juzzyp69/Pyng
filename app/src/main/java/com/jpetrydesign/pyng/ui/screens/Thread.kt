@@ -497,7 +497,8 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                             }
                         }
                     }
-                    itemsIndexed(reversed, key = { i, m -> listKeys.getOrElse(i) { m.key } }) { i, m0 ->
+                    // A content type lets scrolling reuse a text bubble for a text bubble, and a photo for a photo.
+                    itemsIndexed(reversed, key = { i, m -> listKeys.getOrElse(i) { m.key } }, contentType = { _, m -> if (m.media.isEmpty()) "text" else "media" }) { i, m0 ->
                         // The rest of a photo strip is drawn in its first message's row.
                         if (m0.key in bundles.hidden) return@itemsIndexed
                         val bundle = bundles.byAnchor[m0.key]

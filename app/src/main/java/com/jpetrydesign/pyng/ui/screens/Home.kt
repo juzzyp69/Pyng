@@ -520,7 +520,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                     }
                 }
                 if (unknownIds.isNotEmpty() && !editPins) item("unknown") { Box(onSheet) { UnknownCard(unknownIds.size) { unknownSheet = true } } }
-                items(rows, key = { "r:" + it.id }) { c ->
+                items(rows, key = { "r:" + it.id }, contentType = { "row" }) { c ->
                     val i = rows.indexOf(c)
                     Box(onSheet) { ConvRow(
                         c = c, index = i, pinMark = layout == "List" && c.id in pinnedIds, count = countOf(c), unread = unreadOf(c),
