@@ -214,8 +214,10 @@ private fun SegBar(n: Int, on: Int, width: Dp, t: Tok, me: Boolean) {
 }
 
 /**
- * Stack: a small fan of the photos with a count. Swipe it and the top photo slides off and tucks in at
- * the back, so you flick through them right in the chat. Tap to open them all in the viewer.
+ * Stack: a small fan of the photos with a count. Drag it and the pile moves with your finger: the top
+ * photo swings out toward the middle of the screen and tucks in at the back while the next one comes
+ * forward. A long drag or a flick goes through several, and it loops, so every photo comes round.
+ * Tap to open them all in the viewer.
  */
 @Composable
 private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: Dp, x: RowCtx, a: RowActs) {
@@ -224,85 +226,117 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
     val scope = rememberCoroutineScope()
     val group = items[0].first.key
     val keys = remember(items) { items.map { photoKey(it.first, it.second) } }
-    var order by remember(keys) { mutableStateOf(keys.indices.toList()) }
-    val dx = remember { androidx.compose.animation.core.Animatable(0f) }
+    // Where you are in the pile: 2.0 means the third photo is on top; 2.4 means it's partway out.
+    val pos = remember(keys) { androidx.compose.animation.core.Animatable(0f) }
     val density = LocalDensity.current
     val wPx = with(density) { w.toPx() }
     val fanPx = with(density) { 13.dp.toPx() }
     val dropPx = with(density) { 3.dp.toPx() }
+    // Your photos sit on the right, so the pile fans and swings toward the middle (left); theirs, the other way.
     val sign = if (me) -1f else 1f
+    val swing = wPx * 0.72f   // how far the top photo travels out before it tucks in behind
+    val perPhoto = wPx * 0.62f // finger travel that moves one photo along
     val here = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    fun topIndex(p: Float = pos.value) = Math.floorMod(kotlin.math.round(p).toInt(), n)
     // Back from the viewer: the photo you were on lands on top.
     val land = PhotoFlight.landTop
     LaunchedEffect(land) {
         if (land != null && land.first == group) {
             val top = keys.indexOf(land.second)
-            if (top >= 0) { order = (0 until n).map { (top + it) % n }; dx.snapTo(0f) }
+            if (top >= 0) pos.snapTo(top.toFloat())
             PhotoFlight.landTop = null
         }
     }
     val away = PhotoFlight.out == group
-    Box(
-        Modifier.size(w + 13.dp * 2 + 8.dp, h + 14.dp)
-            .graphicsLayer { alpha = if (away) 0f else 1f }
-            .onGloballyPositioned { here[0] = it }
-            .pointerInput(n) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        scope.launch {
-                            if (kotlin.math.abs(dx.value) > wPx * 0.28f && n > 1) {
-                                // Off it goes, then it tucks in at the back.
-                                dx.animateTo(kotlin.math.sign(dx.value) * wPx * 1.15f, tween(170, easing = androidx.compose.animation.core.FastOutLinearInEasing))
-                                order = order.drop(1) + order.first()
-                                dx.snapTo(0f)
-                            } else dx.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 420f))
-                        }
-                    },
-                    onDragCancel = { scope.launch { dx.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 420f)) } },
-                ) { ch, d -> ch.consume(); scope.launch { dx.snapTo(dx.value + d) } }
-            },
-    ) {
-        order.forEachIndexed { depth, i -> if (depth <= 3) {
-            androidx.compose.runtime.key(keys[i]) {
-                val (m, ref) = items[i]
-                val d by androidx.compose.animation.core.animateFloatAsState(depth.toFloat(), spring(dampingRatio = 0.66f, stiffness = 360f), label = "stack")
-                val seen by androidx.compose.animation.core.animateFloatAsState(if (depth > 2) 0f else 1f, tween(200), label = "stackSeen")
-                Box(
-                    Modifier.align(if (me) Alignment.TopEnd else Alignment.TopStart).padding(top = 4.dp, start = if (me) 0.dp else 4.dp, end = if (me) 4.dp else 0.dp)
-                        .zIndex((n - depth).toFloat()).size(w, h)
-                        .graphicsLayer {
-                            val top = depth == 0
-                            translationX = sign * d * fanPx + if (top) dx.value else 0f
-                            translationY = d * dropPx
-                            rotationZ = sign * d * StackSpot.TILT + if (top) dx.value / wPx * 9f else 0f
-                            val sc = 1f - d * StackSpot.SHRINK; scaleX = sc; scaleY = sc
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.9f)
-                            alpha = seen
-                        }
-                        .shadow(if (depth == 0) 8.dp else 4.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = t.shadow, spotColor = t.shadow)
-                        .tileGestures(m, ref, a, radius = 22.dp) {
-                            // Tapping the stack opens the photo on top, and the rest fly out with it.
-                            val c = here[0]
-                            if (c != null && c.isAttached) {
-                                val box = c.boundsInRoot()
-                                val pad = with(density) { 4.dp.toPx() }
-                                val left = if (me) box.right - pad - wPx else box.left + pad
-                                val topY = box.top + with(density) { 4.dp.toPx() }
-                                PhotoFlight.spot = StackSpot(
-                                    group, androidx.compose.ui.geometry.Rect(left, topY, left + wPx, topY + with(density) { h.toPx() }),
-                                    sign, fanPx, dropPx, order.map { keys[it] }, with(density) { 22.dp.toPx() },
-                                )
-                            }
-                            val (tm, tr) = items[order.first()]
-                            a.onOpenItem?.invoke(tm, tr) ?: a.onOpenMedia(tr)
-                            Unit
+    val settle = spring<Float>(dampingRatio = 0.82f, stiffness = 300f)
+    Column(horizontalAlignment = if (me) Alignment.End else Alignment.Start) {
+        Box(
+            Modifier.size(w + 13.dp * 2 + 8.dp, h + 14.dp)
+                .graphicsLayer { alpha = if (away) 0f else 1f }
+                .onGloballyPositioned { here[0] = it }
+                .pointerInput(keys) {
+                    val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    detectHorizontalDragGestures(
+                        onDragStart = { vt.resetTracking(); scope.launch { pos.stop() } },
+                        onDragEnd = {
+                            val v = vt.calculateVelocity().x * sign / perPhoto // photos per second
+                            // Land on a whole photo; a quick flick carries on through a few more.
+                            val target = kotlin.math.round(pos.value + (v * 0.22f).coerceIn(-n.toFloat(), n.toFloat()))
+                            scope.launch { pos.animateTo(target, settle, initialVelocity = v) }
                         },
-                ) {
-                    TileContent(m, ref, x, a)
-                    if (depth == 0 && n > 1) GlassTag("$n", Modifier.align(if (me) Alignment.TopStart else Alignment.TopEnd).padding(9.dp), icon = Icons.stack)
+                        onDragCancel = { scope.launch { pos.animateTo(kotlin.math.round(pos.value), settle) } },
+                    ) { ch, d ->
+                        ch.consume()
+                        vt.addPosition(ch.uptimeMillis, ch.position)
+                        scope.launch { pos.snapTo(pos.value + d * sign / perPhoto) }
+                    }
+                },
+        ) {
+            val p = pos.value
+            val base = kotlin.math.floor(p).toInt()
+            val f = p - base                 // 0..1: how far the top photo is through its swing
+            val leaving = Math.floorMod(base, n)
+            val backDepth = minOf(n - 1, 3).toFloat()
+            // Draw the back of the pile first; only the few you can see.
+            val drawn = (0 until n).mapNotNull { i ->
+                val rel = Math.floorMod(i - base, n)
+                val depth = if (i == leaving) f * backDepth else rel - f
+                if (i != leaving && depth > 3.2f) null else Triple(i, rel, depth)
+            }
+            drawn.forEach { (i, rel, depth) ->
+                androidx.compose.runtime.key(keys[i]) {
+                    val (m, ref) = items[i]
+                    val out = i == leaving
+                    // Out and back in: rises toward the middle, peaks halfway, then slips in behind the pile.
+                    val arc = if (out) kotlin.math.sin(Math.PI * f).toFloat() else 0f
+                    val dd = depth.coerceIn(0f, 3f)
+                    val seen = { dep: Float -> (3f - dep).coerceIn(0f, 1f) }
+                    val alpha = if (out && f > 0.5f) (1f + (seen(minOf(n - 1, 3).toFloat()) - 1f) * ((f - 0.5f) * 2f)) else seen(dd)
+                    val z = if (out) (if (f < 0.5f) n + 1f else 0f) else (n - rel).toFloat()
+                    Box(
+                        Modifier.align(if (me) Alignment.TopEnd else Alignment.TopStart).padding(top = 4.dp, start = if (me) 0.dp else 4.dp, end = if (me) 4.dp else 0.dp)
+                            .zIndex(z).size(w, h)
+                            .graphicsLayer {
+                                translationX = sign * (dd * fanPx + arc * swing)
+                                translationY = dd * dropPx - arc * dropPx * 3f
+                                rotationZ = sign * (dd * StackSpot.TILT + arc * 7f)
+                                val sc = 1f - dd * StackSpot.SHRINK + arc * 0.03f; scaleX = sc; scaleY = sc
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.9f)
+                                this.alpha = alpha
+                            }
+                            .shadow(if (depth < 0.5f || out) 8.dp else 4.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = t.shadow, spotColor = t.shadow)
+                            .tileGestures(m, ref, a, radius = 22.dp) {
+                                // Tapping the stack opens the photo on top, and the rest fly out with it.
+                                val top = topIndex()
+                                val c = here[0]
+                                if (c != null && c.isAttached) {
+                                    val box = c.boundsInRoot()
+                                    val pad = with(density) { 4.dp.toPx() }
+                                    val left = if (me) box.right - pad - wPx else box.left + pad
+                                    val topY = box.top + with(density) { 4.dp.toPx() }
+                                    PhotoFlight.spot = StackSpot(
+                                        group, androidx.compose.ui.geometry.Rect(left, topY, left + wPx, topY + with(density) { h.toPx() }),
+                                        sign, fanPx, dropPx, (0 until n).map { keys[(top + it) % n] }, with(density) { 22.dp.toPx() },
+                                    )
+                                }
+                                scope.launch { pos.snapTo(kotlin.math.round(pos.value)) }
+                                val (tm, tr) = items[top]
+                                a.onOpenItem?.invoke(tm, tr) ?: a.onOpenMedia(tr)
+                                Unit
+                            },
+                    ) {
+                        TileContent(m, ref, x, a)
+                    }
                 }
             }
-        } }
+            // Which photo you're on, over the pile (it doesn't swing out with the top photo).
+            GlassTag(
+                "${topIndex(p) + 1} of $n",
+                Modifier.align(if (me) Alignment.TopStart else Alignment.TopEnd).zIndex(n + 2f)
+                    .padding(top = 13.dp, start = if (me) 39.dp else 13.dp, end = if (me) 13.dp else 39.dp),
+                icon = Icons.stack,
+            )
+        }
     }
 }
 
