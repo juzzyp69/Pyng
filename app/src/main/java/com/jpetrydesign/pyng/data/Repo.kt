@@ -426,7 +426,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
 
     fun loadMessages(convId: String, older: Boolean = false) {
         if (older) olderFailed.remove(convId)
-        if (demo) { if (!msgs.containsKey(convId)) msgs[convId] = emptyList(); return }
+        if (demo) { if (!msgs.containsKey(convId)) msgs[convId] = emptyList(); hasMore[convId] = false; return }
         if (older && !loadingOlder.add(convId)) return
         scope.launch {
           try {
