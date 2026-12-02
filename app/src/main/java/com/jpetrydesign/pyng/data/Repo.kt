@@ -72,9 +72,9 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     private val previewAsked = HashSet<String>()
     val mediaBusy = mutableStateMapOf<String, Boolean>()
     var contacts by mutableStateOf<List<Contact>>(emptyList())
+        private set
     /** One chat per person across their numbers (see [Joins]). */
     val joins = Joins(this)
-        private set
     var sims by mutableStateOf<List<SimInfo>>(emptyList())
         private set
     var loading by mutableStateOf(false)
