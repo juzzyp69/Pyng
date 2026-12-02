@@ -43,10 +43,11 @@ import kotlin.math.min
 
 /*
  * Liquid Glass that actually bends light. A screen's content is kept as a layer (see [glassSource]);
- * each glass surface draws its own patch of that layer through a lens: lightly blurred and a little more
- * vivid, then pulled inward near the edges the way a thick, rounded piece of glass refracts, with a hint
- * of color splitting right at the rim. A thin lit edge sits on top. Android 13 and up; older phones keep
- * the frosted look underneath.
+ * each glass surface draws its own patch of that layer through a lens: barely blurred and a little more
+ * vivid, and bent hard around the edges the way the rounded rim of a thick piece of glass is, so what's
+ * just outside the glass curves into its edge, with a touch of color splitting where the bend is
+ * strongest. No outline: the only light on it is a soft highlight where the curve catches it, top left.
+ * Android 13 and up; older phones keep the frosted look underneath.
  */
 
 /** What a screen last drew, kept so glass on top of it can bend it. */
@@ -90,6 +91,7 @@ uniform float radius;
 uniform float bend;
 uniform float amount;
 uniform float split;
+uniform float lift;
 
 float sdBox(float2 p, float2 b, float r) {
     float2 q = abs(p) - b + float2(r);
@@ -105,13 +107,20 @@ half4 main(float2 coord) {
     float2 n = normalize(float2(
         sdBox(p + float2(1.0, 0.0), hb, radius) - sdBox(p - float2(1.0, 0.0), hb, radius),
         sdBox(p + float2(0.0, 1.0), hb, radius) - sdBox(p - float2(0.0, 1.0), hb, radius)) + float2(0.0001));
+    // How steep the glass is here: flat inside, curving down to vertical at the very edge.
     float x = 1.0 - depth / bend;
     float k = 1.0 - sqrt(max(1.0 - x * x, 0.0));
-    float2 at = coord - n * k * amount;
-    if (split <= 0.0) return content.eval(at);
-    float2 s = n * k * split;
-    half4 g = content.eval(at);
-    return half4(content.eval(at + s).r, g.g, content.eval(at - s).b, g.a);
+    // The rim looks outward: what's just beyond the edge is pulled in and bent round the curve.
+    float2 at = coord + n * k * amount;
+    half4 c;
+    if (split <= 0.0) c = content.eval(at);
+    else {
+        float2 s = n * k * split;
+        half4 g = content.eval(at);
+        c = half4(content.eval(at + s).r, g.g, content.eval(at - s).b, g.a);
+    }
+    // The curved rim reflects a little more light than the flat middle.
+    return half4(mix(c.rgb, half3(1.0), half(k * lift)), c.a);
 }
 """
 
@@ -142,16 +151,17 @@ fun Modifier.liquidLens(hz: HazeState, shape: Shape, tint: Color, blur: androidx
         val gfx = rememberGraphicsLayer()
         val lens = remember { if (Build.VERSION.SDK_INT >= 33) Lens() else null }
         var me by remember { mutableStateOf(Offset.Zero) }
+        val dark = LocalTok.current.dark
         this.onGloballyPositioned { me = it.positionInRoot() }.drawBehind {
             val src = bd.layer
             if (src == null || bd.drawing || lens == null || size.minDimension <= 1f) return@drawBehind
-            drawLensed(lens, gfx, src, bd.origin - me, shape, blur.toPx())
+            drawLensed(lens, gfx, src, bd.origin - me, shape, blur.toPx(), dark)
             drawRect(tint)
         }
     }
 
 @RequiresApi(33)
-private fun DrawScope.drawLensed(lens: Lens, gfx: GraphicsLayer, src: GraphicsLayer, at: Offset, shape: Shape, blurPx: Float) {
+private fun DrawScope.drawLensed(lens: Lens, gfx: GraphicsLayer, src: GraphicsLayer, at: Offset, shape: Shape, blurPx: Float, dark: Boolean) {
     val (r, topBar, bottomBar) = edges(shape)
     val bar = topBar || bottomBar
     // A bar's far edges run off screen, so only its inner edge bends.
@@ -160,10 +170,12 @@ private fun DrawScope.drawLensed(lens: Lens, gfx: GraphicsLayer, src: GraphicsLa
     val oy = if (topBar) -far else 0f
     val w = if (bar) size.width + far * 2 else size.width
     val h = if (bar) size.height + far else size.height
-    val bend = min(r.coerceAtLeast(8.dp.toPx()), 24.dp.toPx()).coerceAtMost(min(size.width, size.height) / 2f)
-    val amount = bend * 0.6f
-    val split = 1.6.dp.toPx()
-    val key = "$ox,$oy,$w,$h,$r,$bend,$blurPx"
+    // A wide curved rim, bending strongly, like a pill of thick glass.
+    val bend = min(r.coerceAtLeast(14.dp.toPx()), 30.dp.toPx()).coerceAtMost(min(size.width, size.height) * 0.48f)
+    val amount = bend * 1.15f
+    val split = 2.2.dp.toPx()
+    val lift = if (dark) 0.06f else 0.14f
+    val key = "$ox,$oy,$w,$h,$r,$bend,$blurPx,$lift"
     if (key != lens.key || lens.effect == null) {
         lens.shader.setFloatUniform("origin", ox, oy)
         lens.shader.setFloatUniform("rsize", w, h)
@@ -171,6 +183,7 @@ private fun DrawScope.drawLensed(lens: Lens, gfx: GraphicsLayer, src: GraphicsLa
         lens.shader.setFloatUniform("bend", bend)
         lens.shader.setFloatUniform("amount", amount)
         lens.shader.setFloatUniform("split", split)
+        lens.shader.setFloatUniform("lift", lift)
         // Blur first, a touch more color, then bend.
         val vivid = ColorMatrix().apply { setSaturation(1.35f) }
         var e: RenderEffect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(vivid))
@@ -191,34 +204,33 @@ private fun outlinePath(o: Outline): Path = when (o) {
 }
 
 /**
- * Liquid Glass's lit edge: a fine bright line that's strongest where light hits (top left) and catches
- * again at the opposite corner, over a soft glow just inside the rim. Bars along the top or bottom of the
- * screen only light the edge you can see.
+ * Liquid Glass's light: no outline, just a soft highlight where the curved rim catches the light (top
+ * left), fading out along the edge, and a faint glint on the far corner. Bars along the top or bottom
+ * of the screen catch it along the edge you can see.
  */
 fun Modifier.liquidShine(shape: Shape): Modifier = if ("shine" in DebugFlags.off) this else composed {
     val t = LocalTok.current
-    val hi = Color.White.copy(alpha = if (t.dark) 0.42f else 0.95f)
-    val lo = Color.White.copy(alpha = if (t.dark) 0.05f else 0.16f)
-    val back = Color.White.copy(alpha = if (t.dark) 0.22f else 0.6f)
+    val hi = Color.White.copy(alpha = if (t.dark) 0.30f else 0.75f)
+    val glint = Color.White.copy(alpha = if (t.dark) 0.08f else 0.22f)
     this.drawWithContent {
         drawContent()
         val (r, topBar, bottomBar) = edges(shape)
         val path = outlinePath(shape.createOutline(size, layoutDirection, this))
-        val rim = Brush.linearGradient(0f to hi, 0.32f to lo, 0.68f to lo, 1f to back, start = Offset.Zero, end = Offset(size.width, size.height))
-        val barRim = Brush.horizontalGradient(0f to lo, 0.5f to hi, 1f to lo)
-        val brush = if (topBar || bottomBar) barRim else rim
-        val line = 1.1.dp.toPx()
-        val glow = 7.dp.toPx()
-        val draw: DrawScope.() -> Unit = {
-            clipPath(path) {
-                drawPath(path, brush, alpha = if (t.dark) 0.18f else 0.22f, style = Stroke(glow * 2))
-                drawPath(path, brush, style = Stroke(line * 2))
-            }
+        val wide = 3.dp.toPx()
+        if (topBar || bottomBar) {
+            // Along a bar: brightest in the middle of its visible edge, gone toward the ends.
+            val brush = Brush.horizontalGradient(0f to Color.Transparent, 0.5f to hi.copy(alpha = hi.alpha * 0.55f), 1f to Color.Transparent)
+            if (topBar) clipRect(top = size.height - r - wide) { clipPath(path) { drawPath(path, brush, style = Stroke(wide)) } }
+            else clipRect(bottom = r + wide) { clipPath(path) { drawPath(path, brush, style = Stroke(wide)) } }
+            return@drawWithContent
         }
-        when {
-            topBar -> clipRect(top = size.height - r - line * 2) { draw() }
-            bottomBar -> clipRect(bottom = r + line * 2) { draw() }
-            else -> draw()
+        // The light comes from the top left: a soft band on that curve that fades away along the edge.
+        val reach = min(size.width, size.height) * 0.9f + r
+        val lit = Brush.radialGradient(0f to hi, 0.55f to hi.copy(alpha = hi.alpha * 0.25f), 1f to Color.Transparent, center = Offset(0f, 0f), radius = reach)
+        val far = Brush.radialGradient(0f to glint, 1f to Color.Transparent, center = Offset(size.width, size.height), radius = reach * 0.6f)
+        clipPath(path) {
+            drawPath(path, lit, style = Stroke(wide))
+            drawPath(path, far, style = Stroke(wide * 0.8f))
         }
     }
 }

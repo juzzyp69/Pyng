@@ -401,11 +401,20 @@ private fun BubbleBody(m: Msg, x: RowCtx, shape: RoundedCornerShape, jumbo: Int,
     val quoteBg = if (me) Color.White.copy(alpha = 0.18f) else t.neutral
     val bold = LocalRepo.current.prefs.state.on("boldText")
     Column(Modifier.graphicsLayer { alpha = if (m.pending && m.media.isNotEmpty()) 0.7f else 1f }, horizontalAlignment = if (me) Alignment.End else Alignment.Start) {
+        val gmCtx = androidx.compose.ui.platform.LocalContext.current
+        val gmRepo = LocalRepo.current
+        val openGm = {
+            runCatching {
+                gmCtx.startActivity(gmCtx.packageManager.getLaunchIntentForPackage("com.google.android.apps.messaging")!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { gmRepo.toast("Google Messages isn't installed on this phone") }
+            Unit
+        }
         // A picture message the phone is still fetching (or something Pyng can't read yet).
         if (m.media.isEmpty() && (m.fetching || m.unsupported)) when {
-            m.unsupported -> MediaWaiting("Can't show this message yet", "Open it in Google Messages to see it", shape, spinning = false)
-            m.needsManual -> MediaWaiting("Picture message", "Open it in Google Messages to download it", shape, spinning = false)
-            m.fetchFailed -> MediaWaiting("Couldn't download", "Open it in Google Messages to try again", shape, spinning = false)
+            // Google doesn't let a linked app start these downloads, so a tap takes you straight there.
+            m.unsupported -> MediaWaiting("Can't show this message yet", "Tap to see it in Google Messages", shape, spinning = false, onTap = openGm)
+            m.needsManual -> MediaWaiting("Picture message", "Tap to download it in Google Messages", shape, spinning = false, onTap = openGm)
+            m.fetchFailed -> MediaWaiting("Couldn't download", "Tap to try again in Google Messages", shape, spinning = false, onTap = openGm)
             else -> MediaWaiting("Photo on its way", null, shape, spinning = true)
         }
         m.media.forEachIndexed { i, ref ->
@@ -449,9 +458,9 @@ private fun BubbleBody(m: Msg, x: RowCtx, shape: RoundedCornerShape, jumbo: Int,
 
 /** Stands in for an attachment that hasn't arrived yet, so the message is never invisible. */
 @Composable
-private fun MediaWaiting(label: String, note: String?, shape: RoundedCornerShape, spinning: Boolean) {
+private fun MediaWaiting(label: String, note: String?, shape: RoundedCornerShape, spinning: Boolean, onTap: (() -> Unit)? = null) {
     val t = LocalTok.current
-    Box(Modifier.size(232.dp, 150.dp).clip(shape).background(t.tone), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(232.dp, 150.dp).clip(shape).background(t.tone).then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 18.dp)) {
             if (spinning) CircularProgressIndicator(Modifier.size(24.dp), color = t.p, strokeWidth = 2.dp)
             else Ico(Icons.download, t.soft, 24.dp, 2f)
@@ -516,6 +525,19 @@ private fun MediaView(m: Msg, ref: MediaRef, shape: RoundedCornerShape, me: Bool
                     Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
                         if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp) else Ico(Icons.play, Color.White, 24.dp, 1f, fill = Color.White)
                     }
+                    // How long it is once it's here; before that, how big it is and what a tap does.
+                    val len = if (full.isNotEmpty()) VideoLen.of(full) else 0L
+                    val label = when {
+                        full.isNotEmpty() -> if (len > 0) VideoLen.text(len) else ""
+                        busy -> "Downloading" + sizeText(ref.size).let { if (it.isEmpty()) "…" else " · $it" }
+                        failed -> "Couldn't download · Tap to try again"
+                        else -> sizeText(ref.size).let { if (it.isEmpty()) "Tap to play" else "$it · Tap to play" }
+                    }
+                    if (label.isNotEmpty()) T(
+                        label, size = 11.5.sp, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1,
+                        modifier = Modifier.align(if (full.isNotEmpty()) Alignment.BottomStart else Alignment.BottomCenter).padding(8.dp)
+                            .clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
                 } else if (full.isEmpty()) {
                     Box(Modifier.size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f)).clickable(enabled = !busy) { repo.ensureMedia(ref, manual = true) }, contentAlignment = Alignment.Center) {
                         if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
@@ -547,6 +569,25 @@ private fun MediaView(m: Msg, ref: MediaRef, shape: RoundedCornerShape, me: Bool
             }
         }
     }
+}
+
+/** A video file's length, read once in the background and remembered. */
+object VideoLen {
+    private val known = androidx.compose.runtime.mutableStateMapOf<String, Long>()
+    private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
+    fun of(path: String): Long {
+        known[path]?.let { return it }
+        if (asked.add(path)) Thread {
+            val ms = runCatching {
+                android.media.MediaMetadataRetriever().run {
+                    try { setDataSource(path); extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L } finally { release() }
+                }
+            }.getOrDefault(0L)
+            android.os.Handler(android.os.Looper.getMainLooper()).post { known[path] = ms }
+        }.start()
+        return 0L
+    }
+    fun text(ms: Long): String { val s = (ms + 500) / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
 }
 
 fun sizeText(b: Long): String = when {

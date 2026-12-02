@@ -39,17 +39,12 @@ import kotlin.math.sqrt
  */
 
 object SendStyles {
-    // Six that each feel different and stay smooth: three classic, three liquid.
-    val classic = listOf("Jelly", "Pop", "Shimmer")
-    val liquid = listOf("Rise", "Droplet", "Splash")
-    /** Older picks map onto the closest one that's still here. */
-    fun of(s: String): String = when (s) {
-        "Swoosh" -> "Jelly"; "Taffy" -> "Pop"; "Honey" -> "Rise"; "Ink" -> "Droplet"
-        in classic, in liquid -> s
-        else -> "Rise"
-    }
+    // Five classic, five liquid.
+    val classic = listOf("Jelly", "Pop", "Swoosh", "Taffy", "Shimmer")
+    val liquid = listOf("Rise", "Honey", "Droplet", "Splash", "Ink")
+    fun of(s: String): String = if (s in classic || s in liquid) s else "Jelly"
     val about = mapOf(
-        "Jelly" to "Glides up, one small squish", "Pop" to "Pops into place", "Swoosh" to "Sweeps in from the side",
+        "Jelly" to "Glides up and wobbles", "Pop" to "Pops into place", "Swoosh" to "Sweeps in from the side",
         "Taffy" to "Stretches, then snaps up", "Shimmer" to "Quiet glide, soft light",
         "Rise" to "Lifts out on a gooey neck", "Honey" to "Thick, slow and stretchy", "Droplet" to "A drop that spreads out",
         "Splash" to "Soft edges, little drops", "Ink" to "Floods in from the send button",
@@ -72,6 +67,68 @@ internal class FxSpring(start: Float, response: Float, damping: Float) {
 internal fun easeOut(x: Float): Float { val u = 1f - x.coerceIn(0f, 1f); return 1f - u * u * u }
 internal fun smooth(x: Float): Float { val y = x.coerceIn(0f, 1f); return y * y * (3f - 2f * y) }
 internal fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
+
+/**
+ * A rounded box whose edge ripples, like a blob of liquid moving fast. [amp] is how far the edge moves
+ * (0 gives a plain rounded box); [phase] slides the ripples along so they travel round the edge.
+ */
+internal fun wobblyBox(x: Float, y: Float, w: Float, h: Float, r0: Float, amp: Float, phase: Float, waves: Int = 5): Path {
+    val r = min(r0, min(w, h) / 2f)
+    if (amp < 0.3f) return Path().apply { addRoundRect(RoundRect(x, y, x + w, y + h, CornerRadius(r))) }
+    val sw = max(0f, w - 2 * r); val sh = max(0f, h - 2 * r); val arc = (PI / 2).toFloat() * r
+    val total = 2 * sw + 2 * sh + 4 * arc
+    val n = 72
+    val path = Path()
+    for (i in 0..n) {
+        var s = total * i / n
+        var px = 0f; var py = 0f; var nx = 0f; var ny = 0f
+        fun arcAt(cx: Float, cy: Float, a0: Float, d: Float) { val a = a0 + d / r; px = cx + cos(a) * r; py = cy + sin(a) * r; nx = cos(a); ny = sin(a) }
+        when {
+            s < sw -> { px = x + r + s; py = y; nx = 0f; ny = -1f }
+            s < sw + arc -> arcAt(x + w - r, y + r, -(PI / 2).toFloat(), s - sw)
+            s < sw + arc + sh -> { s -= sw + arc; px = x + w; py = y + r + s; nx = 1f; ny = 0f }
+            s < sw + 2 * arc + sh -> arcAt(x + w - r, y + h - r, 0f, s - sw - arc - sh)
+            s < 2 * sw + 2 * arc + sh -> { s -= sw + 2 * arc + sh; px = x + w - r - s; py = y + h; nx = 0f; ny = 1f }
+            s < 2 * sw + 3 * arc + sh -> arcAt(x + r, y + h - r, (PI / 2).toFloat(), s - 2 * sw - 2 * arc - sh)
+            s < 2 * sw + 3 * arc + 2 * sh -> { s -= 2 * sw + 3 * arc + sh; px = x; py = y + h - r - s; nx = -1f; ny = 0f }
+            else -> arcAt(x + r, y + r, PI.toFloat(), s - 2 * sw - 3 * arc - 2 * sh)
+        }
+        val k = amp * sin(i.toFloat() / n * 2f * PI.toFloat() * waves + phase)
+        val qx = px + nx * k; val qy = py + ny * k
+        if (i == 0) path.moveTo(qx, qy) else path.lineTo(qx, qy)
+    }
+    path.close()
+    return path
+}
+
+/**
+ * The goo between two blobs, the way two drops of liquid join: wide where it meets each one, pinched
+ * thin in the middle. Top edge at [topY] (centered on [topX], [topHalf] wide each side), bottom edge at
+ * [botY], waist [waist] wide.
+ */
+internal fun gooBridge(topX: Float, topY: Float, topHalf: Float, botX: Float, botY: Float, botHalf: Float, waist: Float): Path {
+    val midY = (topY + botY) / 2f; val midX = (topX + botX) / 2f; val hw = max(0.2f, waist / 2f)
+    val k = (botY - topY) * 0.42f
+    return Path().apply {
+        moveTo(topX - topHalf, topY)
+        cubicTo(topX - topHalf * 0.35f, topY + k * 0.35f, midX - hw, midY - k * 0.45f, midX - hw, midY)
+        cubicTo(midX - hw, midY + k * 0.45f, botX - botHalf * 0.35f, botY - k * 0.35f, botX - botHalf, botY)
+        lineTo(botX + botHalf, botY)
+        cubicTo(botX + botHalf * 0.35f, botY - k * 0.35f, midX + hw, midY + k * 0.45f, midX + hw, midY)
+        cubicTo(midX + hw, midY - k * 0.45f, topX + topHalf * 0.35f, topY + k * 0.35f, topX + topHalf, topY)
+        close()
+    }
+}
+
+/** A drop stretched along the way it's moving: round at the front, drawn out behind. */
+internal fun DrawScope.movingDrop(color: Color, x: Float, y: Float, r: Float, vx: Float, vy: Float, d: Float, alpha: Float = 1f) {
+    val sp = hypot(vx, vy)
+    val st = min(2.4f, 1f + sp / (700f * d))
+    val ang = Math.toDegrees(atan2(vy, vx).toDouble()).toFloat()
+    withTransform({ translate(x, y); rotate(ang, Offset.Zero); scale(st, 1f / sqrt(st), Offset.Zero) }) {
+        drawCircle(color, r, Offset(-r * 0.25f * (st - 1f), 0f), alpha = alpha)
+    }
+}
 
 /** What a style needs to draw: colors, the words in the box and in the bubble, and the bubble's padding. */
 internal class Look(val t: Tok, val dry: TextLayoutResult, val wet: () -> TextLayoutResult?, val padL: Float, val padT: Float) {
@@ -136,22 +193,29 @@ internal class GlideFlight(run: MeltRun, d: Float, corner: Float, val kind: Kind
     private var landT = 0f
     private class Drop(var x: Float, var y: Float, var vx: Float, var vy: Float, val r: Float)
     private val drops = ArrayList<Drop>()
-    override val blur get() = if (kind == Kind.Splash && !showReal) min(5f * d, abs(T.vel) / 260f) else 0f
+    // Jelly keeps wobbling a few times after it lands; the others settle quicker.
+    init { if (kind == Kind.Jelly) { SX.tune(0.36f, 0.24f); SY.tune(0.36f, 0.24f) } else if (kind == Kind.Splash) { SX.tune(0.32f, 0.34f); SY.tune(0.32f, 0.34f) } }
 
     override fun step(dt: Float, t: Float, B: Rect) {
         time = t; lastB = B
         L.to = B.left; R.to = B.right; T.to = B.top; H.to = B.height
         if (!showReal) {
             L.step(dt); R.step(dt); T.step(dt); H.step(dt)
-            if (kind != Kind.Shimmer) { val v = min(0.08f, abs(T.vel) / (9000f * d)); sy = 1f + v; sx = 1f - v * 0.6f }
+            // Stretched tall while it's moving fast, like something soft being pulled up.
+            if (kind != Kind.Shimmer) { val v = min(if (kind == Kind.Jelly) 0.16f else 0.1f, abs(T.vel) / (6000f * d)); sy = 1f + v; sx = 1f - v * 0.55f }
             val near = 2.5f * d
             if (t > 0.12f && abs(T.v - T.to) < near && abs(L.v - L.to) < near && abs(R.v - R.to) < near && abs(H.v - H.to) < near) {
                 showReal = true; landT = t
-                if (kind == Kind.Shimmer) { SX.vel = 0.45f; SY.vel = 0.45f } else { SX.vel = 1.1f; SY.vel = -1.1f }
-                if (kind == Kind.Splash) for (i in 0 until 6) {
-                    val ang = -PI.toFloat() * (0.15f + 0.7f * i / 5f) + (if (i % 2 == 1) 0.12f else -0.1f)
-                    val sp = (170f + (i * 37 % 90)) * d
-                    drops += Drop(B.left + B.width * (0.15f + 0.7f * i / 5f), B.top + (if (i % 2 == 1) 2f * d else B.height * 0.2f), cos(ang) * sp * 0.6f, sin(ang) * sp, (2.2f + (i % 3)) * d)
+                // It lands carrying its stretch: tall and thin snaps to wide and short, then wobbles out.
+                when (kind) {
+                    Kind.Shimmer -> { SX.vel = 0.45f; SY.vel = 0.45f }
+                    Kind.Jelly -> { SX.v = sx; SY.v = sy; SX.vel = 2.6f; SY.vel = -2.6f }
+                    Kind.Splash -> { SX.v = sx; SY.v = sy; SX.vel = 1.8f; SY.vel = -1.8f }
+                }
+                if (kind == Kind.Splash) for (i in 0 until 8) {
+                    val ang = -PI.toFloat() * (0.08f + 0.84f * i / 7f) + (if (i % 2 == 1) 0.1f else -0.08f)
+                    val sp = (210f + (i * 41 % 110)) * d
+                    drops += Drop(B.left + B.width * (0.1f + 0.8f * i / 7f), B.top + (if (i % 2 == 1) 3f * d else B.height * 0.25f), cos(ang) * sp * 0.7f, sin(ang) * sp, (2.6f + (i % 3) * 0.9f) * d)
                 }
             }
         } else {
@@ -169,7 +233,8 @@ internal class GlideFlight(run: MeltRun, d: Float, corner: Float, val kind: Kind
             val prog = ((F.top - top) / max(1f, F.top - (lastB?.top ?: F.top - 1f))).coerceIn(0f, 1f)
             val r = mix(24f * d, corner * d, smooth(prog))
             val tint = easeOut(time / 0.13f)
-            val path = bubblePath(L.v, top, w, h, r)
+            // Splash's edge ripples while it moves fast; it calms down as it slows to land.
+            val path = if (kind == Kind.Splash) wobblyBox(L.v, top, w, h, r, min(5f * d, abs(T.vel) / 320f), time * 16f, 6) else bubblePath(L.v, top, w, h, r)
             withTransform({ scale(sx, sy, Offset(L.v + w / 2f, top + h / 2f)) }) {
                 drawPath(path, lerpColor(k.fieldSolid, k.t.outFlat, tint))
                 val tx = L.v + mix(run.textBox.left - F.left, k.padL, smooth(prog))
@@ -180,8 +245,8 @@ internal class GlideFlight(run: MeltRun, d: Float, corner: Float, val kind: Kind
         } else {
             val B = lastB ?: return@with
             drops.forEach { dr ->
-                val age = (time - landT) / 0.42f
-                if (age < 1f) drawCircle(k.t.outFlat, dr.r * (1f - age * 0.4f), Offset(dr.x, dr.y), alpha = (1f - age) * 0.9f)
+                val age = (time - landT) / 0.5f
+                if (age < 1f) movingDrop(k.t.outFlat, dr.x, dr.y, dr.r * (1f - age * 0.35f), dr.vx, dr.vy, d, alpha = (1f - age * age))
             }
             if (kind == Kind.Shimmer) {
                 val sw = (time - landT) / 0.5f
@@ -278,8 +343,8 @@ internal class RiseFlight(run: MeltRun, d: Float, corner: Float, val honey: Bool
     private lateinit var L: FxSpring; private lateinit var R: FxSpring; private lateinit var T: FxSpring; private lateinit var H: FxSpring
     private val PX = FxSpring(0f, 0.16f, 0.9f)
     private val D1 = if (honey) FxSpring(0f, 0.42f, 0.28f) else FxSpring(0f, 0.22f, 0.35f)
-    private val SX = FxSpring(1f, 0.32f, 0.4f)
-    private val SY = FxSpring(1f, 0.32f, 0.4f)
+    private val SX = if (honey) FxSpring(1f, 0.46f, 0.3f) else FxSpring(1f, 0.34f, 0.3f)
+    private val SY = if (honey) FxSpring(1f, 0.46f, 0.3f) else FxSpring(1f, 0.34f, 0.3f)
     private var bh0 = 0f
     private var travel = 1f
     private var letGo = false
@@ -316,7 +381,7 @@ internal class RiseFlight(run: MeltRun, d: Float, corner: Float, val honey: Bool
             } else D1.step(dt)
             val near = 2.5f * d
             if (t > 0.15f && abs(T.v - T.to) < near && abs(L.v - L.to) < near && abs(R.v - R.to) < near && abs(H.v - H.to) < near) {
-                showReal = true; SX.vel = if (honey) 0.5f else 0.9f; SY.vel = if (honey) -0.75f else -1.2f
+                showReal = true; SX.vel = if (honey) 1.1f else 1.5f; SY.vel = if (honey) -1.4f else -1.8f
             }
         } else {
             SX.step(dt); SY.step(dt); D1.step(dt)
@@ -330,21 +395,34 @@ internal class RiseFlight(run: MeltRun, d: Float, corner: Float, val honey: Bool
         if (!ready) return@with
         val col = k.t.outFlat
         dryText(k, 1f - easeOut(time / 0.08f))
-        // The neck: a soft strand from the bead down into the box, thinning until it lets go.
+        val bodyBottom = if (showReal) B.bottom else T.v + H.v
         if (!letGo) {
-            if (gap > 0f && nw > 0.4f) {
-                val top = T.v + H.v - 6f * d; val hh = max(0f, gap + 12f * d)
-                drawRoundRect(col, Offset(PX.v - nw / 2f, top), Size(nw, hh), CornerRadius(nw / 2f))
+            // The neck: goo flaring out of the box and into the bubble, pinching thinner as it rises.
+            if (gap > -4f * d && nw > 0.4f) {
+                val w = max(1f, R.v - L.v)
+                val topHalf = min(w / 2f - 6f * d, nw * 1.3f + 10f * d).coerceAtLeast(nw / 2f)
+                val botHalf = (nw * 1.2f + 14f * d * (1f - min(1f, max(0f, gap) / (40f * d)))).coerceAtLeast(nw / 2f)
+                drawPath(gooBridge(PX.v, bodyBottom - 3f * d, topHalf, PX.v, F.top + 3f * d, botHalf, nw), col)
             }
         } else {
-            // What's left of it falls back into the box as a drip and fades away.
-            val r = max(0f, D1.v * 0.18f); val a = (1f - (time - letT) * 3f).coerceIn(0f, 1f)
-            if (r > 0.3f && a > 0f) drawCircle(col, r, Offset(PX.v, F.top - D1.v * 0.4f + r), alpha = a)
+            // It snaps: the top end pulls back up into the bubble, the bottom drips back into the box with a ripple.
+            val e = time - letT
+            val up = 1f - easeOut(e / (if (honey) 0.3f else 0.2f))
+            if (up > 0.02f) drawCircle(col, (if (honey) 6f else 4.5f) * d * up, Offset(PX.v, bodyBottom + 2f * d * up))
+            val fall = e / (if (honey) 0.26f else 0.17f)
+            if (fall < 1f) {
+                val y = mix(F.top - max(0f, gap) * 0.45f, F.top, fall * fall)
+                movingDrop(col, PX.v, y, (if (honey) 5f else 4f) * d, 0f, 400f * d * fall, d)
+            } else {
+                val p = (e - (if (honey) 0.26f else 0.17f)) / 0.32f
+                if (p < 1f) drawOval(col, Offset(PX.v - (5f + 20f * p) * d, F.top - (1.5f + 3f * p) * d), Size((10f + 40f * p) * d, (3f + 6f * p) * d), alpha = (1f - p) * 0.55f, style = Stroke(1.6f * d))
+            }
         }
         if (showReal) return@with
         val x = L.v; val w = max(1f, R.v - L.v); val top = T.v; val h = max(1f, H.v)
         val prog = smooth((F.top + (F.height - bh0) / 2f - top) / max(1f, F.top - B.top))
-        val body = bubblePath(x, top, w, h, mix(h / 2f, corner * d, prog))
+        // Its edge ripples a little while it rises, settling as it slows into place.
+        val body = wobblyBox(x, top, w, h, mix(h / 2f, corner * d, prog), min((if (honey) 4.5f else 3f) * d, abs(T.vel) / 420f), time * (if (honey) 9f else 13f), 4)
         drawPath(body, col)
         // Your words ride along from where you typed them, sliding into place as it forms.
         val tx = mix(max(4f * d, run.textBox.left - x), k.padL, prog)
@@ -359,8 +437,8 @@ internal class DropletFlight(run: MeltRun, d: Float, corner: Float) : Flight(run
     private val D = 36f * d
     private var ready = false
     private lateinit var CX: FxSpring; private lateinit var CY: FxSpring; private lateinit var W: FxSpring; private lateinit var H: FxSpring
-    private val SX = FxSpring(1f, 0.3f, 0.42f)
-    private val SY = FxSpring(1f, 0.3f, 0.42f)
+    private val SX = FxSpring(1f, 0.34f, 0.28f)
+    private val SY = FxSpring(1f, 0.34f, 0.28f)
     private var spread = false
 
     override fun step(dt: Float, t: Float, B: Rect) {
@@ -379,7 +457,7 @@ internal class DropletFlight(run: MeltRun, d: Float, corner: Float) : Flight(run
             CX.step(dt); CY.step(dt); W.step(dt); H.step(dt)
             val e = 2.5f * d
             if (spread && t > 0.15f && abs(W.v - B.width) < e && abs(H.v - B.height) < e && abs(CX.v - B.center.x) < e && abs(CY.v - B.center.y) < e) {
-                showReal = true; SX.vel = 1.2f; SY.vel = -1.2f
+                showReal = true; SX.vel = 1.8f; SY.vel = -1.8f
             }
         } else { SX.step(dt); SY.step(dt); realSX = SX.v; realSY = SY.v; done = SX.still(0.002f) && SY.still(0.002f) }
     }
@@ -390,9 +468,13 @@ internal class DropletFlight(run: MeltRun, d: Float, corner: Float) : Flight(run
         val w = max(1f, W.v); val h = max(1f, H.v); val x = CX.v - w / 2f; val y = CY.v - h / 2f
         val kk = if (spread) smooth((w - D) / max(1f, B.width - D)) else 0f
         // A circle is a rounded box with fully round corners, so it widens straight into the bubble.
-        val body = bubblePath(x, y, w, h, mix(min(w, h) / 2f, corner * d, kk))
-        drawPath(body, lerpColor(k.fieldSolid, k.t.outFlat, easeOut(time / 0.1f)))
-        wetText(k, body, Offset(x + k.padL - (B.width - w) / 2f, y + k.padT - (B.height - h) / 2f), kk)
+        // While it travels it's a drop: drawn out tall by its speed, its edge rippling.
+        val st = if (spread) 1f else 1f + min(0.3f, abs(CY.vel) / (2200f * d))
+        val body = wobblyBox(x, y, w, h, mix(min(w, h) / 2f, corner * d, kk), if (spread) min(3f * d, abs(W.vel) / 500f) else min(2.5f * d, abs(CY.vel) / 600f), time * 15f, 5)
+        withTransform({ scale(1f / sqrt(st), st, Offset(CX.v, CY.v)) }) {
+            drawPath(body, lerpColor(k.fieldSolid, k.t.outFlat, easeOut(time / 0.1f)))
+            wetText(k, body, Offset(x + k.padL - (B.width - w) / 2f, y + k.padT - (B.height - h) / 2f), kk)
+        }
     }
 }
 
@@ -406,6 +488,7 @@ internal class InkFlight(run: MeltRun, d: Float, corner: Float) : Flight(run, d,
     private val SY = FxSpring(1f, 0.3f, 0.45f)
     private var phase = 0 // 0 flying, 1 filling, 2 landed
     private var landT = 0f
+    private val trail = ArrayDeque<Offset>()
     override fun step(dt: Float, t: Float, B: Rect) {
         time = t; lastB = B
         val cx = B.center.x; val cy = B.center.y
@@ -415,7 +498,11 @@ internal class InkFlight(run: MeltRun, d: Float, corner: Float) : Flight(run, d,
         val diag = hypot(B.width, B.height)
         // From the middle, half the diagonal reaches every corner.
         when (phase) {
-            0 -> { x.step(dt); y.step(dt); if (hypot(x.v - cx, y.v - cy) < 4f * d) { phase = 1; Rd.to = diag * 0.6f } }
+            0 -> {
+                x.step(dt); y.step(dt)
+                trail.addFirst(Offset(x.v, y.v)); while (trail.size > 28) trail.removeLast()
+                if (hypot(x.v - cx, y.v - cy) < 4f * d) { phase = 1; Rd.to = diag * 0.6f }
+            }
             1 -> { Rd.step(dt); if (Rd.v > diag * 0.55f) { phase = 2; landT = t; showReal = true; SX.vel = 0.35f; SY.vel = 0.35f } }
             else -> { SX.step(dt); SY.step(dt); realSX = SX.v; realSY = SY.v; done = SX.still(0.002f) && SY.still(0.002f) && t - landT > 0.5f }
         }
@@ -427,10 +514,12 @@ internal class InkFlight(run: MeltRun, d: Float, corner: Float) : Flight(run, d,
         when (phase) {
             0 -> {
                 val x = X ?: return@with; val y = Y ?: return@with
-                val sp = hypot(x.vel, y.vel); val ang = atan2(y.vel, x.vel); val st = min(2.2f, 1f + sp / (900f * d))
-                withTransform({ translate(x.v, y.v); rotate(Math.toDegrees(ang.toDouble()).toFloat(), Offset.Zero); scale(st, 1f / sqrt(st), Offset.Zero) }) {
-                    drawCircle(out, 7f * d, Offset.Zero)
+                // A stream of smaller drops trails behind it, thinning out.
+                for (i in 4 until trail.size step 4) {
+                    val f = 1f - i / 28f
+                    drawCircle(out, 7f * d * f * 0.75f, trail.elementAt(i), alpha = f)
                 }
+                movingDrop(out, x.v, y.v, 7.5f * d, x.vel, y.vel, d)
             }
             1 -> {
                 val body = bubblePath(B.left, B.top, B.width, B.height, corner * d)

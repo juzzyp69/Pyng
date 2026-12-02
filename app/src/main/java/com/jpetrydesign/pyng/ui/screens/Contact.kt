@@ -106,9 +106,8 @@ fun ContactScreen(nav: Nav, convId: String) {
     }
     val enc = encryptionOf(c, msgs)
     // Every photo and video in the chat, newest first. Tap one to swipe through them all.
-    val allMedia = remember(msgs) { msgs.flatMap { m -> m.media.filter { (it.isImage || it.isVideo) && !it.waiting }.map { m to it } }.asReversed() }
+    val allMedia = remember(msgs) { mediaOf(msgs) }
     var viewing by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var showAll by remember { mutableStateOf(false) }
     var forward by remember { mutableStateOf<com.jpetrydesign.pyng.data.Msg?>(null) }
     var smsInfo by remember { mutableStateOf(false) }
     fun senderOf(m: com.jpetrydesign.pyng.data.Msg): String = if (m.fromMe) "You" else c.people.firstOrNull { it.id == m.participantId }?.short ?: m.senderFirst.ifBlank { m.sender.substringBefore(' ') }.ifBlank { c.shortTitle }
@@ -243,79 +242,34 @@ fun ContactScreen(nav: Nav, convId: String) {
                             Spacer(Modifier.height(12.dp))
                             when (tab) {
                                 "Media" -> {
+                                    // The newest six, sharp; everything else is one tap away.
                                     val media = allMedia
-                                    if (media.isEmpty()) T("No photos shared yet", size = 13.5.sp, color = t.soft, modifier = Modifier.padding(4.dp))
-                                    (if (showAll) media else media.take(12)).chunked(3).forEach { row ->
+                                    if (media.isEmpty()) T("No photos or videos yet", size = 13.5.sp, color = t.soft, modifier = Modifier.padding(4.dp))
+                                    media.take(6).chunked(3).forEach { row ->
                                         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            row.forEach { (m, ref) ->
-                                                // Videos show their thumbnail; anything that won't draw shows an icon, never a blank tile.
-                                                val path = if (ref.isVideo) (repo.media[ref.thumbId] ?: ref.previewPath.ifEmpty { null } ?: ref.localPath.ifEmpty { repo.media[ref.id].orEmpty() })
-                                                    else ref.localPath.ifEmpty { repo.media[ref.id] ?: repo.media[ref.thumbId] ?: ref.previewPath }
-                                                var broken by remember(path) { mutableStateOf(false) }
-                                                LaunchedEffect(ref.id) { if (path.isEmpty()) repo.ensureMedia(ref, thumb = true) }
-                                                Box(Modifier.weight(1f).height(108.dp).clip(RoundedCornerShape(14.dp)).background(t.tone).clickable { viewing = m.key to ref.id }) {
-                                                    if (path.isNotEmpty() && !broken) AsyncImage(File(path), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { broken = true })
-                                                    if (path.isEmpty() || broken) Ico(if (ref.isVideo) Icons.play else Icons.gallery, t.p.copy(alpha = 0.55f), 24.dp, modifier = Modifier.align(Alignment.Center))
-                                                    else if (ref.isVideo) Box(Modifier.align(Alignment.Center).size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                                                        Ico(Icons.play, Color.White, 16.dp, 2f, fill = Color.White)
-                                                    }
-                                                    // Who sent it, in groups.
-                                                    if (c.group) {
-                                                        val who = c.people.firstOrNull { it.id == m.participantId }
-                                                        Row(
-                                                            Modifier.align(Alignment.BottomStart).padding(5.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(start = 2.dp, end = 7.dp, top = 2.dp, bottom = 2.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                        ) {
-                                                            if (who != null && !m.fromMe) { val ww = whoOf(who); WhoAvatar(ww, 16.dp, 7.sp); Spacer(Modifier.width(4.dp)) }
-                                                            else Spacer(Modifier.width(5.dp))
-                                                            T(senderOf(m), size = 10.5.sp, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                            row.forEach { (m, ref) -> MediaTile(m, ref, c, Modifier.weight(1f).height(108.dp), radius = 14) { viewing = m.key to ref.id } }
                                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                                         }
                                     }
-                                    if (media.size > 12) T(
-                                        if (showAll) "Show less" else "Show all ${media.size}", size = 13.5.sp, weight = FontWeight.SemiBold, color = t.p,
-                                        modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(14.dp)).clickable { showAll = !showAll }.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    )
                                 }
                                 "Links" -> {
-                                    val links = msgs.mapNotNull { m -> detect(m.text).url?.let { m to it } }.asReversed()
-                                    if (links.isEmpty()) T("No links shared yet", size = 13.5.sp, color = t.soft, modifier = Modifier.padding(4.dp))
-                                    links.take(15).forEach { (m, url) ->
-                                        LaunchedEffect(url) { Links.load(url) }
-                                        val meta = Links.cache[url]
-                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(t.tone), contentAlignment = Alignment.Center) {
-                                                if (meta?.image != null) AsyncImage(meta.image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                                else Ico(Icons.link, t.p, 18.dp)
-                                            }
-                                            Spacer(Modifier.width(12.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                T(meta?.title?.ifBlank { null } ?: url.removePrefix("https://").removePrefix("http://"), size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
-                                                T(meta?.host ?: runCatching { java.net.URL(url).host.removePrefix("www.") }.getOrDefault(""), size = 12.sp, color = t.soft, maxLines = 1)
-                                                // Who shared it and when.
-                                                T((if (c.group || m.fromMe) "Sent by ${senderOf(m)} · " else "") + whenText(m.ts), size = 11.5.sp, color = t.faint, maxLines = 1)
-                                            }
-                                        }
-                                    }
+                                    val links = remember(msgs) { linksOf(msgs) }
+                                    if (links.isEmpty()) T("No links yet", size = 13.5.sp, color = t.soft, modifier = Modifier.padding(4.dp))
+                                    links.take(3).forEach { (m, url) -> LinkRow(c, m, url) }
                                 }
                                 else -> {
-                                    val files = msgs.flatMap { m -> m.media.filter { !it.isImage && !it.isVideo && !it.isAudio }.map { m to it } }.asReversed()
-                                    if (files.isEmpty()) T("No files shared yet", size = 13.5.sp, color = t.soft, modifier = Modifier.padding(4.dp))
-                                    files.take(15).forEach { (m, ref) ->
-                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { openMedia(ctx, repo, nav, ref) }.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(t.tone), contentAlignment = Alignment.Center) { Ico(Icons.file, t.p, 18.dp) }
-                                            Spacer(Modifier.width(12.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                T(ref.name.ifBlank { "Attachment" }, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
-                                                T(sizeText(ref.size) + " · " + (if (c.group || m.fromMe) "Sent by ${senderOf(m)} · " else "") + whenText(m.ts), size = 12.sp, color = t.soft, maxLines = 1)
-                                            }
-                                        }
-                                    }
+                                    val files = remember(msgs) { filesOf(msgs) }
+                                    if (files.isEmpty()) T("No files yet", size = 13.5.sp, color = t.soft, modifier = Modifier.padding(4.dp))
+                                    files.take(3).forEach { (m, ref) -> FileRow(c, m, ref) { openMedia(ctx, repo, nav, ref) } }
                                 }
+                            }
+                            // Everything, reaching back to the start of the chat.
+                            Row(
+                                Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { nav.go(Route.Media(convId, tab)) }.padding(horizontal = 8.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                T(when (tab) { "Media" -> "See all photos & videos"; "Links" -> "See all links"; else -> "See all files" }, size = 14.sp, weight = FontWeight.SemiBold, color = t.p, modifier = Modifier.weight(1f))
+                                Ico(Icons.chev, t.p, 15.dp, 2.2f)
                             }
                         }
                     }

@@ -634,6 +634,16 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         }
     }
 
+    /** Adds a line to the debug log (Settings → Debug log). */
+    fun logNote(text: String) { if (!demo) scope.launch { hub.io { it.logNote(text) } } }
+
+    /** Throws away a downloaded file that won't open and fetches it again. */
+    fun redownload(ref: MediaRef) {
+        media.remove(ref.id)?.let { runCatching { java.io.File(it).delete() } }
+        mediaFailed.remove(ref.id)
+        ensureMedia(ref, manual = true)
+    }
+
     private val fullAsked = HashSet<String>()
 
     /** Asks your phone to upload the full-size file, then retries the download a couple of times. */

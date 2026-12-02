@@ -86,6 +86,7 @@ sealed interface Route {
     data object Share : Route
     data class Thread(val id: String, val highlight: String? = null, val search: Boolean = false) : Route
     data class Contact(val id: String) : Route
+    data class Media(val id: String, val tab: String = "Media") : Route
     data class ChatTheme(val id: String) : Route
     data object Settings : Route
     data class Section(val key: String) : Route
@@ -406,6 +407,7 @@ private fun Screen(r: Route, nav: Nav, wide: Boolean) {
         Route.Share -> ShareScreen(nav)
         is Route.Thread -> ThreadScreen(nav, r.id, r.highlight, r.search, wide)
         is Route.Contact -> ContactScreen(nav, r.id)
+        is Route.Media -> com.jpetrydesign.pyng.ui.screens.ChatMediaScreen(nav, r.id, r.tab)
         is Route.ChatTheme -> ChatThemeScreen(nav, r.id)
         Route.Settings -> SettingsScreen(nav)
         is Route.Section -> SectionScreen(nav, r.key)

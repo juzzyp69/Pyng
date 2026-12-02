@@ -694,8 +694,14 @@ private fun VideoPage(ref: MediaRef, current: Boolean, ctl: VideoCtl, rounded: B
         }
     }
     var playing by remember(player) { mutableStateOf(false) }
+    // The file came down but won't play (cut short, or not a video after all): say so and offer to fetch it again.
+    var broken by remember(full) { mutableStateOf(full.isNotEmpty() && File(full).let { !it.exists() || it.length() == 0L }) }
     DisposableEffect(player) {
         val l = object : androidx.media3.common.Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                broken = true
+                repo.logNote("Video won't play (" + error.errorCodeName + "): " + (error.message ?: "").take(120))
+            }
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying; if (current) ctl.playing = isPlaying }
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) ratio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
@@ -748,13 +754,28 @@ private fun VideoPage(ref: MediaRef, current: Boolean, ctl: VideoCtl, rounded: B
                 val still = full.ifEmpty { thumb }
                 if (still.isNotEmpty()) AsyncImage(File(still), "Video", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            if (player == null || !playing) Box(
+            val busy = repo.mediaBusy[ref.id] == true
+            val failed = full.isEmpty() && repo.mediaFailed[ref.id] == true && !busy
+            if (broken || failed) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Never a black box at 0:00: either it plays, it's coming, or it says what went wrong.
+                T(if (broken) "This video won't play" else "Couldn't download this video", size = 15.sp, weight = FontWeight.SemiBold, color = Color.White)
+                Spacer(Modifier.height(4.dp))
+                T(if (broken) "The copy on this phone looks incomplete." else "Pyng asked your phone for it again.", size = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                Spacer(Modifier.height(14.dp))
+                T("Try again", size = 14.sp, weight = FontWeight.SemiBold, color = Color.Black,
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { broken = false; repo.redownload(ref) }.padding(horizontal = 18.dp, vertical = 9.dp))
+            }
+            else if (player == null || !playing) Box(
                 Modifier.size(64.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).clickable(enabled = player != null) { player?.play() },
                 contentAlignment = Alignment.Center,
             ) {
                 if (full.isEmpty()) CircularProgressIndicator(Modifier.size(26.dp), color = Color.White, strokeWidth = 2.dp)
                 else Ico(Icons.play, Color.White, 26.dp, 1f, fill = Color.White)
             }
+            if (full.isEmpty() && !failed) T(
+                "Downloading" + sizeText(ref.size).let { if (it.isEmpty()) "…" else " · $it" }, size = 12.5.sp, weight = FontWeight.Medium, color = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.align(Alignment.Center).padding(top = 110.dp),
+            )
         }
     }
 }

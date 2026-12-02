@@ -198,12 +198,12 @@ fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = comp
     val hz = LocalHaze.current
     val (gs, gb) = LocalGlassTune.current
     if (hz != null && !t.solid && LocalGlass.current && "haze" !in DebugFlags.off) {
-        // Liquid Glass: the screen behind seen through a lens (bent at the edges, barely blurred), a light
-        // tint, and a lit rim. The frost underneath only shows on phones that can't bend light.
+        // Liquid Glass: the screen behind seen through a lens (bent hard at the edges, barely blurred), a light
+        // tint, and a soft highlight. The frost underneath only shows on phones that can't bend light.
         val light = tint.copy(alpha = (tint.alpha * 0.4f * gs).coerceAtMost(0.9f))
         this.clip(shape)
             .hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(light), blurRadius = blur * 0.5f * gb, noiseFactor = 0f)) { inputScale = HazeInputScale.Auto }
-            .liquidLens(hz, shape, light.copy(alpha = light.alpha * 0.8f), blur * 0.22f * gb)
+            .liquidLens(hz, shape, light.copy(alpha = light.alpha * 0.7f), blur * 0.07f * gb)
             .liquidShine(shape)
     } else if (hz != null && !t.solid) {
         // Frost: mostly blur with a lighter tint, so what's behind shows through softly, and a slight reflection.
