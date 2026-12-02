@@ -199,7 +199,22 @@ private fun HeroArt(art: String, t: Tok) {
     val repo = LocalRepo.current
     when (art) {
         "motion" -> MotionMini(Mo.of(repo.prefs.state.opt("motion")).let { if (it.liquid) it else Mo.Rise }, t, big = true)
-        "send" -> SendPreview(repo.prefs.state.opt("sendStyle").let { if (it in SendStyles.liquid) it else "Rise" })
+        "send" -> SendPreview(SendStyles.of(repo.prefs.state.opt("sendStyle")))
+        "numbers" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // One person, two numbers, one chat: the number you're on swaps back and forth.
+            var on by remember { mutableIntStateOf(0) }
+            LaunchedEffect(Unit) { while (true) { delay(1600); on = 1 - on } }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(60.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) { T("PC", size = 19.sp, weight = FontWeight.SemiBold, color = t.p) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("(303) …0142", "(720) …0199").forEachIndexed { i, n ->
+                        val sel = i == on
+                        val bg by androidx.compose.animation.animateColorAsState(if (sel) t.fill else t.tone, label = "num")
+                        T(n, size = 13.sp, weight = FontWeight.SemiBold, color = if (sel) t.onFill else t.soft, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(bg).padding(horizontal = 12.dp, vertical = 6.dp))
+                    }
+                }
+            }
+        }
         "moments" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(64.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) { T("🎂", size = 30.sp) }

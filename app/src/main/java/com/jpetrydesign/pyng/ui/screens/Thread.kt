@@ -268,6 +268,8 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
         // and this is what turns on scrolling back through the full history.
         repo.loadMessages(convId)
         repo.markRead(convId)
+        // A person with more than one number: their other chats load and get read too.
+        repo.joins.groupOf(convId).filter { it != convId }.forEach { repo.loadMessages(it); repo.markRead(it) }
         val last = repo.msgs[convId]?.lastOrNull { !it.fromMe }
         if (conv?.unread == true && last != null) fxKind(last.text)?.let { delay(420); fx = it }
     }
@@ -285,12 +287,32 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
     // Messages from Google Messages, plus your scheduled ones shown faded at the end.
     // Truly empty ones are skipped; a picture still on its way shows as a placeholder instead.
     // iPhone reactions and replies that came as text ("Loved an image") go back onto the message they're about.
-    val raw = repo.msgs[convId].orEmpty()
+    // Someone with more than one number: all their chats as one, oldest first, with a small note wherever the
+    // number changes (folded into Google's own note when one is already there).
+    val joinIds = repo.joins.groupOf(convId)
+    val joined = joinIds.size > 1
+    val sendConv = if (joined) repo.joins.sendTo(convId) else convId
+    val raw = if (!joined) repo.msgs[convId].orEmpty() else {
+        val all = joinIds.flatMap { id -> val cut = repo.joins.cutOf(id); repo.msgs[id].orEmpty().filter { cut == 0L || it.ts <= cut } }.sortedBy { it.ts }
+        buildList {
+            var prev: String? = null
+            all.forEach { m ->
+                if (m.convId != prev) {
+                    val num = repo.joins.numberOf(m.convId) + if (repo.joins.cutOf(m.convId) > 0) " · old number" else ""
+                    if (m.isSys) { add(m.copy(text = m.text.ifEmpty { sysText(m.status) } + " · " + num)); prev = m.convId; return@forEach }
+                    add(Msg("", "num-" + m.key, m.convId, "", "", "", false, "PYNG_NUMBER", "", "Texting $num", emptyList(), m.ts - 1, emptyList(), "", 0, "sys"))
+                    prev = m.convId
+                }
+                add(m)
+            }
+        }
+    }
     val folded = remember(raw) { com.jpetrydesign.pyng.data.Tapbacks.fold(raw) }
     val msgs = folded.filter { it.visible } + p.scheduled.filter { it.convId == convId }.sortedBy { it.at }.map { s ->
         Msg("", "sched-" + s.id, convId, "", "", "", true, "OUTGOING_SCHEDULED", s.label, s.text, emptyList(), s.at, emptyList(), "", 0, "text")
     }
     val loaded = repo.msgs.containsKey(convId)
+    var numberPick by remember(convId) { mutableStateOf(false) }
     val typing = (repo.typing[convId] ?: 0L) > System.currentTimeMillis() && p.on("typing")
     val myId = conv?.me?.id.orEmpty()
     val byId = remember(msgs) { msgs.associateBy { it.id } }
@@ -301,7 +323,7 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
     LaunchedEffect(msgs.size) {
         val last = msgs.lastOrNull() ?: return@LaunchedEffect
         if (last.ts >= openedAt - 2000) {
-            if (!last.fromMe) repo.markRead(convId)
+            if (!last.fromMe) repo.markRead(last.convId.ifEmpty { convId })
             if (p.on("effects") && motion) fxKind(last.text)?.let { fx = it }
         }
     }
@@ -425,8 +447,9 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
         val melt = if (motion && !reducedMo && attachments.isEmpty() && replyTo == null && text.isNotBlank() && jumboCount(text) == 0 && root != null && sendFx.run == null) runCatching {
             Triple(root.localBoundingBoxOf(sendFx.field!!), root.localBoundingBoxOf(sendFx.text!!), root.localBoundingBoxOf(sendFx.button!!))
         }.getOrNull() else null
-        repo.send(convId, text, replyTo?.id.orEmpty(), attachments.toList(), undoable = true)
-        if (melt != null) repo.msgs[convId]?.lastOrNull { it.status == "LOCAL" && it.text == text.trim() }?.tmpId?.let { tmp ->
+        // A reply can only point at a message in the same Google chat; across numbers it goes as a plain message.
+        repo.send(sendConv, text, replyTo?.takeIf { it.convId == sendConv || !joined }?.id.orEmpty(), attachments.toList(), undoable = true)
+        if (melt != null) repo.msgs[sendConv]?.lastOrNull { it.status == "LOCAL" && it.text == text.trim() }?.tmpId?.let { tmp ->
             sendFx.start(MeltRun(tmp, text.trim(), melt.first, melt.second, melt.third, SendStyles.of(p.opt("sendStyle"))))
         }
         if (p.on("effects")) fxKind(text)?.let { fx = it }
@@ -470,7 +493,7 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                             }
                         }
                         .swipeDir(convId, -1,
-                            onDrag = { d -> tsShift = (tsShift + d * 0.7f).coerceIn(-with(density) { 76.dp.toPx() }, 0f) },
+                            onDrag = { d -> tsShift = (tsShift + d * 0.7f).coerceIn(-with(density) { (if (joined) 116.dp else 76.dp).toPx() }, 0f) },
                             onEnd = { scope.launch { val a = Animatable(tsShift); a.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 420f)) { tsShift = value } } },
                         ),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPad, bottom = with(density) { bottomH.toDp() } + 12.dp),
@@ -542,7 +565,7 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                                         selecting = selecting, selected = m.key in selected || bundle?.any { it.first.key in selected } == true, highlighted = curMatch == m.key || hl == m.id,
                                         quote = quote, senderName = if (conv?.group == true && !m.fromMe && !prevSame) (sender?.short ?: m.senderFirst.ifBlank { m.sender }) else null,
                                         senderWho = sender?.let { whoOf(it) }, starred = p.isStarred(m.key), chips = if (m.fromMe) emptyList() else chips,
-                                        showPreview = p.on("previews") && spamWhy == null, tsShift = tsShift, timeLabel = clock(m.ts),
+                                        showPreview = p.on("previews") && spamWhy == null, tsShift = tsShift, timeLabel = clock(m.ts) + if (joined) " · " + repo.joins.last4(m.convId) else "",
                                         enterDelay = if (i < 10 && m.key in introKeys && introPlayed.add(m.key)) (80 + i * 45) else -1,
                                         isNew = m.ts > openedAt && !sendFx.arrived(m), burst = burst?.takeIf { b -> b.first == m.key || bundle?.any { it.first.key == b.first } == true }?.second, myId = myId,
                                         nameColor = if (conv?.group == true && !m.fromMe) groupNameColor(t, conv.others.indexOfFirst { it.id == m.participantId }) else null,
@@ -683,7 +706,8 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                                 }
                             })
                         searching -> SearchHeader(t, query, { query = it; matchIdx = 0; showResults = true }, if (panelOn) -1 else matches.size, matchIdx, { matchIdx++ }, { matchIdx = (matchIdx - 1 + maxOf(1, matches.size)) % maxOf(1, matches.size) }) { searching = false; query = "" }
-                        else -> ThreadHeader(t, conv, typing, wide, onBack = { nav.back() }, onContact = { nav.go(Route.Contact(convId)) }, onCall = { callSheet = true }, onSwipe = { next ->
+                        else -> ThreadHeader(t, conv, typing, wide, onBack = { nav.back() }, onContact = { nav.go(Route.Contact(convId)) }, onCall = { callSheet = true },
+                            number = if (joined && repo.joins.sendable(convId).size > 1) repo.joins.numberOf(sendConv) else null, onNumber = { numberPick = true }, onSwipe = { next ->
                             // Same order as your chat list: pinned first, then newest.
                             val active = repo.convs.values.filter { it.status == "active" }
                             val order = p.pinned.filter { id -> active.any { it.id == id } } + active.filter { it.id !in p.pinned }.sortedByDescending { it.ts }.map { it.id }
@@ -750,6 +774,27 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
             reviewAt?.let { i -> ReviewScreen(attachments, i) { reviewAt = null } }
             DetailsSheet(detailsFor, conv) { detailsFor = null }
             SelectTextSheet(selectTextFor) { selectTextFor = null }
+            // Which of their numbers your next message goes to.
+            com.jpetrydesign.pyng.ui.kit.Sheet(numberPick, { numberPick = false }) {
+                T("Text ${conv?.shortTitle ?: ""} at", size = 17.sp, weight = FontWeight.Bold, modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp))
+                com.jpetrydesign.pyng.ui.kit.SheetGroup {
+                    repo.joins.sendable(convId).forEachIndexed { i, id ->
+                        val c2 = repo.convs[id]
+                        if (i > 0) com.jpetrydesign.pyng.ui.kit.Hairline()
+                        Row(
+                            Modifier.fillMaxWidth().clickable { repo.joins.choose(convId, id); numberPick = false }.padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                T(repo.joins.numberOf(id), size = 15.5.sp, weight = FontWeight.SemiBold)
+                                if (c2 != null) T("Last message " + whenText(c2.ts).replaceFirstChar { it.lowercase() } + if (c2.rcs) " · RCS" else " · Text", size = 12.5.sp, color = t.soft)
+                            }
+                            if (id == sendConv) Ico(Icons.check, t.p, 20.dp, 2.4f)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             ForwardSheet(forward) { target, m ->
                 forward = null
                 val all = forwardAll
@@ -846,7 +891,7 @@ private fun sysText(status: String) = when (status) {
 }
 
 @Composable
-private fun ThreadHeader(t: Tok, c: Conv?, typing: Boolean, wide: Boolean, onBack: () -> Unit, onContact: () -> Unit, onCall: () -> Unit, onSwipe: (next: Boolean) -> Unit = {}) {
+private fun ThreadHeader(t: Tok, c: Conv?, typing: Boolean, wide: Boolean, onBack: () -> Unit, onContact: () -> Unit, onCall: () -> Unit, onSwipe: (next: Boolean) -> Unit = {}, number: String? = null, onNumber: () -> Unit = {}) {
     val shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp)
     // Swipe across the name to go to the next or previous chat.
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -911,11 +956,20 @@ private fun ThreadHeader(t: Tok, c: Conv?, typing: Boolean, wide: Boolean, onBac
                             }
                         }
                         c.group -> c.others.joinToString { it.short } + " and you"
+                        number != null -> null
                         enc == Enc.SMS && !c.business -> "Text message"
                         else -> null
                     }
                     if (sub != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         T(sub, size = 12.sp, color = if (typing) t.p else t.soft, maxLines = 1)
+                    }
+                    // More than one number you can text: which one you're on, and a tap to switch.
+                    else if (number != null) Row(
+                        Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onNumber).padding(end = 4.dp, top = 1.dp, bottom = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        T(number, size = 12.sp, weight = FontWeight.Medium, color = t.soft, maxLines = 1)
+                        Ico("M7 10l5 5 5-5", t.soft, 14.dp, 2.2f)
                     }
                 }
             }

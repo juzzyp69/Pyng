@@ -172,8 +172,10 @@ fun ChatMediaScreen(nav: Nav, convId: String, start: String) {
     val c = repo.convs[convId]
     BackHandler { nav.back() }
     if (c == null) { LaunchedEffect(Unit) { nav.back() }; return }
-    LaunchedEffect(convId) { if (repo.msgs[convId] == null) repo.loadMessages(convId) }
-    val msgs = repo.msgs[convId].orEmpty()
+    // Someone with more than one number: everything from all of them.
+    val ids = repo.joins.groupOf(convId)
+    LaunchedEffect(convId) { ids.forEach { if (repo.msgs[it] == null) repo.loadMessages(it) } }
+    val msgs = if (ids.size > 1) ids.flatMap { id -> val cut = repo.joins.cutOf(id); repo.msgs[id].orEmpty().filter { cut == 0L || it.ts <= cut } }.sortedBy { it.ts } else repo.msgs[convId].orEmpty()
     var tab by remember { mutableStateOf(start) }
     val media = remember(msgs) { mediaOf(msgs) }
     val links = remember(msgs) { linksOf(msgs) }
@@ -185,7 +187,7 @@ fun ChatMediaScreen(nav: Nav, convId: String, start: String) {
     val density = LocalDensity.current
     val top = if (barH > 0) with(density) { barH.toDp() } else WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val more = repo.hasMore[convId] != false
+    val more = ids.any { repo.hasMore[it] != false }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().glassSource(haze)) {
             Glow()
@@ -228,7 +230,7 @@ fun ChatMediaScreen(nav: Nav, convId: String, start: String) {
                     }
                 }
                 // Reaching the bottom asks for the chat's earlier messages, page after page.
-                if (more) item("older", span = { GridItemSpan(3) }) { Older(repo, convId, msgs.size) }
+                if (more) item("older", span = { GridItemSpan(3) }) { Older(repo, ids.filter { repo.hasMore[it] != false }, msgs.size) }
             }
         }
         PageTop("Shared in this chat", { nav.back() }, sub = c.title, haze = haze, modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { barH = it.height })
@@ -256,13 +258,13 @@ private fun Empty(text: String) {
 }
 
 @Composable
-private fun Older(repo: Repo, convId: String, count: Int) {
+private fun Older(repo: Repo, ids: List<String>, count: Int) {
     val t = LocalTok.current
-    val failed = repo.olderFailed[convId] == true
-    LaunchedEffect(count, failed) { if (!failed) repo.loadMessages(convId, older = true) }
+    val failed = ids.any { repo.olderFailed[it] == true }
+    LaunchedEffect(count, failed) { if (!failed) ids.forEach { repo.loadMessages(it, older = true) } }
     Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
         if (failed) T("Load earlier", size = 14.sp, weight = FontWeight.SemiBold, color = t.p,
-            modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { repo.loadMessages(convId, older = true) }.padding(horizontal = 14.dp, vertical = 8.dp))
+            modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { ids.forEach { repo.loadMessages(it, older = true) } }.padding(horizontal = 14.dp, vertical = 8.dp))
         else androidx.compose.material3.CircularProgressIndicator(color = t.soft, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
     }
 }

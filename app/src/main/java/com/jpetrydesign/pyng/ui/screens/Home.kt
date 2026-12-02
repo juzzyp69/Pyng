@@ -178,7 +178,10 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
 
     val all = repo.convs.values.toList()
     val layout = p.pinLayout
-    fun unreadOf(c: Conv) = c.unread || c.id in p.markedUnread
+    // A person with more than one number shows once, as the chat with their newest message.
+    val joins = repo.joins.state
+    LaunchedEffect(joins) { repo.joins.remember() }
+    fun unreadOf(c: Conv): Boolean = (joins.group[c.id] ?: listOf(c.id)).any { id -> repo.convs[id]?.let { it.unread || it.id in p.markedUnread } == true }
     fun countOf(c: Conv): Int {
         if (!unreadOf(c)) return 0
         val list = repo.msgs[c.id] ?: return 1
@@ -190,7 +193,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
     }.map { it.id }.toSet()
     val trashed = repo.trashedChats()
     val snoozedNow = p.snoozed.filterValues { it > now }.keys
-    val active = all.filter { it.status == "active" && it.id !in spamLocal && it.id !in trashed && it.id !in snoozedNow }
+    val active = all.filter { it.status == "active" && it.id !in spamLocal && it.id !in trashed && it.id !in snoozedNow && (joins.group[it.id]?.firstOrNull() ?: it.id) == it.id }
     // Texts from numbers you don't know: a slim card offers to review them. Nothing is hidden.
     val unknownIds = if (p.on("unknownFilter")) active.filter { c -> !c.known && !c.business && !c.fromMe && unreadOf(c) && c.id !in p.dismissedUnknown }.map { it.id } else emptyList()
     var unknownSheet by remember { mutableStateOf(false) }

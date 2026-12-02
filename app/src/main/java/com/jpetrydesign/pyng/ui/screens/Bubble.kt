@@ -327,11 +327,13 @@ fun MessageRow(m: Msg, x: RowCtx, a: RowActs) {
             }
             // Timestamp slides in from the right edge as the list is dragged left.
             if (x.tsShift < -1f) {
-                val full = with(density) { 76.dp.toPx() }
+                // Wider when it also says which number the message came from ("3:52 PM · 0142").
+                val wide = " · " in x.timeLabel
+                val full = with(density) { (if (wide) 116.dp else 76.dp).toPx() }
                 T(
                     x.timeLabel, size = 11.sp, weight = FontWeight.SemiBold, color = t.soft,
                     align = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1,
-                    modifier = Modifier.align(Alignment.CenterEnd).width(64.dp)
+                    modifier = Modifier.align(Alignment.CenterEnd).width(if (wide) 104.dp else 64.dp)
                         .graphicsLayer { translationX = full + x.tsShift; alpha = (-x.tsShift / full).coerceIn(0f, 1f) },
                 )
             }

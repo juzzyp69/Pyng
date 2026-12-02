@@ -124,6 +124,7 @@ class MainActivity : FragmentActivity() {
             "newgroup" -> Route.NewChat(true)
             "share" -> { app.repo.pendingShare = com.jpetrydesign.pyng.data.Repo.Shared("Look at this place https://maps.app.goo.gl/pyng", emptyList()); Route.Share }
             "contact" -> Route.Contact(arg.ifEmpty { "c1" })
+            "media" -> Route.Media(arg.ifEmpty { "c1" })
             "theme" -> Route.ChatTheme(arg.ifEmpty { "c1" })
             "settings" -> Route.Settings
             "section" -> Route.Section(arg)

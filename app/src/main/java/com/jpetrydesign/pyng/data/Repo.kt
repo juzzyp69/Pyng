@@ -72,6 +72,8 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     private val previewAsked = HashSet<String>()
     val mediaBusy = mutableStateMapOf<String, Boolean>()
     var contacts by mutableStateOf<List<Contact>>(emptyList())
+    /** One chat per person across their numbers (see [Joins]). */
+    val joins = Joins(this)
         private set
     var sims by mutableStateOf<List<SimInfo>>(emptyList())
         private set
@@ -824,6 +826,8 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
      * One reaction per person: tapping a new emoji switches yours, tapping the same one takes it off.
      */
     fun react(m: Msg, emoji: String) {
+        // A number that's been taken off someone's card may belong to someone else now.
+        if (joins.cutOf(m.convId) > 0L) { toast("That number isn't on their contact card anymore, so you can't react to it"); return }
         val myId = convs[m.convId]?.me?.id.orEmpty()
         val mineEmoji = m.reactions.firstOrNull { myId.isNotEmpty() && myId in it.by }?.emoji ?: myReaction(m)
         val remove = mineEmoji == emoji

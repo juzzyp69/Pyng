@@ -99,7 +99,9 @@ fun ContactScreen(nav: Nav, convId: String) {
     val w = whoOf(c)
     val alerts = p.alerts[convId] ?: ChatAlerts()
     val look = p.looks[convId]
-    val msgs = repo.msgs[convId].orEmpty()
+    // Everyone's numbers count as one chat here too: media, links and files from all of them.
+    val joinIds = repo.joins.groupOf(convId)
+    val msgs = if (joinIds.size > 1) joinIds.flatMap { id -> val cut = repo.joins.cutOf(id); repo.msgs[id].orEmpty().filter { cut == 0L || it.ts <= cut } }.sortedBy { it.ts } else repo.msgs[convId].orEmpty()
     val scope = rememberCoroutineScope()
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) { if (c.group) repo.setGroupPhoto(convId, uri) else repo.setContactPhoto(c.avatarId, uri) }
@@ -274,6 +276,32 @@ fun ContactScreen(nav: Nav, convId: String) {
                         }
                     }
                     Spacer(Modifier.height(14.dp))
+                    // Their numbers, when there's more than one: when each was last used, and a way to split them up.
+                    if (joinIds.size > 1) {
+                        Card {
+                            Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 6.dp)) {
+                                T("Numbers", size = 15.5.sp, weight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(6.dp))
+                                joinIds.forEach { id ->
+                                    val c2 = repo.convs[id]
+                                    val old = repo.joins.cutOf(id) > 0L
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            T(repo.joins.numberOf(id), size = 14.5.sp, weight = FontWeight.Medium, color = if (old) t.soft else t.ink)
+                                            T((if (old) "Old number · " else "") + "Last message " + whenText(c2?.ts ?: 0L).replaceFirstChar { it.lowercase() }, size = 12.sp, color = t.soft)
+                                        }
+                                    }
+                                }
+                            }
+                            Hairline()
+                            ListRow("Not the same person? Separate chats", icon = Icons.group, onClick = {
+                                repo.confirm("Separate these chats?", "Each number gets its own chat again. Nothing is deleted.", action = "Separate", danger = false) {
+                                    repo.joins.separate(convId); repo.toast("Chats separated"); nav.back()
+                                }
+                            }, trailing = null)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                    }
                     // Whether this chat only sends texts (encryption is the badge under the name).
                     if (!c.group) {
                         Card {
@@ -301,7 +329,9 @@ fun ContactScreen(nav: Nav, convId: String) {
                             Hairline()
                         }
                         ListRow("Delete conversation", icon = Icons.trash, danger = true, onClick = {
-                            repo.confirm("Delete this conversation?", "All of its messages will be deleted from Google Messages on your phone too.") { repo.deleteConversation(convId); repo.toast("Conversation deleted"); nav.home() }
+                            repo.confirm("Delete this conversation?", if (joinIds.size > 1) "Messages with all of their numbers will be deleted from Google Messages on your phone too." else "All of its messages will be deleted from Google Messages on your phone too.") {
+                                joinIds.forEach { repo.deleteConversation(it) }; repo.toast("Conversation deleted"); nav.home()
+                            }
                         }, trailing = null)
                     }
                 }

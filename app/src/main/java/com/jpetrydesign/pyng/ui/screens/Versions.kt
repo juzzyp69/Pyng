@@ -36,6 +36,27 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.8", "Dec 2, 2026",
+        highlights = listOf(
+            Highlight("One chat per person", "When someone has two numbers on their contact card, their chats join into one. A note shows where the number changes, the number you're texting sits under their name (tap to switch), and their old messages stay even after you delete the old number.", "numbers"),
+            Highlight("All 10 send animations, rebuilt", "Jelly really wobbles now, and the liquid ones (Rise, Honey, Droplet, Splash and Ink) stretch, drip and ripple like liquid.", "send"),
+            Highlight("Real Liquid Glass", "No more outline. The edges bend what's behind them like thick glass, with very little blur and a soft highlight where the light hits. Frost is unchanged.", "glass"),
+        ),
+        added = listOf(
+            "Everything shared, in one place\nSee all photos and videos in a chat by month, sharp, going all the way back. Links and Files have See all too",
+            "Video controls before sending\nPlay, pause, scrub and turn the sound on in the send preview",
+            "Tap a photo to select\nTap a chat's photo on Home to select it and pick more; holding a chat shows its preview",
+            "A clearer Home style page\nA real mini Home shows every change, in four sections: Pinned chats, New messages, Chat list and Motion",
+        ),
+        fixed = listOf(
+            "Encrypted RCS chats stay on RCS instead of sometimes sending one message as SMS",
+            "Photo stacks follow your finger and flip through every photo",
+            "Videos show their length and size, a download spinner, or a clear \"Try again\", never a black screen at 0:00",
+            "Swipes follow your finger everywhere: the photo editor, pop-ups (drag down from anywhere), Home, notifications and the chat name",
+            "Picture messages your phone holds back open Google Messages with one tap",
+        ),
+    ),
+    Release(
         "0.9.7.8", "Nov 30, 2026",
         highlights = listOf(
             Highlight("Tap to call, email or visit", "Phone numbers open your phone app, email addresses open your email app, and links open your browser, right from the message.", "links"),

@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -751,7 +752,7 @@ private fun StyleStudio(kind: String?, onClose: () -> Unit) {
         val k = last ?: return@AnimatedVisibility
         val chat = k == "chat"
         val tabs = if (chat) listOf("bubble" to "Bubbles", "sendStyle" to "Send", "reactStyle" to "Reactions", "gradient" to "Gradient", "statusStyle" to "Status", "textSize" to "Text", "font" to "Font", "defWall" to "Wallpaper")
-            else listOf("pinLayout" to "Layout", "pinShape" to "Shape", "pinStyle" to "New messages", "pinNames" to "Names", "pinBack" to "Backdrop", "density" to "Density", "showPhotos" to "Faces", "motion" to "Motion")
+            else listOf("pinned" to "Pinned chats", "news" to "New messages", "list" to "Chat list", "motion" to "Motion")
         var tab by remember(k) { mutableStateOf(StudioTab.pending?.takeIf { want -> tabs.any { it.first == want } }.also { StudioTab.pending = null } ?: tabs.first().first) }
         Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -761,14 +762,14 @@ private fun StyleStudio(kind: String?, onClose: () -> Unit) {
             }
             // Live preview.
             Box(
-                Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(if (chat) 270.dp else 230.dp)
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(if (chat) 270.dp else 280.dp)
                     .edge(RoundedCornerShape(28.dp), elevation = 10.dp).clip(RoundedCornerShape(28.dp)).pane(RoundedCornerShape(28.dp)),
             ) {
                 // On the Send tab the preview plays your send animation on a loop.
                 if (chat && tab == "sendStyle") SendPreview(LocalRepo.current.prefs.state.opt("sendStyle").ifBlank { "Jelly" })
                 else if (chat && tab == "reactStyle") ReactPreview()
                 else if (!chat && tab == "motion") MotionMini(com.jpetrydesign.pyng.ui.kit.Mo.of(LocalRepo.current.prefs.state.opt("motion")), t, big = true)
-                else if (chat) ChatStylePreview(compact = false) else HomeStylePreview(compact = false)
+                else if (chat) ChatStylePreview(compact = false) else HomeStylePreview(compact = false, focus = tab)
             }
             // Tabs.
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -783,7 +784,17 @@ private fun StyleStudio(kind: String?, onClose: () -> Unit) {
             androidx.compose.animation.AnimatedContent(tab, label = "studioTab", modifier = Modifier.weight(1f),
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }) { key ->
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
-                    StyleTiles(key) { pickWall.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    // Home's sections each gather the choices that change the same part of the screen.
+                    val groups = when (key) {
+                        "pinned" -> listOf("pinLayout" to "Layout", "pinShape" to "Photo shape", "pinBack" to "Behind them")
+                        "news" -> listOf("pinStyle" to "How a new message shows", "pinNames" to "Names")
+                        "list" -> listOf("showPhotos" to "Photos", "density" to "Spacing")
+                        else -> listOf(key to "")
+                    }
+                    groups.forEachIndexed { i, (g, label) ->
+                        if (label.isNotEmpty()) T(label, size = 13.5.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.padding(start = 4.dp, top = if (i == 0) 0.dp else 10.dp, bottom = 8.dp))
+                        StyleTiles(g) { pickWall.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    }
                 }
             }
         }
@@ -828,32 +839,137 @@ fun ChatStylePreview(compact: Boolean) {
 
 /** A small home screen drawn with your current choices: pinned layout, badges, density and photos. */
 @Composable
-fun HomeStylePreview(compact: Boolean) {
+fun HomeStylePreview(compact: Boolean, focus: String = "") {
     val repo = LocalRepo.current
     val t = LocalTok.current
     val p = repo.prefs.state
-    val AV = t.p.copy(alpha = 0.35f)
-    val LN = if (t.dark) Color.White.copy(alpha = 0.18f) else Color(0x1F15171D)
-    Column(Modifier.fillMaxSize().padding(if (compact) 8.dp else 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.graphicsLayer { val s = if (compact) 0.78f else 1.1f; scaleX = s; scaleY = s }.padding(vertical = if (compact) 0.dp else 8.dp)) {
-            if (compact) {
-                PinMini(p.pinLayout, AV, LN)
-                if (p.pinStyle == "Badges") Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(12.dp).clip(CircleShape).background(t.badgeBg))
-            } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PinMini(p.pinLayout, AV, LN)
-                PinSample(pinLookOf(p), big = true)
+    val look = pinLookOf(p)
+    if (compact) {
+        // The small thumbnail on the Appearance page.
+        val AV = t.p.copy(alpha = 0.35f)
+        val LN = if (t.dark) Color.White.copy(alpha = 0.18f) else Color(0x1F15171D)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Box(Modifier.graphicsLayer { scaleX = 0.78f; scaleY = 0.78f }) { PinMini(p.pinLayout, AV, LN) } }
+        return
+    }
+    // A real little Home: the title, your pinned chats drawn exactly as you've set them, then the list.
+    val people = listOf("Ava", "Jordan", "Mom", "Marcus", "Nina", "Sam", "Leo", "Kai")
+    val tones = listOf(0.55f, 0.42f, 0.34f, 0.5f, 0.38f, 0.46f, 0.3f, 0.4f)
+    // The part you're changing gets the light; the rest steps back a little.
+    val pinA by androidx.compose.animation.core.animateFloatAsState(if (focus == "list") 0.45f else 1f, label = "pinA")
+    val listA by androidx.compose.animation.core.animateFloatAsState(if (focus == "pinned" || focus == "news") 0.45f else 1f, label = "listA")
+    Column(Modifier.fillMaxSize().background(t.bg).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T("Chats", size = 19.sp, weight = FontWeight.Bold, letterSpacing = (-0.4).sp, modifier = Modifier.weight(1f))
+            Box(Modifier.size(28.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) { Ico(Icons.search, t.ink, 14.dp, 2.2f) }
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().graphicsLayer { alpha = pinA }) { MiniPinned(p.pinLayout, look, people, tones) }
+        Spacer(Modifier.height(10.dp))
+        val gap = if (p.density == "Compact") 7.dp else 12.dp
+        Column(Modifier.fillMaxWidth().graphicsLayer { alpha = listA }, verticalArrangement = Arrangement.spacedBy(gap)) {
+            listOf(Triple("Taylor", "See you at 7!", "2:41 PM"), Triple("Chris", "Haha that's perfect", "1:15 PM"), Triple("Work crew", "Dana: Notes are up", "Tue")).forEachIndexed { i, (n, msg, time) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val av = if (p.density == "Compact") 30.dp else 36.dp
+                    Box(Modifier.size(av).clip(CircleShape).background(
+                        if (p.showPhotos == "Show") Brush.linearGradient(listOf(t.p.copy(alpha = 0.55f), t.p.copy(alpha = 0.25f))) else Brush.linearGradient(listOf(t.tone, t.tone)),
+                    ), contentAlignment = Alignment.Center) {
+                        if (p.showPhotos != "Show") T(n.take(1), size = 13.sp, weight = FontWeight.SemiBold, color = t.p)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        T(n, size = 13.5.sp, weight = if (i == 0) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                        T(msg, size = 12.sp, color = if (i == 0) t.ink else t.soft, maxLines = 1)
+                    }
+                    T(time, size = 11.sp, color = t.soft)
+                }
             }
         }
-        Spacer(Modifier.height(if (compact) 4.dp else 12.dp))
-        Column(
-            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).background(if (t.dark) t.surface else t.bg).padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(if (p.density == "Compact") 4.dp else 8.dp),
-        ) {
-            repeat(if (compact) 3 else 5) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (p.showPhotos == "Show") { Box(Modifier.size(if (compact) 12.dp else 22.dp).clip(CircleShape).background(AV)); Spacer(Modifier.width(8.dp)) }
-                    Box(Modifier.weight(1f).height(if (compact) 6.dp else 9.dp).clip(RoundedCornerShape(4.dp)).background(LN))
+    }
+}
+
+/** Your pinned chats in the layout you picked, each drawn with your shape, new-message sign, names and backdrop. */
+@Composable
+private fun MiniPinned(layout: String, look: PinLook, people: List<String>, tones: List<Float>) {
+    val t = LocalTok.current
+    val accent = t.pal.plus ?: t.p
+    val back = when (look.back) {
+        "Frosted" -> Modifier.clip(RoundedCornerShape(16.dp)).background(t.glassStrong).padding(8.dp)
+        "Tray" -> Modifier.clip(RoundedCornerShape(16.dp)).background(t.tone).padding(8.dp)
+        "Band" -> Modifier.clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.3f), accent.copy(alpha = 0f)))).padding(8.dp)
+        else -> Modifier.padding(vertical = 2.dp)
+    }
+    @Composable fun pin(i: Int, size: Dp, names: Boolean = true) = MiniPin(people[i % people.size], t.p.copy(alpha = tones[i % tones.size]), look, size, hot = i == 0, showName = names)
+    Box(Modifier.fillMaxWidth().then(back)) {
+        when (layout) {
+            "Large" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { repeat(3) { pin(it, 46.dp) } }
+            "Compact", "Dock" -> Row(
+                Modifier.fillMaxWidth().then(if (layout == "Dock") Modifier.clip(RoundedCornerShape(24.dp)).pane(RoundedCornerShape(24.dp)).padding(6.dp) else Modifier),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) { repeat(6) { pin(it, 26.dp, names = false) } }
+            "Carousel" -> Row(Modifier.fillMaxWidth().clipToBounds(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(6) { pin(it, 38.dp) } }
+            "Pages" -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { repeat(4) { pin(it, 36.dp) } }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(3) { i -> Box(Modifier.size(5.dp).clip(CircleShape).background(if (i == 0) t.ink else t.faint)) } }
+            }
+            "Spotlight" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                pin(0, 52.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pin(1, 26.dp, false); pin(2, 26.dp, false) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pin(3, 26.dp, false); pin(4, 26.dp, false) } }
+            }
+            "List", "Cards", "Chips" -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(2) { i ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        pin(i, 30.dp, names = false); Spacer(Modifier.width(10.dp))
+                        T(people[i], size = 13.sp, weight = if (i == 0 && look.names == "Bold") FontWeight.Bold else FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Ico(Icons.pinned, t.p, 12.dp, 1.6f, fill = t.p)
+                    }
                 }
+            }
+            else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Grid and Honeycomb: two rows of four.
+                repeat(2) { r -> Row(Modifier.fillMaxWidth().padding(start = if (layout == "Honeycomb" && r == 1) 18.dp else 0.dp), horizontalArrangement = Arrangement.SpaceEvenly) { repeat(if (layout == "Honeycomb" && r == 1) 3 else 4) { pin(r * 4 + it, 34.dp) } } }
+            }
+        }
+    }
+}
+
+/** One pinned chat: photo in your shape, its new-message sign if it has news, and its name your way. */
+@Composable
+private fun MiniPin(name: String, tone: Color, look: PinLook, av: Dp, hot: Boolean, showName: Boolean) {
+    val t = LocalTok.current
+    val accent = t.pal.plus ?: t.p
+    val shape = pinShapeOf(look.shape)
+    Column(
+        (if (look.back == "Tiles") Modifier.clip(RoundedCornerShape(12.dp)).pane(RoundedCornerShape(12.dp)).padding(5.dp) else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(av)) {
+            if (hot && look.sign == "Glow") Box(Modifier.size(av).drawBehind {
+                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.6f), accent.copy(alpha = 0f)), center = center, radius = size.minDimension * 0.85f), radius = size.minDimension * 0.85f)
+            })
+            var m = Modifier.size(av)
+            if (hot && look.sign == "Rings") m = m.drawBehind {
+                val g = 3.dp.toPx()
+                val o = shape.createOutline(androidx.compose.ui.geometry.Size(size.width + 2 * g, size.height + 2 * g), layoutDirection, this)
+                translate(-g, -g) { drawOutline(o, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx())) }
+            }
+            if (look.shape == "Framed") m = m.shadow(3.dp, CircleShape).border(2.dp, if (t.dark) Color(0xFF2A2F3B) else Color.White, CircleShape)
+            Box(m.clip(shape).background(tone), contentAlignment = Alignment.Center) {
+                T(name.take(1), size = (av.value * 0.38f).sp, weight = FontWeight.SemiBold, color = Color.White)
+                if (look.names == "Over" && showName) T(name, size = 8.sp, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+            }
+            if (hot && look.sign == "Badges") Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-3).dp).size(15.dp).clip(CircleShape).background(t.badgeBg), contentAlignment = Alignment.Center) {
+                T("2", size = 9.sp, weight = FontWeight.Bold, color = t.badgeInk)
+            }
+            if (hot && look.sign == "Dot") Box(Modifier.align(Alignment.BottomEnd).size(11.dp).border(2.dp, t.bg, CircleShape).padding(1.5.dp).clip(CircleShape).background(accent))
+        }
+        if (showName && look.names != "Hidden" && look.names != "Over") {
+            Spacer(Modifier.height(4.dp))
+            when {
+                hot && look.sign == "Pill" -> T(name, size = 10.sp, weight = FontWeight.SemiBold, color = com.jpetrydesign.pyng.ui.theme.inkOn(accent), maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(accent).padding(horizontal = 6.dp, vertical = 1.dp))
+                look.names == "Chip" -> T(name, size = 10.sp, color = t.soft, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(7.dp)).pane(RoundedCornerShape(7.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
+                else -> T(name, size = 10.5.sp, weight = if (hot && look.names == "Bold") FontWeight.Bold else FontWeight.Medium, color = if (hot) t.ink else t.soft, maxLines = 1)
             }
         }
     }
