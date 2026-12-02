@@ -530,6 +530,10 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         lifted = ghostId == c.id,
                         onLift = if (layout == "List") null else ({ at, center, size -> liftAt(c.id, at, center, size, true) }), home = dh,
                         onSwipe = { side -> swipeAct(repo, c, if (side > 0) p.opt("swipeR") else p.opt("swipe")) },
+                        onPick = if (editPins) null else ({
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            Selecting.ids = Selecting.ids + c.id
+                        }),
                     )
                     // Selecting: a tap picks or unpicks the chat instead of opening it.
                     if (Selecting.ids.isNotEmpty()) {
@@ -826,6 +830,8 @@ fun ConvRow(
     home: DragHolder? = null,
     /** Opens the chat growing out of this row (the row's box and its photo, in window pixels). */
     onOpenFrom: ((com.jpetrydesign.pyng.ui.Morph) -> Unit)? = null,
+    /** Tapping the photo picks the chat, to act on several at once. */
+    onPick: (() -> Unit)? = null,
 ) {
     val repo = LocalRepo.current
     val t = LocalTok.current
@@ -865,6 +871,7 @@ fun ConvRow(
     val menuNow by androidx.compose.runtime.rememberUpdatedState(onMenu)
     val openNow by androidx.compose.runtime.rememberUpdatedState(onOpen)
     val openFromNow by androidx.compose.runtime.rememberUpdatedState(onOpenFrom)
+    val pickNow by androidx.compose.runtime.rememberUpdatedState(onPick)
     val seen = remember { SeenRows.contains(c.id) }
     androidx.compose.runtime.SideEffect { SeenRows.add(c.id) }
     Column(
@@ -902,7 +909,10 @@ fun ConvRow(
                     .clip(RoundedCornerShape(22.dp))
                     .background(if (dx.value != 0f) t.bg else if (selected) t.tone else Color.Transparent)
                     .pointerInput(c.id) {
-                        detectTapGestures(onTap = {
+                        detectTapGestures(onTap = { at ->
+                            // The photo (and a little around it) picks the chat; the rest of the row opens it.
+                            val pick = pickNow
+                            if (pick != null && at.x < (inset + av + 8.dp).toPx()) { pick(); return@detectTapGestures }
                             val rc = rowCoords[0]; val from = openFromNow
                             if (from != null && rc != null && rc.isAttached) {
                                 val b = rc.boundsInRoot(); val ins = inset.toPx(); val avPx = av.toPx()
@@ -1702,16 +1712,6 @@ private fun PeekBody(cur: Conv, repo: com.jpetrydesign.pyng.data.Repo, t: com.jp
                     repo.confirm("Delete this conversation?", "It goes to Trash for 30 days, then it's deleted from Google Messages too.") { repo.deleteConversation(cur.id) }
                 }
             }
-        }
-        // Pick several chats at once: this one starts out picked.
-        Row(
-            Modifier.jelly(bottom, 40.dp, originY = 0f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(card)
-                .clickable { onDismiss(); Selecting.ids = setOf(cur.id) }.padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Ico(Icons.check, t.p, 16.dp, 2.4f)
-            Spacer(Modifier.width(8.dp))
-            T("Select chats", size = 14.sp, weight = FontWeight.SemiBold, color = t.ink)
         }
     }
 }
