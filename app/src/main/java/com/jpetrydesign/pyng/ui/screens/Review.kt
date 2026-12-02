@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -336,15 +338,44 @@ fun ReviewScreen(attachments: SnapshotStateList<Pending>, start: Int, onClose: (
                         ) { Ico(Icons.trash, Color.White, 20.dp, 2f) }
                     }
                     // The big preview. Swipe sideways to move between items when no tool is open.
+                    // It follows your finger; let go past a third of the way (or flick) and the next one slides in.
+                    val slide = remember { androidx.compose.animation.core.Animatable(0f) }
                     Box(
                         Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
-                            .pointerInput(cur, tool) {
+                            .pointerInput(cur, tool, items.size) {
                                 if (tool != null) return@pointerInput
-                                var dx = 0f
-                                detectHorizontalDragGestures(onDragEnd = {
-                                    if (dx < -90f && cur < items.size - 1) cur++ else if (dx > 90f && cur > 0) cur--
-                                    dx = 0f
-                                }) { ch, d -> dx += d; ch.consume() }
+                                val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                                val w = size.width.toFloat()
+                                detectHorizontalDragGestures(
+                                    onDragStart = { vt.resetTracking() },
+                                    onDragEnd = {
+                                        val v = vt.calculateVelocity().x
+                                        val x = slide.value
+                                        val dir = when {
+                                            (x < -w / 3 || v < -900f) && cur < items.size - 1 -> 1
+                                            (x > w / 3 || v > 900f) && cur > 0 -> -1
+                                            else -> 0
+                                        }
+                                        scope.launch {
+                                            if (dir == 0) { slide.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f), v); return@launch }
+                                            slide.animateTo(-dir * w, spring(dampingRatio = 1f, stiffness = 700f), v)
+                                            cur += dir
+                                            slide.snapTo(dir * w * 0.35f)
+                                            slide.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 420f))
+                                        }
+                                    },
+                                    onDragCancel = { scope.launch { slide.animateTo(0f) } },
+                                ) { ch, d ->
+                                    ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position)
+                                    // Heavier at the ends, where there's nothing more to slide to.
+                                    val edge = (slide.value > 0 && cur == 0) || (slide.value < 0 && cur == items.size - 1)
+                                    scope.launch { slide.snapTo(slide.value + if (edge) d * 0.3f else d) }
+                                }
+                            }
+                            .graphicsLayer {
+                                translationX = slide.value
+                                val k = (kotlin.math.abs(slide.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                alpha = 1f - k * 0.5f; val sc = 1f - k * 0.06f; scaleX = sc; scaleY = sc
                             },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -393,6 +424,9 @@ fun ReviewScreen(attachments: SnapshotStateList<Pending>, start: Int, onClose: (
                                         val k = kindOf(x.original)
                                         if (k == Kind.Other) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { Ico(Icons.file, Color.White, 20.dp) }
                                         else AsyncImage(File(x.original.path), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        if (k == Kind.Video) Box(Modifier.align(Alignment.Center).size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                                            Ico(Icons.play, Color.White, 11.dp, 1f, fill = Color.White)
+                                        }
                                         if (!x.edit.isPlain) Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(16.dp).clip(CircleShape).background(acc), contentAlignment = Alignment.Center) { Ico(PENCIL, accInk, 9.dp, 2.6f) }
                                     }
                                 }
@@ -646,9 +680,24 @@ private fun VideoStage(item: Item, cropping: Boolean) {
         }
     }
     androidx.compose.runtime.SideEffect { item.frame = ratio }
+    // Play/pause, where you are, and sound, so you can check the video before sending it.
+    var playing by remember(player) { mutableStateOf(true) }
+    var at by remember(player) { mutableStateOf(0L) }
+    var len by remember(player) { mutableStateOf(0L) }
+    var muted by remember(player) { mutableStateOf(true) }
+    var scrubbing by remember(player) { mutableStateOf(false) }
+    LaunchedEffect(player) {
+        while (true) {
+            if (!scrubbing) at = player.currentPosition
+            player.duration.takeIf { it > 0 }?.let { len = it }
+            playing = player.playWhenReady
+            kotlinx.coroutines.delay(50)
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val dens = LocalDensity.current
-        val availW = with(dens) { maxWidth.toPx() }; val availH = with(dens) { maxHeight.toPx() }
+        // Leave room under the video for its controls.
+        val availW = with(dens) { maxWidth.toPx() }; val availH = with(dens) { (maxHeight - if (cropping) 0.dp else 52.dp).toPx() }
         val s = min(availW / ratio, availH)
         val dw = ratio * s; val dh = s
         Box(Modifier.size(with(dens) { dw.toDp() }, with(dens) { dh.toDp() }).clip(RoundedCornerShape(10.dp))) {
@@ -660,9 +709,65 @@ private fun VideoStage(item: Item, cropping: Boolean) {
                 drawRect(dim, Offset.Zero, Size(size.width, t * dh)); drawRect(dim, Offset(0f, b * dh), Size(size.width, size.height - b * dh))
                 drawRect(dim, Offset(0f, t * dh), Size(l * dw, (b - t) * dh)); drawRect(dim, Offset(r * dw, t * dh), Size(size.width - r * dw, (b - t) * dh))
             }
+            // Tap the video to play or pause.
+            if (!cropping) Box(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {
+                if (player.playWhenReady) player.pause() else player.play()
+            }) {
+                androidx.compose.animation.AnimatedVisibility(!playing, Modifier.align(Alignment.Center), enter = fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.8f), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.8f)) {
+                    Box(Modifier.size(60.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                        Ico(Icons.play, Color.White, 26.dp, 1f, fill = Color.White)
+                    }
+                }
+            }
+        }
+        if (!cropping) Row(
+            Modifier.align(Alignment.BottomCenter).width(with(dens) { dw.toDp() }.coerceAtLeast(260.dp)).height(44.dp)
+                .clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable { if (player.playWhenReady) player.pause() else player.play() }
+                .semantics { contentDescription = if (playing) "Pause" else "Play" }, contentAlignment = Alignment.Center) {
+                Ico(if (playing) Icons.pause else Icons.play, Color.White, 18.dp, 1f, fill = Color.White)
+            }
+            T(fmt(at) + " / " + fmt(len), size = 12.sp, weight = FontWeight.Medium, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(horizontal = 4.dp))
+            // The bar: drag or tap anywhere on it to jump; the part you trimmed away is dimmed.
+            val e = item.edit
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp)
+                .pointerInput(player, len) {
+                    fun seek(x: Float) { if (len > 0) { at = ((x / size.width).coerceIn(0f, 1f) * len).toLong(); player.seekTo(at) } }
+                    detectTapGestures { o -> seek(o.x) }
+                }
+                .pointerInput(player, len) {
+                    fun seek(x: Float) { if (len > 0) { at = ((x / size.width).coerceIn(0f, 1f) * len).toLong(); player.seekTo(at) } }
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> scrubbing = true; seek(o.x) },
+                        onDragEnd = { scrubbing = false }, onDragCancel = { scrubbing = false },
+                    ) { ch, _ -> ch.consume(); seek(ch.position.x) }
+                },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                val k = if (len > 0) (at.toFloat() / len).coerceIn(0f, 1f) else 0f
+                val a = if (len > 0) e.trimStart.toFloat() / len else 0f
+                val b = if (len > 0 && e.trimEnd > 0) e.trimEnd.toFloat() / len else 1f
+                val thumb by androidx.compose.animation.core.animateDpAsState(if (scrubbing) 16.dp else 12.dp, label = "knob")
+                Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+                    val y = size.height / 2; val h = 4.dp.toPx()
+                    drawRoundRect(Color.White.copy(alpha = 0.18f), Offset(0f, y - h / 2), Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+                    drawRoundRect(Color.White.copy(alpha = 0.32f), Offset(a * size.width, y - h / 2), Size((b - a) * size.width, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+                    drawRoundRect(Color.White, Offset(a * size.width, y - h / 2), Size(((k - a).coerceAtLeast(0f)) * size.width, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+                    drawCircle(Color.White, thumb.toPx() / 2, Offset(k * size.width, y))
+                }
+            }
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable { muted = !muted; player.volume = if (muted) 0f else 1f }
+                .semantics { contentDescription = if (muted) "Sound on" else "Sound off" }, contentAlignment = Alignment.Center) {
+                Ico(if (muted) MUTED else Icons.volume, Color.White, 18.dp, 2f)
+            }
         }
     }
 }
+
+/** A speaker with a line through it. */
+private const val MUTED = "M4 9v6h4l5 4V5L8 9zM16 9l6 6M22 9l-6 6"
 
 /** A strip of frames with handles at each end; the time kept is shown underneath. */
 @Composable

@@ -851,17 +851,31 @@ private fun ThreadHeader(t: Tok, c: Conv?, typing: Boolean, wide: Boolean, onBac
     // Swipe across the name to go to the next or previous chat.
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val reach = with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }
+    // The name moves with your finger (no lag), then springs home when you let go.
     var drag by remember { mutableStateOf(0f) }
-    val shown by androidx.compose.animation.core.animateFloatAsState(drag, label = "headSwipe")
+    val shownA = remember { androidx.compose.animation.core.Animatable(0f) }
+    val shown = shownA.value
+    val hScope = rememberCoroutineScope()
+    val swipeNow by androidx.compose.runtime.rememberUpdatedState(onSwipe)
     Row(
         Modifier.fillMaxWidth().shadowEdge(t).frost(shape, t.hdrBg, 34.dp).statusBarsPadding().padding(start = 6.dp, end = 10.dp, top = 12.dp, bottom = 18.dp)
             .pointerInput(Unit) {
+                val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 detectHorizontalDragGestures(
-                    onDragEnd = { val d = drag; drag = 0f; if (kotlin.math.abs(d) >= reach) onSwipe(d < 0) },
-                    onDragCancel = { drag = 0f },
+                    onDragStart = { vt.resetTracking() },
+                    onDragEnd = {
+                        val d = drag; drag = 0f
+                        val v = vt.calculateVelocity().x
+                        val go = kotlin.math.abs(d) >= reach || (kotlin.math.abs(v) > 1200f && kotlin.math.abs(d) > reach * 0.4f && kotlin.math.sign(v) == kotlin.math.sign(d))
+                        hScope.launch { shownA.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f), v) }
+                        if (go) swipeNow(d < 0)
+                    },
+                    onDragCancel = { drag = 0f; hScope.launch { shownA.animateTo(0f) } },
                 ) { ch, dx ->
+                    vt.addPosition(ch.uptimeMillis, ch.position)
                     val before = drag
                     drag = (drag + dx).coerceIn(-reach * 1.4f, reach * 1.4f)
+                    hScope.launch { shownA.snapTo(drag) }
                     if (kotlin.math.abs(before) < reach && kotlin.math.abs(drag) >= reach) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                     ch.consume()
                 }
@@ -871,7 +885,7 @@ private fun ThreadHeader(t: Tok, c: Conv?, typing: Boolean, wide: Boolean, onBac
         if (!wide) CircleButton(Icons.back, "Back", onBack)
         else Spacer(Modifier.width(8.dp))
         Row(
-            Modifier.weight(1f).graphicsLayer { translationX = shown * 0.45f; alpha = 1f - (kotlin.math.abs(shown) / (reach * 3f)).coerceIn(0f, 0.5f) }
+            Modifier.weight(1f).graphicsLayer { translationX = shown * 0.6f; alpha = 1f - (kotlin.math.abs(shown) / (reach * 3f)).coerceIn(0f, 0.5f) }
                 .clip(RoundedCornerShape(24.dp)).clickable(onClick = onContact).padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

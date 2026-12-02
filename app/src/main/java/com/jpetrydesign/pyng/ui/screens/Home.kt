@@ -934,10 +934,15 @@ fun ConvRow(
                         })
                     }
                     .pointerInput(c.id, leftOn, rightOn) {
+                        val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                         detectHorizontalDragGestures(
+                            onDragStart = { vt.resetTracking() },
                             onDragEnd = {
                                 val v = dx.value
-                                val dir = if (v > trigger) 1 else if (v < -trigger) -1 else 0
+                                // A quick flick counts too, as long as it's gone a little way in that direction.
+                                val fling = vt.calculateVelocity().x
+                                val flick = kotlin.math.abs(fling) > 1100f && kotlin.math.abs(v) > trigger * 0.35f && kotlin.math.sign(fling) == kotlin.math.sign(v)
+                                val dir = if (v > trigger || (flick && v > 0)) 1 else if (v < -trigger || (flick && v < 0)) -1 else 0
                                 scope.launch {
                                     if (dir != 0) {
                                         // Slide it the rest of the way, do the action, then bring it back if it's still here.
@@ -950,7 +955,7 @@ fun ConvRow(
                             },
                             onDragCancel = { scope.launch { dx.animateTo(0f) } },
                         ) { ch, d ->
-                            ch.consume()
+                            ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position)
                             val next = (dx.value + d).coerceIn(if (leftOn) -maxPx else 0f, if (rightOn) maxPx else 0f)
                             scope.launch { dx.snapTo(next) }
                         }

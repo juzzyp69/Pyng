@@ -2,6 +2,10 @@
 
 package com.jpetrydesign.pyng.ui.kit
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
@@ -717,28 +721,62 @@ fun Sheet(visible: Boolean, onDismiss: () -> Unit, maxHeightFraction: Float = 0.
             },
             exit = if (!motion) fadeOut(tween(90)) else slideOutVertically(tween(220)) { it } + fadeOut(tween(200)),
         ) {
-            var drag by remember { mutableFloatStateOf(0f) }
+            // Drag it down from anywhere: the handle, the sheet itself, or a list inside it that's already
+            // scrolled to the top. Let go past a third of the way, or flick, and it closes; otherwise it eases back.
+            val drag = remember { androidx.compose.animation.core.Animatable(0f) }
+            val scope = rememberCoroutineScope()
+            var sheetH by remember { mutableFloatStateOf(1f) }
+            val settle = { v: Float ->
+                if (drag.value > sheetH / 3f || v > 1400f) onDismiss()
+                else scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f), v) }
+            }
+            val nested = remember {
+                object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                    override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                        // Pushing back up while the sheet is pulled down lifts the sheet before scrolling the list.
+                        if (available.y < 0 && drag.value > 0f) {
+                            val use = maxOf(available.y, -drag.value)
+                            scope.launch { drag.snapTo(drag.value + use) }
+                            return androidx.compose.ui.geometry.Offset(0f, use)
+                        }
+                        return androidx.compose.ui.geometry.Offset.Zero
+                    }
+                    override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                        // The list is at its top and you keep pulling down: the sheet comes with you.
+                        if (available.y > 0 && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                            scope.launch { drag.snapTo(drag.value + available.y) }
+                            return androidx.compose.ui.geometry.Offset(0f, available.y)
+                        }
+                        return androidx.compose.ui.geometry.Offset.Zero
+                    }
+                    override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                        if (drag.value > 0f) { settle(available.y); return available }
+                        return androidx.compose.ui.unit.Velocity.Zero
+                    }
+                }
+            }
             val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
             BoxWithMax(maxHeightFraction) { maxH ->
                 Column(
                     Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = maxH)
-                        .offset { androidx.compose.ui.unit.IntOffset(0, drag.roundToInt()) }
+                        .onSizeChanged { sheetH = it.height.toFloat().coerceAtLeast(1f) }
+                        .offset { androidx.compose.ui.unit.IntOffset(0, drag.value.roundToInt()) }
+                        .nestedScroll(nested)
+                        .draggable(
+                            rememberDraggableState { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } },
+                            androidx.compose.foundation.gestures.Orientation.Vertical,
+                            onDragStopped = { v -> settle(v) },
+                        )
                         .clip(shape).then(
-                            if (LocalGlass.current && !t.solid) Modifier.background(t.sheet.copy(alpha = if (t.dark) 0.84f else 0.8f)).liquidShine(shape)
+                            if (LocalGlass.current && !t.solid) Modifier.background(t.sheet.copy(alpha = if (t.dark) 0.86f else 0.84f))
                             else Modifier.background(t.sheet),
                         )
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                         .navigationBarsPadding().padding(bottom = 12.dp),
                 ) {
-                    Box(
-                        Modifier.fillMaxWidth().height(26.dp).pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragEnd = { if (drag > 120f) onDismiss(); drag = 0f },
-                                onDragCancel = { drag = 0f },
-                            ) { _, dy -> drag = (drag + dy).coerceAtLeast(0f) }
-                        },
-                        contentAlignment = Alignment.Center,
-                    ) { Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(t.faint)) }
+                    Box(Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(t.faint))
+                    }
                     content()
                 }
             }

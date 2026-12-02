@@ -737,6 +737,13 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         scope.launch { deliverNow(local) }
     }
 
+    /** An RCS chat that's end-to-end encrypted (the latest note from Google says so) and not set to SMS only. */
+    private fun keepRcs(convId: String): Boolean {
+        val c = convs[convId] ?: return false
+        if (!c.rcs || c.smsOnly) return false
+        return com.jpetrydesign.pyng.ui.screens.encryptionOf(c, msgs[convId].orEmpty()) == com.jpetrydesign.pyng.ui.screens.Enc.E2EE
+    }
+
     /** Sends one message, waiting its turn behind anything else going to the same chat. */
     private suspend fun deliverNow(local: Msg) {
         if (demo) { deliver(local); return }
@@ -753,6 +760,8 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
                     kotlinx.coroutines.withTimeoutOrNull(8_000) { while (!hub.engine.isConnected) delay(250) }
                 }
                 r = hub.io {
+                    // Keep encrypted RCS chats on RCS, so the phone doesn't drop a single message to SMS.
+                    it.setForceRCS(local.convId, keepRcs(local.convId))
                     if (att != null) it.sendMedia(local.convId, att.localPath, att.mime, att.name, local.text, local.replyTo)
                     else it.sendText(local.convId, local.text, local.replyTo)
                 }

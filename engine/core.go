@@ -46,6 +46,7 @@ type Messenger struct {
 	auth      *libgm.AuthData
 	client    *libgm.Client
 	convs     map[string]*gmproto.Conversation
+	forceRCS  map[string]bool // RCS chats the app wants kept on RCS (see SetForceRCS)
 	sims      []*gmproto.SIMCard
 	pairing   context.CancelFunc
 

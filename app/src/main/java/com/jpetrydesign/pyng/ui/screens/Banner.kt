@@ -107,14 +107,20 @@ fun InAppBanner(item: Pair<Conv, Msg>?, onOpen: (String) -> Unit, onClose: () ->
                     alpha = 1f - (kotlin.math.abs(dx.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.7f)
                 }
                 .pointerInput(last) {
+                    val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     detectDragGestures(
-                        onDragStart = { holding = true },
+                        onDragStart = { holding = true; vt.resetTracking() },
                         onDragEnd = {
+                            val v = vt.calculateVelocity()
                             scope.launch {
                                 val wpx = size.width.toFloat()
                                 when {
-                                    kotlin.math.abs(dx.value) > wpx * 0.28f -> { dx.animateTo(kotlin.math.sign(dx.value) * wpx * 1.3f, tween(200)); onClose() }
-                                    dy.value < -40f -> onClose()
+                                    // Flung or dragged far enough sideways: off it goes, carrying the flick's speed.
+                                    kotlin.math.abs(dx.value) > wpx * 0.28f || (kotlin.math.abs(v.x) > 1000f && kotlin.math.abs(v.x) > kotlin.math.abs(v.y)) -> {
+                                        val side = kotlin.math.sign(if (dx.value != 0f) dx.value else v.x)
+                                        dx.animateTo(side * wpx * 1.3f, spring(dampingRatio = 1f, stiffness = 600f), v.x); onClose()
+                                    }
+                                    dy.value < -40f || v.y < -800f -> onClose()
                                     else -> {
                                         launch { dy.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 500f)) }
                                         dx.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 500f))
@@ -124,7 +130,7 @@ fun InAppBanner(item: Pair<Conv, Msg>?, onOpen: (String) -> Unit, onClose: () ->
                             }
                         },
                         onDragCancel = { scope.launch { dx.animateTo(0f); dy.animateTo(0f); holding = false } },
-                    ) { ch, d -> ch.consume(); scope.launch { dx.snapTo(dx.value + d.x); dy.snapTo(dy.value + d.y) } }
+                    ) { ch, d -> ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position); scope.launch { dx.snapTo(dx.value + d.x); dy.snapTo(dy.value + d.y) } }
                 }
                 .shadow(22.dp, shape, clip = false, ambientColor = t.shadow.copy(alpha = 0.26f), spotColor = t.shadow.copy(alpha = 0.34f))
                 .frost(shape, if (t.solid) t.glassStrong else if (t.dark) androidx.compose.ui.graphics.Color(0xB81E2129) else androidx.compose.ui.graphics.Color(0xB8FFFFFF), 40.dp)

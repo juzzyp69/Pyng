@@ -142,6 +142,23 @@ func (m *Messenger) FetchMessages(conversationID string, count int, beforeID str
 
 // ---------- sending ----------
 
+// SetForceRCS tells the engine whether to keep a chat on RCS when sending. The app turns it on for
+// end-to-end encrypted RCS chats and off once Google notes the chat has switched to text messages.
+func (m *Messenger) SetForceRCS(conversationID string, on bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.forceRCS == nil {
+		m.forceRCS = map[string]bool{}
+	}
+	m.forceRCS[conversationID] = on
+}
+
+func (m *Messenger) wantsRCS(conversationID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.forceRCS[conversationID]
+}
+
 func (m *Messenger) newRequest(conv *gmproto.Conversation, replyTo string) (*gmproto.SendMessageRequest, string) {
 	tmpID := util.GenerateTmpID()
 	req := &gmproto.SendMessageRequest{
@@ -154,6 +171,11 @@ func (m *Messenger) newRequest(conv *gmproto.Conversation, replyTo string) (*gmp
 		},
 		SIMPayload: conv.GetSimCard().GetSIMData().GetSIMPayload(),
 		TmpID:      tmpID,
+		// Without this the phone is free to drop an encrypted RCS chat to SMS for a single message
+		// whenever it isn't sure the other person is reachable right then.
+		ForceRCS: conv.GetType() == gmproto.ConversationType_RCS &&
+			conv.GetSendMode() == gmproto.ConversationSendMode_SEND_MODE_AUTO &&
+			m.wantsRCS(conv.GetConversationID()),
 	}
 	if replyTo != "" {
 		req.Reply = &gmproto.ReplyPayload{MessageID: replyTo}
