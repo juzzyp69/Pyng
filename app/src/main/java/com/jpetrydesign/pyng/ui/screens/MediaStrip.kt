@@ -234,8 +234,11 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
     val dropPx = with(density) { 3.dp.toPx() }
     // Your photos sit on the right, so the pile fans and swings toward the middle (left); theirs, the other way.
     val sign = if (me) -1f else 1f
-    val swing = wPx * 0.72f   // how far the top photo travels out before it tucks in behind
-    val perPhoto = wPx * 0.62f // finger travel that moves one photo along
+    val perPhoto = wPx * 0.55f // finger travel that carries one photo all the way through
+    // Which way the photo in motion swings: the way you swiped. Toward the middle of the screen it has
+    // room to swing wide; toward the edge it stays close so it never leaves the screen.
+    var side by remember { androidx.compose.runtime.mutableFloatStateOf(-1f) }
+    val swing = if (side == sign) wPx * 0.7f else wPx * 0.38f
     val here = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     fun topIndex(p: Float = pos.value) = Math.floorMod(kotlin.math.round(p).toInt(), n)
     // Back from the viewer: the photo you were on lands on top.
@@ -255,20 +258,37 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
                 .graphicsLayer { alpha = if (away) 0f else 1f }
                 .onGloballyPositioned { here[0] = it }
                 .pointerInput(keys) {
+                    // One photo per swipe: left for the next, right for the one before. However far you
+                    // drag, it moves at most one; let go past a third of the way (or flick) and it goes,
+                    // otherwise it settles back.
                     val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    var from = 0f
+                    var moved = 0f
                     detectHorizontalDragGestures(
-                        onDragStart = { vt.resetTracking(); scope.launch { pos.stop() } },
-                        onDragEnd = {
-                            val v = vt.calculateVelocity().x * sign / perPhoto // photos per second
-                            // Land on a whole photo; a quick flick carries on through a few more.
-                            val target = kotlin.math.round(pos.value + (v * 0.22f).coerceIn(-n.toFloat(), n.toFloat()))
-                            scope.launch { pos.animateTo(target, settle, initialVelocity = v) }
+                        onDragStart = {
+                            vt.resetTracking(); moved = 0f
+                            from = kotlin.math.round(pos.value)
+                            scope.launch { pos.snapTo(from) }
                         },
-                        onDragCancel = { scope.launch { pos.animateTo(kotlin.math.round(pos.value), settle) } },
+                        onDragEnd = {
+                            val v = vt.calculateVelocity().x
+                            val k = pos.value - from
+                            val step = when {
+                                k > 0.3f || (v < -500f && k > 0.04f) -> 1f
+                                k < -0.3f || (v > 500f && k < -0.04f) -> -1f
+                                else -> 0f
+                            }
+                            scope.launch { pos.animateTo(from + step, settle, initialVelocity = (-v / perPhoto).coerceIn(-6f, 6f)) }
+                        },
+                        onDragCancel = { scope.launch { pos.animateTo(from, settle) } },
                     ) { ch, d ->
                         ch.consume()
                         vt.addPosition(ch.uptimeMillis, ch.position)
-                        scope.launch { pos.snapTo(pos.value + d * sign / perPhoto) }
+                        moved += d
+                        side = if (moved < 0f) -1f else 1f
+                        // Swipe left = next (forward), swipe right = previous (back), at most one photo.
+                        val k = (-moved / perPhoto).coerceIn(-0.92f, 0.92f)
+                        scope.launch { pos.snapTo(from + k) }
                     }
                 },
         ) {
@@ -297,9 +317,9 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
                         Modifier.align(if (me) Alignment.TopEnd else Alignment.TopStart).padding(top = 4.dp, start = if (me) 0.dp else 4.dp, end = if (me) 4.dp else 0.dp)
                             .zIndex(z).size(w, h)
                             .graphicsLayer {
-                                translationX = sign * (dd * fanPx + arc * swing)
+                                translationX = sign * dd * fanPx + side * arc * swing
                                 translationY = dd * dropPx - arc * dropPx * 3f
-                                rotationZ = sign * (dd * StackSpot.TILT + arc * 7f)
+                                rotationZ = sign * dd * StackSpot.TILT + side * arc * 7f
                                 val sc = 1f - dd * StackSpot.SHRINK + arc * 0.03f; scaleX = sc; scaleY = sc
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.9f)
                                 this.alpha = alpha
