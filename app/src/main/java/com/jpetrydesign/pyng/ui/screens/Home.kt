@@ -181,6 +181,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
     // A person with more than one number shows once, as the chat with their newest message.
     val joins = repo.joins.state
     LaunchedEffect(joins) { repo.joins.remember() }
+    LaunchedEffect(Unit) { repo.watchContacts() }
     fun unreadOf(c: Conv): Boolean = (joins.group[c.id] ?: listOf(c.id)).any { id -> repo.convs[id]?.let { it.unread || it.id in p.markedUnread } == true }
     fun countOf(c: Conv): Int {
         if (!unreadOf(c)) return 0

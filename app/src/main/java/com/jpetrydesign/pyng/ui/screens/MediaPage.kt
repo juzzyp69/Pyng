@@ -94,7 +94,7 @@ fun MediaTile(m: Msg, ref: MediaRef, c: Conv, modifier: Modifier = Modifier, rad
         else -> full.ifEmpty { small }
     }
     LaunchedEffect(ref.id, ref.thumbId) {
-        if (ref.isImage && full.isEmpty()) repo.ensureMedia(ref)
+        if (ref.isImage && full.isEmpty()) repo.ensureMedia(ref, background = true)
         if (small.isEmpty()) repo.ensureMedia(ref, thumb = true)
     }
     var broken by remember(show) { mutableStateOf(false) }

@@ -292,7 +292,8 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
     val joinIds = repo.joins.groupOf(convId)
     val joined = joinIds.size > 1
     val sendConv = if (joined) repo.joins.sendTo(convId) else convId
-    val raw = if (!joined) repo.msgs[convId].orEmpty() else {
+    val parts = joinIds.map { repo.msgs[it] }
+    val raw = if (!joined) repo.msgs[convId].orEmpty() else remember(joinIds, parts) {
         val all = joinIds.flatMap { id -> val cut = repo.joins.cutOf(id); repo.msgs[id].orEmpty().filter { cut == 0L || it.ts <= cut } }.sortedBy { it.ts }
         buildList {
             var prev: String? = null

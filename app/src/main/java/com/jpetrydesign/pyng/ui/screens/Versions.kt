@@ -54,6 +54,8 @@ val RELEASES = listOf(
             "Videos show their length and size, a download spinner, or a clear \"Try again\", never a black screen at 0:00",
             "Swipes follow your finger everywhere: the photo editor, pop-ups (drag down from anywhere), Home, notifications and the chat name",
             "Picture messages your phone holds back open Google Messages with one tap",
+            "Videos you open start downloading right away instead of waiting behind photos, and a stuck download gives up and offers Try again",
+            "Editing a contact on your phone shows up in Pyng without restarting it",
         ),
     ),
     Release(

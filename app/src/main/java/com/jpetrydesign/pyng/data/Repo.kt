@@ -456,6 +456,26 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     var contactsLoaded by mutableStateOf(false)
 
     /** Your phone's own contacts first (instant), merged with the ones Google Messages knows. */
+    private var watchingContacts = false
+
+    /** Reloads contacts whenever they change on the phone (an edited card, a new number), a moment later. */
+    fun watchContacts() {
+        if (demo || watchingContacts) return
+        if (androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        watchingContacts = true
+        var pending: kotlinx.coroutines.Job? = null
+        runCatching {
+            app.contentResolver.registerContentObserver(android.provider.ContactsContract.Contacts.CONTENT_URI, true,
+                object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+                    override fun onChange(selfChange: Boolean) {
+                        pending?.cancel()
+                        pending = scope.launch { delay(2000); loadContacts(force = true) }
+                    }
+                })
+        }
+        loadContacts()
+    }
+
     fun loadContacts(force: Boolean = false) {
         if (demo) return
         if (contacts.isNotEmpty() && !force) return
@@ -581,6 +601,9 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
 
     /** Up to 3 downloads at once; the newest messages ask first, so they load first. */
     private val dlGate = kotlinx.coroutines.sync.Semaphore(4)
+    // What you tapped to open never waits behind anything; sharp grid tiles wait behind everything.
+    private val nowGate = kotlinx.coroutines.sync.Semaphore(3)
+    private val tileGate = kotlinx.coroutines.sync.Semaphore(2)
 
     /**
      * Downloads an attachment. Waits for the connection to be ready first, gives each try a time
@@ -592,7 +615,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
      * the full file; if only a small preview exists (or the full one fails), show the preview and
      * ask your phone to upload the full-size file, then try again once it has.
      */
-    fun ensureMedia(ref: MediaRef, thumb: Boolean = false, manual: Boolean = false) {
+    fun ensureMedia(ref: MediaRef, thumb: Boolean = false, manual: Boolean = false, background: Boolean = false) {
         if (demo || ref.localPath.isNotEmpty()) return
         if (!thumb && ref.id.isEmpty()) {
             // Only a preview so far.
@@ -607,11 +630,14 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         mediaBusy[id] = true
         scope.launch {
             try {
-                dlGate.withPermit {
+                (if (manual) nowGate else if (background) tileGate else dlGate).withPermit {
                     kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!hub.engine.isConnected) delay(300) }
                     var tries = 0
                     while (true) {
-                        val r = hub.io { it.downloadMedia(id, key, if (thumb) "jpg" else ref.ext) }
+                        // A download that hangs gives up instead of holding its place in line forever.
+                        val limit = if (thumb) 25_000L else if (ref.isVideo) 180_000L else 60_000L
+                        val r = kotlinx.coroutines.withTimeoutOrNull(limit) { hub.io { it.downloadMedia(id, key, if (thumb) "jpg" else ref.ext) } }
+                            ?: Result.failure(IllegalStateException("timed out after ${limit / 1000}s"))
                         val path = r.getOrNull().orEmpty()
                         if (path.isNotEmpty()) { media[id] = path; break }
                         tries++

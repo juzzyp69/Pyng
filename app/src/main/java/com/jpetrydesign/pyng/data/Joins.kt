@@ -40,15 +40,17 @@ class Joins(private val repo: Repo) {
         val saved = saved()
         val apart = apart()
         val loaded = repo.contactsLoaded
+        // Only your phone's own contact cards decide who's the same person.
         val byNumber = HashMap<String, String>()
-        repo.contacts.forEach { c -> if (c.contactId.isNotBlank()) { val d = digits(c.number); if (d.length >= 7) byNumber.putIfAbsent(d, c.contactId) } }
+        repo.contacts.forEach { c -> if (c.id.startsWith("dev:") && c.contactId.isNotBlank()) { val d = digits(c.number); if (d.length >= 7) byNumber.putIfAbsent(d, c.contactId) } }
         val key = HashMap<String, String>()
         val cut = HashMap<String, Long>()
         for (c in repo.convs.values) {
             if (c.group || c.others.size != 1) continue
             val o = c.others[0]
             val d = digits(o.number.ifBlank { o.formatted })
-            val live = if (loaded) byNumber[d] else (byNumber[d] ?: o.contactId.takeIf { it.isNotBlank() } ?: saved[c.id]?.first)
+            // Until your contacts have loaded, only joins already made count.
+            val live = if (loaded) byNumber[d] else saved[c.id]?.first
             val s = saved[c.id]
             val k = live ?: s?.first ?: continue
             if (k in apart) continue
@@ -61,7 +63,8 @@ class Joins(private val repo: Repo) {
             key[c.id] = k
         }
         val group = HashMap<String, List<String>>()
-        key.entries.groupBy({ it.value }, { it.key }).values.filter { it.size >= 2 }.forEach { ids ->
+        // A card with lots of chats on it (a shared or business card) isn't one person texting from a couple of numbers.
+        key.entries.groupBy({ it.value }, { it.key }).values.filter { it.size in 2..4 }.forEach { ids ->
             val sorted = ids.sortedByDescending { repo.convs[it]?.ts ?: 0L }
             sorted.forEach { group[it] = sorted }
         }
