@@ -234,6 +234,7 @@ fun SendMeltLayer(fx: SendFx, t: Tok, fontSize: Float, bold: Boolean, corner: Fl
     // slower phones. The shapes' own soft edges carry the look.
     Canvas(Modifier.fillMaxSize()) {
         if (frame < 0) return@Canvas // reading frame redraws every frame
-        flight.draw(this, look)
+        // While the new bubble is still being laid out, your words stay put in the box: no blank frame.
+        if (flight.time == 0f) flight.drawWaiting(this, look) else flight.draw(this, look)
     }
 }

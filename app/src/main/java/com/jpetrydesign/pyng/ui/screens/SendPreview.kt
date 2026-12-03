@@ -112,7 +112,7 @@ fun SendPreview(style: String) {
         Canvas(Modifier.fillMaxSize()) {
             if (frame < 0) return@Canvas
             val fl = flight ?: return@Canvas
-            fl.draw(this, look)
+            if (fl.time == 0f) fl.drawWaiting(this, look) else fl.draw(this, look)
         }
     }
 }
