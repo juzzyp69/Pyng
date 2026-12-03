@@ -195,3 +195,18 @@ suspend fun Repo.saveTracked(ctx: Context, key: String, refs: List<MediaRef>) {
     val ok = saveFiles(ctx, files, onProgress = { Saves.progress[key] = 0.35f + 0.65f * it.coerceIn(0f, 1f) }, quiet = true)
     if (ok > 0) { Saves.progress[key] = 1f; Saves.done[key] = true } else Saves.progress.remove(key)
 }
+
+/**
+ * A link, number or address handed to whatever app opens it (TikTok, Instagram, your browser, Maps…),
+ * in that app's own window. Without the new-task flag Android opens the other app inside Pyng, and
+ * you're stuck in it.
+ */
+fun outside(uri: android.net.Uri): android.content.Intent =
+    android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+
+/** Links tapped in message text go through here too. */
+class OutsideUriHandler(private val ctx: android.content.Context) : androidx.compose.ui.platform.UriHandler {
+    override fun openUri(uri: String) {
+        runCatching { ctx.startActivity(outside(android.net.Uri.parse(uri))) }
+    }
+}

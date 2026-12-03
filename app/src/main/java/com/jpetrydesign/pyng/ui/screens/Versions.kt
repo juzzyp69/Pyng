@@ -56,6 +56,7 @@ val RELEASES = listOf(
             "Picture messages your phone holds back open Google Messages with one tap",
             "Videos you open start downloading right away instead of waiting behind photos, and a stuck download gives up and offers Try again",
             "Editing a contact on your phone shows up in Pyng without restarting it",
+            "Links open in their own app (TikTok, Instagram, your browser) instead of inside Pyng",
         ),
     ),
     Release(

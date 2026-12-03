@@ -712,7 +712,7 @@ fun LinkCard(url: String, me: Boolean, modifier: Modifier = Modifier, onLong: ((
     val shape = RoundedCornerShape(18.dp)
     Column(
         modifier.widthIn(max = 300.dp).fillMaxWidth().edge(shape, elevation = 2.dp).clip(shape).background(if (t.dark) t.neutral else Color.White)
-            .holdable(onLong) { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
+            .holdable(onLong) { runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(android.net.Uri.parse(url))) } },
     ) {
         if (meta?.image != null && !imgFailed) {
             val req = remember(meta.image) {

@@ -548,7 +548,7 @@ fun SectionScreen(nav: Nav, key: String) {
                     ListRow("Debug log", onClick = { nav.go(Route.Log) }); Hairline()
                     ListRow("Replay setup", onClick = { nav.replace(Route.Setup(0)) }); Hairline()
                     ListRow("Open-source licenses", onClick = {
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/mautrix/gmessages"))) }
+                        runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(android.net.Uri.parse("https://github.com/mautrix/gmessages"))) }
                     })
                 }
             }

@@ -364,7 +364,7 @@ private fun sizeOf(b: Long) = if (b >= 1_000_000) String.format(Locale.US, "%.1f
 private fun open(ctx: android.content.Context, s: Shared, onOpen: (Msg, MediaRef) -> Unit) {
     when (s) {
         is Shared.Media -> onOpen(s.m, s.ref)
-        is Shared.Link -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) }
+        is Shared.Link -> runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(Uri.parse(s.url))) }
     }
 }
 

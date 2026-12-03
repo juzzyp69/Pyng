@@ -125,7 +125,7 @@ fun LinkRow(c: Conv, m: Msg, url: String) {
     val ctx = LocalContext.current
     LaunchedEffect(url) { Links.load(url) }
     val meta = Links.cache[url]
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(Uri.parse(url))) } }.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(t.tone), contentAlignment = Alignment.Center) {
             if (meta?.image != null) AsyncImage(meta.image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Ico(Icons.link, t.p, 18.dp)

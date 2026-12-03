@@ -155,7 +155,7 @@ fun chatTok(convId: String): Tok {
 fun openFile(ctx: Context, path: String, mime: String) {
     runCatching {
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", File(path))
-        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime.ifBlank { "*/*" }).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setDataAndType(uri, mime.ifBlank { "*/*" }).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 }
 
@@ -551,8 +551,8 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                                 val det = if (!m.fromMe && spamWhy == null) detect(m.text) else Detected()
                                 val chips = buildList<Triple<String, String, () -> Unit>> {
                                     det.date?.let { d -> add(Triple("Add to calendar", Icons.cal) { runCatching { ctx.startActivity(Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, m.text.take(60)).putExtra(CalendarContract.Events.DESCRIPTION, d)) } }) }
-                                    det.addr?.let { ad -> add(Triple("Open in Maps", Icons.pin) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(ad)))) } }) }
-                                    det.track?.let { tr -> add(Triple("Track package", Icons.box) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.ups.com/track?tracknum=$tr"))) } }) }
+                                    det.addr?.let { ad -> add(Triple("Open in Maps", Icons.pin) { runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(Uri.parse("geo:0,0?q=" + Uri.encode(ad)))) } }) }
+                                    det.track?.let { tr -> add(Triple("Track package", Icons.box) { runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(Uri.parse("https://www.ups.com/track?tracknum=$tr"))) } }) }
                                     det.code?.let { code -> add(Triple("Copy $code", Icons.copy) { copy(ctx, code); repo.toast("Code copied") }) }
                                 }
                                 val quote = m.replyTo.takeIf { it.isNotEmpty() }?.let { rid ->

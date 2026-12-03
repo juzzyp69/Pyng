@@ -525,7 +525,7 @@ fun CallSheet(open: Boolean, conv: Conv?, onDismiss: () -> Unit) {
             SheetAction("Voice call", Icons.phone, { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + c.number.filter { it.isDigit() || it == '+' }))) }; onDismiss() }, first = true)
             SheetAction("Video call", Icons.video, {
                 runCatching {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("tel:" + c.number.filter { it.isDigit() || it == '+' })).putExtra("android.telecom.extra.START_CALL_WITH_VIDEO_STATE", 3))
+                    ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(Uri.parse("tel:" + c.number.filter { it.isDigit() || it == '+' })).putExtra("android.telecom.extra.START_CALL_WITH_VIDEO_STATE", 3))
                 }
                 onDismiss()
             }, index = 1)

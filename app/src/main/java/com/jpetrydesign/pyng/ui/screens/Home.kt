@@ -1959,7 +1959,7 @@ private fun ProfileCard(anchor: androidx.compose.ui.geometry.Rect, nav: Nav, tra
                     Triple(Icons.trash, if (trashCount > 0) "Trash · $trashCount" else "Trash") { nav.go(Route.Lists("trash")) },
                     Triple(Icons.spark, "What's new") { nav.go(Route.Section("versions")) },
                     Triple(Icons.message, "Send feedback") {
-                        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/juzzyp69/Pyng/issues/new")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(android.net.Uri.parse("https://github.com/juzzyp69/Pyng/issues/new")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     },
                 )
                 rows.forEach { (icon, label, go) ->
