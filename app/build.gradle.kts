@@ -8,7 +8,7 @@ val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.jpetrydesign.pyng"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.jpetrydesign.pyng"
@@ -70,7 +70,7 @@ android {
 dependencies {
     implementation(files("libs/engine.aar"))
 
-    val composeBom = platform("androidx.compose:compose-bom:2025.04.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.04.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

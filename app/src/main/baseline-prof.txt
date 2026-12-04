@@ -1,4 +1,15 @@
-# Startup profile: Android compiles these ahead of time when the app is installed,
-# so opening Pyng and scrolling the first screens doesn't wait on the JIT.
+# Startup profile: Android compiles these ahead of time when the app is installed, so opening Pyng,
+# scrolling, swiping and the first run of every animation don't wait on the JIT. It covers Pyng and the
+# libraries that draw and move everything on screen; the app is a little bigger for it.
 HSPLcom/jpetrydesign/pyng/**->**(**)**
 Lcom/jpetrydesign/pyng/**;
+HSPLandroidx/compose/**->**(**)**
+Landroidx/compose/**;
+HSPLcoil/**->**(**)**
+Lcoil/**;
+HSPLdev/chrisbanes/haze/**->**(**)**
+Ldev/chrisbanes/haze/**;
+HSPLkotlinx/coroutines/**->**(**)**
+Lkotlinx/coroutines/**;
+HSPLandroidx/media3/**->**(**)**
+Landroidx/media3/**;

@@ -557,6 +557,8 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                                 }
                                 val quote = m.replyTo.takeIf { it.isNotEmpty() }?.let { rid ->
                                     val r = byId[rid]
+                                    // Answering something further back: fetch it quietly so the quote can fill in.
+                                    if (r == null && rid != "?") LaunchedEffect(rid) { repo.findOriginal(m.convId.ifEmpty { convId }, rid) }
                                     if (rid == "?") "Reply" to "Replied to an earlier message" else if (r == null) "Reply" to "Original message" else (if (r.fromMe) "You" else r.sender.ifBlank { conv?.shortTitle ?: "" }) to msgPreview(r)
                                 }
                                 val sender = if (conv?.group == true && !m.fromMe) conv.people.firstOrNull { it.id == m.participantId } else null

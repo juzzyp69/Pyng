@@ -446,6 +446,25 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     /** Chats whose last try at older messages failed (tap to try again). */
     val olderFailed = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
 
+    private val hunting = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /**
+     * A reply that points at a message from further back than what's loaded: quietly reaches back a few
+     * pages for it, so the reply can show what it's answering. Nothing on screen changes until it's found.
+     */
+    fun findOriginal(convId: String, id: String) {
+        if (demo || id.isEmpty() || id == "?" || !hunting.add("$convId/$id")) return
+        scope.launch {
+            repeat(6) {
+                if (msgs[convId].orEmpty().any { it.id == id } || hasMore[convId] == false || olderFailed[convId] == true) return@launch
+                while (convId in loadingOlder) delay(150)
+                loadMessages(convId, older = true)
+                delay(200)
+                while (convId in loadingOlder) delay(150)
+            }
+        }
+    }
+
     fun loadMessages(convId: String, older: Boolean = false) {
         if (older) olderFailed.remove(convId)
         if (demo) { if (!msgs.containsKey(convId)) msgs[convId] = emptyList(); hasMore[convId] = false; return }
