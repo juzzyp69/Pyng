@@ -82,6 +82,7 @@ fun Modifier.avatarSlot(): Modifier = this.then(Modifier.run {
 })
 
 /** Same as [avatarSlot], for callers that'd rather not import an extension. */
+@androidx.compose.runtime.Composable
 fun avatarSlotOf(m: Modifier): Modifier = m.avatarSlot()
 
 /** A rounded box in pixels, as an outline. Cheap to clip to every frame, unlike a free-form path. */

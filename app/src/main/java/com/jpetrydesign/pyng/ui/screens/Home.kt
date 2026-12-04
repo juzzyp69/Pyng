@@ -443,6 +443,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
             }
         }
         val onSheet = if (sheetMode) Modifier.fillMaxWidth().background(sheetBg).padding(horizontal = 18.dp) else Modifier
+        val glide = com.jpetrydesign.pyng.ui.kit.LocalMotion.current
         Box(Modifier.fillMaxSize()) {
         if (sheetMode) {
             // A soft wash of the theme color behind the pins, fading into the sheet.
@@ -526,7 +527,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                 if (unknownIds.isNotEmpty() && !editPins) item("unknown") { Box(onSheet) { UnknownCard(unknownIds.size) { unknownSheet = true } } }
                 items(rows, key = { "r:" + it.id }, contentType = { "row" }) { c ->
                     val i = rows.indexOf(c)
-                    Box(onSheet) { ConvRow(
+                    Box((if (glide) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = 0.9f, stiffness = 380f)) else Modifier).then(onSheet)) { ConvRow(
                         c = c, index = i, pinMark = layout == "List" && c.id in pinnedIds, count = countOf(c), unread = unreadOf(c),
                         typing = typingOf(c), selected = wide && (nav.top as? Route.Thread)?.id == c.id,
                         onOpen = { nav.openChat(c.id) }, onMenu = { menuFor = c },

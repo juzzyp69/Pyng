@@ -55,7 +55,7 @@ class PyngApp : Application(), ImageLoaderFactory {
         }
         .crossfade(true)
         // A firm ceiling on decoded pictures in memory; they're decoded at the size shown, not full size.
-        .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.18).build() }
+        .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.25).build() }
         .build()
 
     /** When Android is short on memory, let go of pictures it can decode again later. */
