@@ -725,6 +725,7 @@ private fun VideoPage(ref: MediaRef, current: Boolean, ctl: VideoCtl, rounded: B
         }
     }
     LaunchedEffect(ctl.muted, player) { player?.volume = if (ctl.muted) 0f else 1f }
+    KeepAwake(playing && player != null)
     Box(
         Modifier.fillMaxSize()
             .pointerInput(ref.id) { detectTapGestures(onTap = { onTap() }) }
@@ -781,3 +782,17 @@ private fun VideoPage(ref: MediaRef, current: Boolean, ctl: VideoCtl, rounded: B
 }
 
 private fun playClock(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(s / 60, s % 60) }
+
+
+/** Keeps the screen on while a video plays, and only then. Several at once (a page turning) count up, so one stopping doesn't let the screen sleep under another. */
+@Composable
+internal fun KeepAwake(on: Boolean) {
+    if (!on) return
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(view) {
+        Awake.n++; view.keepScreenOn = true
+        onDispose { Awake.n--; if (Awake.n <= 0) { Awake.n = 0; view.keepScreenOn = false } }
+    }
+}
+
+private object Awake { var n = 0 }

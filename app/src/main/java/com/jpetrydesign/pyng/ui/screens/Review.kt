@@ -686,6 +686,7 @@ private fun VideoStage(item: Item, cropping: Boolean) {
     var len by remember(player) { mutableStateOf(0L) }
     var muted by remember(player) { mutableStateOf(true) }
     var scrubbing by remember(player) { mutableStateOf(false) }
+    KeepAwake(playing)
     LaunchedEffect(player) {
         while (true) {
             if (!scrubbing) at = player.currentPosition

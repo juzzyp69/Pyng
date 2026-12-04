@@ -45,6 +45,7 @@ val RELEASES = listOf(
             "Messages you send quickly stay in the order you sent them instead of shuffling as each one goes through",
             "Photo stacks move with your finger: swipe slowly or throw the top photo either way and it slides to the back of the pile, in order",
             "Liquid sends stay in one piece as the drop falls, with no flicker",
+            "The screen stays on while a video plays, and goes back to normal when it stops",
             "A reply to an older message loads that message so it shows above the reply",
             "Smoother scrolling and animations, and chats on Home glide into place when a new message moves them up",
         ),
