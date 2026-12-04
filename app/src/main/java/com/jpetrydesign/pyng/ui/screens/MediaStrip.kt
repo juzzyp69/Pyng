@@ -214,9 +214,9 @@ private fun SegBar(n: Int, on: Int, width: Dp, t: Tok, me: Boolean) {
 }
 
 /**
- * Stack: a small fan of the photos with a count. Drag it and the pile moves with your finger: the top
- * photo swings out toward the middle of the screen and tucks in at the back while the next one comes
- * forward. A long drag or a flick goes through several, and it loops, so every photo comes round.
+ * Stack: a small fan of the photos with a count. The top photo follows your finger either way; let go
+ * past a third of the way, or throw it, and it flies off the way you swiped, then slips in at the back
+ * of the pile while the next one comes up. Always in order, so every photo comes round.
  * Tap to open them all in the viewer.
  */
 @Composable
@@ -226,108 +226,139 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
     val scope = rememberCoroutineScope()
     val group = items[0].first.key
     val keys = remember(items) { items.map { photoKey(it.first, it.second) } }
-    // Where you are in the pile: 2.0 means the third photo is on top; 2.4 means it's partway out.
-    val pos = remember(keys) { androidx.compose.animation.core.Animatable(0f) }
     val density = LocalDensity.current
     val wPx = with(density) { w.toPx() }
     val fanPx = with(density) { 13.dp.toPx() }
     val dropPx = with(density) { 3.dp.toPx() }
-    // Your photos sit on the right, so the pile fans and swings toward the middle (left); theirs, the other way.
+    // Your photos sit on the right, so the pile fans toward the middle (left); theirs, the other way.
     val sign = if (me) -1f else 1f
-    val perPhoto = wPx * 0.55f // finger travel that carries one photo all the way through
-    // Which way the photo in motion swings: the way you swiped. Toward the middle of the screen it has
-    // room to swing wide; toward the edge it stays close so it never leaves the screen.
-    var side by remember { androidx.compose.runtime.mutableFloatStateOf(-1f) }
-    val swing = if (side == sign) wPx * 0.7f else wPx * 0.38f
+    // The photo on top.
+    var cur by remember(keys) { mutableIntStateOf(0) }
+    // Where your finger has the top photo.
+    val drag = remember(keys) { androidx.compose.animation.core.Animatable(0f) }
+    // How far the rest of the pile has come forward: a little while you drag, and -1 to 0 as it settles after a throw.
+    val adv = remember(keys) { androidx.compose.animation.core.Animatable(0f) }
+    // The photo you just threw: out to the side, then 0 to 1 as it slides in at the back.
+    var going by remember(keys) { mutableIntStateOf(-1) }
+    var behind by remember(keys) { mutableStateOf(false) }
+    val flyX = remember(keys) { androidx.compose.animation.core.Animatable(0f) }
+    val tuck = remember(keys) { androidx.compose.animation.core.Animatable(0f) }
+    val flight = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     val here = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-    fun topIndex(p: Float = pos.value) = Math.floorMod(kotlin.math.round(p).toInt(), n)
     // Back from the viewer: the photo you were on lands on top.
     val land = PhotoFlight.landTop
     LaunchedEffect(land) {
         if (land != null && land.first == group) {
             val top = keys.indexOf(land.second)
-            if (top >= 0) pos.snapTo(top.toFloat())
+            if (top >= 0) { flight[0]?.cancel(); going = -1; drag.snapTo(0f); adv.snapTo(0f); cur = top }
             PhotoFlight.landTop = null
         }
     }
+    fun throwTop(d: Float, v: Float) {
+        flight[0]?.cancel() // a photo still sliding in from the last throw just lands
+        val dir = if (d != 0f) kotlin.math.sign(d) else kotlin.math.sign(v)
+        going = cur; behind = false
+        cur = (cur + 1) % n
+        flight[0] = scope.launch {
+            flyX.snapTo(d); tuck.snapTo(0f); drag.snapTo(0f)
+            adv.snapTo(adv.value - 1f)
+            launch { adv.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 340f)) }
+            // Off the side it was going, at the speed it was thrown, just clear of the pile...
+            flyX.animateTo(dir * (wPx + fanPx * 2f), spring(dampingRatio = 1f, stiffness = 560f), initialVelocity = v)
+            // ...then under everything, and back in at the bottom.
+            behind = true
+            tuck.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 300f))
+            going = -1
+        }
+    }
     val away = PhotoFlight.out == group
-    val settle = spring<Float>(dampingRatio = 0.82f, stiffness = 300f)
     Column(horizontalAlignment = if (me) Alignment.End else Alignment.Start) {
         Box(
             Modifier.size(w + 13.dp * 2 + 8.dp, h + 14.dp)
                 .graphicsLayer { alpha = if (away) 0f else 1f }
                 .onGloballyPositioned { here[0] = it }
                 .pointerInput(keys) {
-                    // One photo per swipe: left for the next, right for the one before. However far you
-                    // drag, it moves at most one; let go past a third of the way (or flick) and it goes,
-                    // otherwise it settles back.
                     val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    var from = 0f
-                    var moved = 0f
+                    var off = 0f
                     detectHorizontalDragGestures(
                         onDragStart = {
-                            vt.resetTracking(); moved = 0f
-                            from = kotlin.math.round(pos.value)
-                            scope.launch { pos.snapTo(from) }
+                            vt.resetTracking()
+                            off = drag.value
+                            scope.launch { drag.stop() }
                         },
                         onDragEnd = {
                             val v = vt.calculateVelocity().x
-                            val k = pos.value - from
-                            val step = when {
-                                k > 0.3f || (v < -500f && k > 0.04f) -> 1f
-                                k < -0.3f || (v > 500f && k < -0.04f) -> -1f
-                                else -> 0f
+                            val far = kotlin.math.abs(off) > wPx * 0.32f
+                            val flung = kotlin.math.abs(v) > 600f && kotlin.math.abs(off) > 6f && kotlin.math.sign(v) == kotlin.math.sign(off)
+                            if (n > 1 && (far || flung)) throwTop(off, v)
+                            else scope.launch {
+                                launch { adv.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
+                                drag.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f), initialVelocity = v)
                             }
-                            scope.launch { pos.animateTo(from + step, settle, initialVelocity = (-v / perPhoto).coerceIn(-6f, 6f)) }
                         },
-                        onDragCancel = { scope.launch { pos.animateTo(from, settle) } },
-                    ) { ch, d ->
+                        onDragCancel = {
+                            scope.launch { adv.animateTo(0f) }
+                            scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
+                        },
+                    ) { ch, dx ->
                         ch.consume()
                         vt.addPosition(ch.uptimeMillis, ch.position)
-                        moved += d
-                        side = if (moved < 0f) -1f else 1f
-                        // Swipe left = next (forward), swipe right = previous (back), at most one photo.
-                        val k = (-moved / perPhoto).coerceIn(-0.92f, 0.92f)
-                        scope.launch { pos.snapTo(from + k) }
+                        off += dx
+                        val o = off
+                        scope.launch {
+                            drag.snapTo(o)
+                            // The next photo starts coming up as you pull the top one away.
+                            adv.snapTo((kotlin.math.abs(o) / (wPx * 0.6f)).coerceIn(0f, 1f) * 0.35f)
+                        }
                     }
                 },
         ) {
-            val p = pos.value
-            val base = kotlin.math.floor(p).toInt()
-            val f = p - base                 // 0..1: how far the top photo is through its swing
-            val leaving = Math.floorMod(base, n)
-            val backDepth = minOf(n - 1, 3).toFloat()
-            // Draw the back of the pile first; only the few you can see.
-            val drawn = (0 until n).mapNotNull { i ->
-                val rel = Math.floorMod(i - base, n)
-                val depth = if (i == leaving) f * backDepth else rel - f
-                if (i != leaving && depth > 3.2f) null else Triple(i, rel, depth)
-            }
-            drawn.forEach { (i, rel, depth) ->
+            val shown = (0 until n).filter { i -> i == going || Math.floorMod(i - cur, n) <= 4 }
+            shown.forEach { i ->
                 androidx.compose.runtime.key(keys[i]) {
                     val (m, ref) = items[i]
-                    val out = i == leaving
-                    // Out and back in: rises toward the middle, peaks halfway, then slips in behind the pile.
-                    val arc = if (out) kotlin.math.sin(Math.PI * f).toFloat() else 0f
-                    val dd = depth.coerceIn(0f, 3f)
-                    val seen = { dep: Float -> (3f - dep).coerceIn(0f, 1f) }
-                    val alpha = if (out && f > 0.5f) (1f + (seen(minOf(n - 1, 3).toFloat()) - 1f) * ((f - 0.5f) * 2f)) else seen(dd)
-                    val z = if (out) (if (f < 0.5f) n + 1f else 0f) else (n - rel).toFloat()
+                    val rel = Math.floorMod(i - cur, n)
+                    val thrown = i == going
+                    val top = !thrown && rel == 0
+                    val z = when {
+                        thrown && !behind -> n + 1f
+                        thrown -> 0f
+                        else -> (n - rel).toFloat()
+                    }
                     Box(
                         Modifier.align(if (me) Alignment.TopEnd else Alignment.TopStart).padding(top = 4.dp, start = if (me) 0.dp else 4.dp, end = if (me) 4.dp else 0.dp)
                             .zIndex(z).size(w, h)
                             .graphicsLayer {
-                                translationX = sign * dd * fanPx + side * arc * swing
-                                translationY = dd * dropPx - arc * dropPx * 3f
-                                rotationZ = sign * dd * StackSpot.TILT + side * arc * 7f
-                                val sc = 1f - dd * StackSpot.SHRINK + arc * 0.03f; scaleX = sc; scaleY = sc
+                                // Its place in the fan: 0 on top, 1, 2, 3 further back, fading out past the third.
+                                val dd = (rel - adv.value).coerceIn(0f, 3f)
+                                val seen = (3f - dd).coerceIn(0f, 1f)
+                                val hx = sign * dd * fanPx
+                                val hy = dd * dropPx
+                                val hr = sign * dd * StackSpot.TILT
+                                val hs = 1f - dd * StackSpot.SHRINK
+                                if (thrown) {
+                                    val s = tuck.value
+                                    val fx = flyX.value
+                                    fun mix(from: Float, to: Float) = from + (to - from) * s
+                                    translationX = mix(fx, hx)
+                                    translationY = mix(-dropPx * 2f, hy)
+                                    rotationZ = mix(fx / wPx * 10f, hr)
+                                    val sc = mix(1.02f, hs); scaleX = sc; scaleY = sc
+                                    alpha = mix(1f, seen)
+                                } else {
+                                    val d = if (top) drag.value else 0f
+                                    val k = (kotlin.math.abs(d) / wPx).coerceIn(0f, 1f)
+                                    translationX = hx + d
+                                    translationY = hy - k * dropPx * 2f
+                                    rotationZ = hr + d / wPx * 10f
+                                    val sc = hs + k * 0.02f; scaleX = sc; scaleY = sc
+                                    alpha = seen
+                                }
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.9f)
-                                this.alpha = alpha
                             }
-                            .shadow(if (depth < 0.5f || out) 8.dp else 4.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = t.shadow, spotColor = t.shadow)
+                            .shadow(if (top || thrown) 8.dp else 4.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = t.shadow, spotColor = t.shadow)
                             .tileGestures(m, ref, a, radius = 22.dp) {
                                 // Tapping the stack opens the photo on top, and the rest fly out with it.
-                                val top = topIndex()
                                 val c = here[0]
                                 if (c != null && c.isAttached) {
                                     val box = c.boundsInRoot()
@@ -336,11 +367,12 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
                                     val topY = box.top + with(density) { 4.dp.toPx() }
                                     PhotoFlight.spot = StackSpot(
                                         group, androidx.compose.ui.geometry.Rect(left, topY, left + wPx, topY + with(density) { h.toPx() }),
-                                        sign, fanPx, dropPx, (0 until n).map { keys[(top + it) % n] }, with(density) { 22.dp.toPx() },
+                                        sign, fanPx, dropPx, (0 until n).map { keys[(cur + it) % n] }, with(density) { 22.dp.toPx() },
                                     )
                                 }
-                                scope.launch { pos.snapTo(kotlin.math.round(pos.value)) }
-                                val (tm, tr) = items[top]
+                                flight[0]?.cancel(); going = -1
+                                scope.launch { drag.snapTo(0f); adv.snapTo(0f) }
+                                val (tm, tr) = items[cur]
                                 a.onOpenItem?.invoke(tm, tr) ?: a.onOpenMedia(tr)
                                 Unit
                             },
@@ -349,9 +381,9 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
                     }
                 }
             }
-            // Which photo you're on, over the pile (it doesn't swing out with the top photo).
+            // Which photo you're on, over the pile (it doesn't fly off with the top photo).
             GlassTag(
-                "${topIndex(p) + 1} of $n",
+                "${cur + 1} of $n",
                 Modifier.align(if (me) Alignment.TopStart else Alignment.TopEnd).zIndex(n + 2f)
                     .padding(top = 13.dp, start = if (me) 39.dp else 13.dp, end = if (me) 13.dp else 39.dp),
                 icon = Icons.stack,

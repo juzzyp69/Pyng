@@ -43,7 +43,7 @@ val RELEASES = listOf(
         added = emptyList(),
         fixed = listOf(
             "Messages you send quickly stay in the order you sent them instead of shuffling as each one goes through",
-            "Photo stacks flip one photo per swipe, forward or back",
+            "Photo stacks move with your finger: swipe slowly or throw the top photo either way and it slides to the back of the pile, in order",
             "Liquid sends stay in one piece as the drop falls, with no flicker",
             "A reply to an older message loads that message so it shows above the reply",
             "Smoother scrolling and animations, and chats on Home glide into place when a new message moves them up",
