@@ -74,11 +74,12 @@ object FlyingAvatar {
 }
 
 /** Marks the photo the flying one lands on. Does nothing outside a morph. */
-fun Modifier.avatarSlot(): Modifier = composed {
-    val s = LocalAvatarSlot.current ?: return@composed this
+@androidx.compose.runtime.Composable
+fun Modifier.avatarSlot(): Modifier = this.then(Modifier.run {
+    val s = LocalAvatarSlot.current ?: return@run this
     this.onGloballyPositioned { c -> val r = Rect(c.positionInRoot(), c.size.toSize()); if (s.rect != r) s.rect = r }
         .graphicsLayer { alpha = if (s.hidden) 0f else 1f }
-}
+})
 
 /** Same as [avatarSlot], for callers that'd rather not import an extension. */
 fun avatarSlotOf(m: Modifier): Modifier = m.avatarSlot()

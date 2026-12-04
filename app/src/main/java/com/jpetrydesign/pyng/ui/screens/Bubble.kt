@@ -885,13 +885,14 @@ private fun SlowSend(m: Msg, t: Tok) {
 
 /** Tap to open, hold for the message menu (with the usual buzz), so links, photos and files never swallow a hold. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-fun Modifier.holdable(onLong: (() -> Unit)?, onClick: () -> Unit): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.holdable(onLong: (() -> Unit)?, onClick: () -> Unit): Modifier = this.then(Modifier.run {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     this.combinedClickable(
         onClick = onClick,
         onLongClick = onLong?.let { l -> { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); l() } },
     )
-}
+})
 
 /**
  * Save, beside a photo or video someone sent (or a whole photo group). Blank until you tap it; then it

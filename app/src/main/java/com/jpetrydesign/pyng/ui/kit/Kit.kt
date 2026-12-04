@@ -193,7 +193,8 @@ fun Ico(d: String, tint: Color = LocalTok.current.ink, size: Dp = 20.dp, stroke:
 // ---------- surfaces ----------
 
 /** Frosted glass: blurs what's behind (when a haze source exists) and tints it. */
-fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = this.then(Modifier.run {
     val t = LocalTok.current
     val hz = LocalHaze.current
     val (gs, gb) = LocalGlassTune.current
@@ -214,13 +215,14 @@ fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = comp
     } else {
         this.clip(shape).background(tint)
     }
-}
+})
 
 /**
  * A card, panel or tile, drawn in the glass look you picked: Liquid Glass is clear with a lit rim;
  * Frost is soft and blurred with a slight reflection; Solid is plain.
  */
-fun Modifier.pane(shape: Shape): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.pane(shape: Shape): Modifier = this.then(Modifier.run {
     val t = LocalTok.current
     val liquid = LocalGlass.current && !t.solid
     val gs = LocalGlassTune.current.first
@@ -229,20 +231,23 @@ fun Modifier.pane(shape: Shape): Modifier = composed {
         liquid -> this.background(Color.White.copy(alpha = ((if (t.dark) 0.05f else 0.34f) * gs).coerceAtMost(0.95f))).liquidShine(shape)
         else -> this.background(Color.White.copy(alpha = ((if (t.dark) 0.07f else 0.62f) * gs).coerceAtMost(0.95f))).frostShine(shape)
     }
-}
+})
 
 /** The soft floating shadow plus the bright inner edge used on glass controls. */
-fun Modifier.edge(shape: Shape, primary: Boolean = false, elevation: Dp = 12.dp): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.edge(shape: Shape, primary: Boolean = false, elevation: Dp = 12.dp): Modifier = this.then(Modifier.run {
     val t = LocalTok.current
     this
         .shadow(elevation, shape, clip = false, ambientColor = if (primary) t.shadowP else t.shadow, spotColor = if (primary) t.shadowP else t.shadow)
         .border(1.dp, if (primary) Color.White.copy(alpha = if (t.dark) 0.14f else 0.35f) else t.edgeLine, shape)
-}
+})
 
-fun Modifier.cardEdge(shape: Shape): Modifier = composed { this.border(1.dp, LocalTok.current.cardEdge, shape) }
+@androidx.compose.runtime.Composable
+fun Modifier.cardEdge(shape: Shape): Modifier = this.then(Modifier.run { this.border(1.dp, LocalTok.current.cardEdge, shape) })
 
 /** Gentle shrink while pressed, springing back on release. */
-fun Modifier.press(scaleTo: Float = 0.95f, onClick: (() -> Unit)? = null): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.press(scaleTo: Float = 0.95f, onClick: (() -> Unit)? = null): Modifier = this.then(Modifier.run {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val motion = LocalMotion.current
@@ -250,18 +255,20 @@ fun Modifier.press(scaleTo: Float = 0.95f, onClick: (() -> Unit)? = null): Modif
     var m = this.scale(k)
     if (onClick != null) m = m.clickable(interactionSource = src, indication = null, onClick = onClick)
     m
-}
+})
 
 private val enteredOnce = HashSet<String>()
 
 /** Like [enter], but plays only the first time [key] appears after the app opens, not every time you come back to the screen. */
-fun Modifier.enterOnce(key: String, index: Int, pop: Boolean = false): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.enterOnce(key: String, index: Int, pop: Boolean = false): Modifier = this.then(Modifier.run {
     val first = remember { enteredOnce.add(key) }
     if (first) Modifier.enter(index, pop) else Modifier
-}
+})
 
 /** Stagger-in for list items: fade and rise, like the prototype's fadeUp/popUp. */
-fun Modifier.enter(index: Int, pop: Boolean = false): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.enter(index: Int, pop: Boolean = false): Modifier = this.then(Modifier.run {
     val motion = LocalMotion.current
     val a = remember { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(Unit) {
@@ -276,7 +283,7 @@ fun Modifier.enter(index: Int, pop: Boolean = false): Modifier = composed {
         translationY = (1f - a.value) * dy
         if (pop) { val s = 0.86f + 0.14f * a.value; scaleX = s; scaleY = s }
     }
-}
+})
 
 @Composable
 fun Glow(t: Tok = LocalTok.current, modifier: Modifier = Modifier.fillMaxSize()) {

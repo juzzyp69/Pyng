@@ -470,7 +470,12 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
     Provide(t) {
         androidx.compose.runtime.CompositionLocalProvider(LocalSendFx provides sendFx) {
         Box(Modifier.fillMaxSize().onGloballyPositioned { rootCoords[0] = it }) {
-            Box(Modifier.fillMaxSize().then(if (blur > 0.5.dp) Modifier.blur(blur) else Modifier)) {
+            // Read while drawing, not while building the screen: the fade-in redraws the blur, not the whole chat.
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val px = blur.toPx()
+                renderEffect = if (px > 0.5f) androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp) else null
+                clip = px > 0.5f
+            }) {
             Wallpaper(wall, t)
             androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
                 val topPad = with(density) { WindowInsets.statusBars.getTop(this).toDp() } + 96.dp

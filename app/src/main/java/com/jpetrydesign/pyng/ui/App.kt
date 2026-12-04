@@ -244,8 +244,13 @@ fun PyngRoot(repo: Repo, nav: Nav) {
                 )
                 Box(
                     Modifier.fillMaxSize()
-                        .graphicsLayer { scaleX = peekSink; scaleY = peekSink }
-                        .then(if (peekBlur > 0.5.dp) Modifier.blur(peekBlur) else Modifier)
+                        // Read while drawing, not while building the screen: the fade-in redraws the blur only.
+                        .graphicsLayer {
+                            scaleX = peekSink; scaleY = peekSink
+                            val px = peekBlur.toPx()
+                            renderEffect = if (px > 0.5f) androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp) else null
+                            clip = px > 0.5f
+                        }
                         .then(if (hazeOn) Modifier.glassSource(appHaze) else Modifier),
                 ) {
                     if (wide) WideLayout(nav, fullW) else Pane(nav, Modifier.fillMaxSize(), wide = false)

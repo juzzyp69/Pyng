@@ -28,7 +28,8 @@ private fun ratio(st: Float, dm: Float) = (dm / (2f * sqrt(st))).coerceIn(0.05f,
  * A springy squash whenever [key] changes, like a drop changing shape: Rise stretches up,
  * Pour sloshes side to side, Drop squashes and rounds back. Nothing happens on the first showing.
  */
-fun Modifier.wobble(key: Any?): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.wobble(key: Any?): Modifier = this.then(Modifier.run {
     val mo = LocalMo.current
     val d = LocalDensity.current.density
     val sx = remember { Animatable(1f) }; val sy = remember { Animatable(1f) }
@@ -50,7 +51,7 @@ fun Modifier.wobble(key: Any?): Modifier = composed {
         launch { ro.animateTo(0f, spring(dampingRatio = ratio(300f, 9f), stiffness = 300f), initialVelocity = turn * 90f) }
     }
     this.graphicsLayer { scaleX = sx.value; scaleY = sy.value; translationY = ty.value; rotationZ = ro.value }
-}
+})
 
 private data class W6(val a: Float, val b: Float, val c: Float, val d: Float, val e: Float, val f: Float)
 
@@ -58,7 +59,8 @@ private data class W6(val a: Float, val b: Float, val c: Float, val d: Float, va
  * Buds in from below, as if it rose out of the message box: stretched tall and narrow at first, then
  * settling round. Staggered by [index]. Without liquid motion it just fades up a little.
  */
-fun Modifier.budIn(index: Int): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.budIn(index: Int): Modifier = this.then(Modifier.run {
     val mo = LocalMo.current
     val motion = LocalMotion.current
     val a = remember { Animatable(if (motion) 0f else 1f) }
@@ -81,12 +83,13 @@ fun Modifier.budIn(index: Int): Modifier = composed {
             }
         } else if (mo == Mo.Simple) translationY = (1f - k) * 8f * density
     }
-}
+})
 
 private val shimmered = HashSet<String>()
 
 /** A soft band of light sweeps across once, the first time [key] shows (e.g. a smart chip). */
-fun Modifier.shimmerOnce(key: String, tint: Color = Color.White): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.shimmerOnce(key: String, tint: Color = Color.White): Modifier = this.then(Modifier.run {
     val motion = LocalMotion.current
     val run = remember(key) { motion && shimmered.add(key) }
     val p = remember(key) { Animatable(if (run) 0f else 1f) }
@@ -100,13 +103,14 @@ fun Modifier.shimmerOnce(key: String, tint: Color = Color.White): Modifier = com
             drawRect(Brush.linearGradient(listOf(Color.Transparent, tint.copy(alpha = 0.42f), Color.Transparent), Offset(x - band, 0f), Offset(x + band, size.height)))
         }
     }
-}
+})
 
 /**
  * Content arriving in the motion style's own way: Rise floats up out of a soft blur, Pour flows in from
  * above, Drop settles in from slightly small. Staggered by [index]; only plays when [play] is true.
  */
-fun Modifier.arrive(index: Int, play: Boolean): Modifier = composed {
+@androidx.compose.runtime.Composable
+fun Modifier.arrive(index: Int, play: Boolean): Modifier = this.then(Modifier.run {
     val mo = LocalMo.current
     val motion = LocalMotion.current
     val go = remember { play && motion }
@@ -133,4 +137,4 @@ fun Modifier.arrive(index: Int, play: Boolean): Modifier = composed {
             }
         }
     }
-}
+})

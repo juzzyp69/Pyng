@@ -65,10 +65,11 @@ fun backdropOf(hz: HazeState): GlassBackdrop = synchronized(backdrops) { backdro
 private val lensReady get() = Build.VERSION.SDK_INT >= 33
 
 /** Marks what glass on this screen sits over: blurs it for Frost, and keeps it for Liquid Glass to bend. */
+@androidx.compose.runtime.Composable
 fun Modifier.glassSource(hz: HazeState): Modifier = this.hazeSource(hz).then(
-    Modifier.composed {
+    Modifier.run {
         val t = LocalTok.current
-        if (!LocalGlass.current || t.solid || !lensReady || "lens" in DebugFlags.off) return@composed Modifier
+        if (!LocalGlass.current || t.solid || !lensReady || "lens" in DebugFlags.off) return@run Modifier
         val layer = rememberGraphicsLayer()
         val bd = remember(hz) { backdropOf(hz) }
         DisposableEffect(bd, layer) { bd.layer = layer; onDispose { if (bd.layer === layer) bd.layer = null } }
@@ -145,8 +146,9 @@ private fun DrawScope.edges(shape: Shape): Triple<Float, Boolean, Boolean> {
  * Draws the screen behind through a lens, under this surface's tint. Put it after a clip to the same shape.
  * Draws nothing if there's nothing to bend (older Android, or no screen layer yet), leaving the frost beneath.
  */
+@androidx.compose.runtime.Composable
 fun Modifier.liquidLens(hz: HazeState, shape: Shape, tint: Color, blur: androidx.compose.ui.unit.Dp): Modifier =
-    if (!lensReady || "lens" in DebugFlags.off) this else composed {
+    if (!lensReady || "lens" in DebugFlags.off) this else this.then(Modifier.run {
         val bd = remember(hz) { backdropOf(hz) }
         val gfx = rememberGraphicsLayer()
         val lens = remember { if (Build.VERSION.SDK_INT >= 33) Lens() else null }
@@ -158,7 +160,7 @@ fun Modifier.liquidLens(hz: HazeState, shape: Shape, tint: Color, blur: androidx
             drawLensed(lens, gfx, src, bd.origin - me, shape, blur.toPx(), dark)
             drawRect(tint)
         }
-    }
+    })
 
 @RequiresApi(33)
 private fun DrawScope.drawLensed(lens: Lens, gfx: GraphicsLayer, src: GraphicsLayer, at: Offset, shape: Shape, blurPx: Float, dark: Boolean) {
@@ -208,7 +210,8 @@ private fun outlinePath(o: Outline): Path = when (o) {
  * left), fading out along the edge, and a faint glint on the far corner. Bars along the top or bottom
  * of the screen catch it along the edge you can see.
  */
-fun Modifier.liquidShine(shape: Shape): Modifier = if ("shine" in DebugFlags.off) this else composed {
+@androidx.compose.runtime.Composable
+fun Modifier.liquidShine(shape: Shape): Modifier = if ("shine" in DebugFlags.off) this else this.then(Modifier.run {
     val t = LocalTok.current
     val hi = Color.White.copy(alpha = if (t.dark) 0.30f else 0.75f)
     val glint = Color.White.copy(alpha = if (t.dark) 0.08f else 0.22f)
@@ -233,14 +236,15 @@ fun Modifier.liquidShine(shape: Shape): Modifier = if ("shine" in DebugFlags.off
             drawPath(path, far, style = Stroke(wide * 0.8f))
         }
     }
-}
+})
 
 /**
  * Frost's edge: frosted glass catching a little light, kept simple. A faint sheen falls from the top
  * left under the content, and a hairline is brighter along the top than the bottom. Bars along the top
  * or bottom of the screen only show the edge facing the content.
  */
-fun Modifier.frostShine(shape: Shape): Modifier = if ("shine" in DebugFlags.off) this else composed {
+@androidx.compose.runtime.Composable
+fun Modifier.frostShine(shape: Shape): Modifier = if ("shine" in DebugFlags.off) this else this.then(Modifier.run {
     val t = LocalTok.current
     val sheen = Color.White.copy(alpha = if (t.dark) 0.05f else 0.22f)
     val top = Color.White.copy(alpha = if (t.dark) 0.13f else 0.7f)
@@ -257,4 +261,4 @@ fun Modifier.frostShine(shape: Shape): Modifier = if ("shine" in DebugFlags.off)
             else -> clipPath(path) { drawPath(path, Brush.verticalGradient(listOf(top, bottom)), style = Stroke(line * 2)) }
         }
     }
-}
+})
