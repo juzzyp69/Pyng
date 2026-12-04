@@ -775,11 +775,14 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         scope.launch { deliverNow(local) }
     }
 
-    /** An RCS chat that's end-to-end encrypted (the latest note from Google says so) and not set to SMS only. */
+    /**
+     * Any chat Google has as RCS, unless you've set it to SMS only. (It used to be only chats whose latest
+     * note said "encrypted", but one fallback to SMS adds a plain "RCS chat" note, which turned the flag
+     * off for the next message, and the next drop-out went to SMS again.)
+     */
     private fun keepRcs(convId: String): Boolean {
         val c = convs[convId] ?: return false
-        if (!c.rcs || c.smsOnly) return false
-        return com.jpetrydesign.pyng.ui.screens.encryptionOf(c, msgs[convId].orEmpty()) == com.jpetrydesign.pyng.ui.screens.Enc.E2EE
+        return c.rcs && !c.smsOnly
     }
 
     /** Sends one message, waiting its turn behind anything else going to the same chat. */

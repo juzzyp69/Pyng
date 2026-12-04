@@ -49,7 +49,7 @@ val RELEASES = listOf(
             "A clearer Home style page\nA real mini Home shows every change, in four sections: Pinned chats, New messages, Chat list and Motion",
         ),
         fixed = listOf(
-            "Encrypted RCS chats stay on RCS instead of sometimes sending one message as SMS",
+            "RCS chats stay on RCS instead of sometimes sending one message as SMS",
             "Photo stacks follow your finger and flip through every photo",
             "Videos show their length and size, a download spinner, or a clear \"Try again\", never a black screen at 0:00",
             "Swipes follow your finger everywhere: the photo editor, pop-ups (drag down from anywhere), Home, notifications and the chat name",

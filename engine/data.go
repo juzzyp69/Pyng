@@ -142,8 +142,8 @@ func (m *Messenger) FetchMessages(conversationID string, count int, beforeID str
 
 // ---------- sending ----------
 
-// SetForceRCS tells the engine whether to keep a chat on RCS when sending. The app turns it on for
-// end-to-end encrypted RCS chats and off once Google notes the chat has switched to text messages.
+// SetForceRCS tells the engine whether to keep a chat on RCS when sending. The app turns it on for every
+// RCS chat unless you've set that chat to send SMS only.
 func (m *Messenger) SetForceRCS(conversationID string, on bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -180,6 +180,10 @@ func (m *Messenger) newRequest(conv *gmproto.Conversation, replyTo string) (*gmp
 	if replyTo != "" {
 		req.Reply = &gmproto.ReplyPayload{MessageID: replyTo}
 	}
+	// What the phone was asked, so the debug log can show why a message went as RCS or SMS.
+	m.log.Info().Str("conversation_id", conv.GetConversationID()).
+		Str("chat_type", conv.GetType().String()).Str("send_mode", conv.GetSendMode().String()).
+		Bool("keep_rcs", req.ForceRCS).Msg("Sending message")
 	return req, tmpID
 }
 
