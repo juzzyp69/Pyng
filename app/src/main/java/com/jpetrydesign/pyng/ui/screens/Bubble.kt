@@ -287,6 +287,7 @@ fun MessageRow(m: Msg, x: RowCtx, a: RowActs) {
                     } else if (x.info == null) {
                         StatusLine(x.autoStatus, x.statusFace, t)
                     }
+                    if (me && m.pending) SlowSend(m, t)
                     if (x.kindTag != null) {
                         Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Ico(Icons.message, t.soft, 12.dp, 2f); Spacer(Modifier.width(4.dp))
@@ -858,6 +859,29 @@ private fun StatusLine(st: Triple<String, String, Boolean>?, face: Who?, t: Tok)
     }
 }
 
+
+/**
+ * An RCS message still going out after 25 seconds (usually the other person's phone isn't reachable over
+ * RCS right now): a small offer to send it as a text instead.
+ */
+@Composable
+private fun SlowSend(m: Msg, t: Tok) {
+    val repo = LocalRepo.current
+    val c = repo.convs[m.convId]
+    if (c == null || !c.rcs || c.smsOnly) return
+    var slow by remember(m.key) { mutableStateOf(false) }
+    LaunchedEffect(m.key) {
+        val wait = 25_000L - (System.currentTimeMillis() - m.ts)
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        slow = true
+    }
+    androidx.compose.animation.AnimatedVisibility(slow, enter = androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.expandVertically()) {
+        T(
+            "Send as SMS/MMS instead", size = 11.5.sp, weight = FontWeight.SemiBold, color = t.p,
+            modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).clickable { repo.sendAsText(m) }.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
 
 /** Tap to open, hold for the message menu (with the usual buzz), so links, photos and files never swallow a hold. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)

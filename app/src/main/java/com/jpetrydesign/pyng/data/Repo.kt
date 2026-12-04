@@ -781,8 +781,26 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
      * off for the next message, and the next drop-out went to SMS again.)
      */
     private fun keepRcs(convId: String): Boolean {
+        if (asText.remove(convId)) return false
         val c = convs[convId] ?: return false
         return c.rcs && !c.smsOnly
+    }
+
+    /** Chats whose next message goes without "keep on RCS", so the phone sends it as a text. */
+    private val asText = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /**
+     * A message stuck going out over RCS, sent again as SMS/MMS: the stuck one is taken back off your
+     * phone and it goes again without asking the phone to keep it on RCS. Google doesn't let linked apps
+     * choose SMS outright; without that request, the phone falls back to SMS/MMS on its own when RCS isn't
+     * getting through.
+     */
+    fun sendAsText(m: Msg) {
+        logNote("Sending a stuck message again as SMS/MMS")
+        if (m.id.isNotEmpty() && !demo) scope.launch { runCatching { hub.io { it.deleteMessage(m.id) } } }
+        asText += m.convId
+        retry(m)
+        toast("Sending as SMS/MMS")
     }
 
     /** Sends one message, waiting its turn behind anything else going to the same chat. */

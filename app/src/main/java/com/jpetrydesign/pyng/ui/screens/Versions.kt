@@ -50,6 +50,7 @@ val RELEASES = listOf(
         ),
         fixed = listOf(
             "RCS chats stay on RCS instead of sometimes sending one message as SMS",
+            "A message stuck sending over RCS for 25 seconds offers \"Send as SMS/MMS instead\"",
             "Photo stacks follow your finger and flip through every photo",
             "Videos show their length and size, a download spinner, or a clear \"Try again\", never a black screen at 0:00",
             "Swipes follow your finger everywhere: the photo editor, pop-ups (drag down from anywhere), Home, notifications and the chat name",
