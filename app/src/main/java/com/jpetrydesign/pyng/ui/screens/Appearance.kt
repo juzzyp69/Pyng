@@ -134,7 +134,8 @@ fun AppearanceScreen(nav: Nav) {
     var pick by remember { mutableStateOf(demo?.removePrefix("pick:")?.takeIf { demo.startsWith("pick:") }) }
     var studio by remember { mutableStateOf(demo?.removePrefix("studio:")?.substringBefore(':')?.takeIf { demo.startsWith("studio:") }) }
     remember { demo?.takeIf { it.startsWith("studio:") }?.split(':')?.getOrNull(2)?.let { StudioTab.pending = it } }
-    var styleOpen by remember { mutableStateOf(demo == "style") }
+    // Open from the start, so Frost / Liquid Glass / Solid is right there; the arrow folds it away.
+    var styleOpen by remember { mutableStateOf(true) }
     val shownLook = p.lookFor(t.dark)
     val pal = Palettes.byKey(shownLook.key, shownLook.c1, shownLook.c2)
     Box(Modifier.fillMaxSize()) {

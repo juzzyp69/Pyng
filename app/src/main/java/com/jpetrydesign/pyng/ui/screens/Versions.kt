@@ -46,6 +46,7 @@ val RELEASES = listOf(
             "Photo stacks move with your finger: swipe slowly or throw the top photo either way and it slides to the back of the pile, in order",
             "Liquid sends stay in one piece as the drop falls, with no flicker",
             "The screen stays on while a video plays, and goes back to normal when it stops",
+            "Frost, Liquid Glass and Solid show right away on Appearance instead of hiding under the arrow",
             "A reply to an older message loads that message so it shows above the reply",
             "Smoother scrolling and animations, and chats on Home glide into place when a new message moves them up",
         ),
