@@ -36,6 +36,20 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9", "Dec 4, 2026",
+        highlights = listOf(
+            Highlight("Stays on RCS", "RCS chats no longer slip a message out as SMS. If one is stuck sending for 25 seconds, \"Send as SMS/MMS instead\" shows under it.", "send"),
+        ),
+        added = emptyList(),
+        fixed = listOf(
+            "Messages you send quickly stay in the order you sent them instead of shuffling as each one goes through",
+            "Photo stacks flip one photo per swipe, forward or back",
+            "Liquid sends stay in one piece as the drop falls, with no flicker",
+            "A reply to an older message loads that message so it shows above the reply",
+            "Smoother scrolling and animations, and chats on Home glide into place when a new message moves them up",
+        ),
+    ),
+    Release(
         "0.9.8", "Dec 2, 2026",
         highlights = listOf(
             Highlight("One chat per person", "When someone has two numbers on their contact card, their chats join into one. A note shows where the number changes, the number you're texting sits under their name (tap to switch), and their old messages stay even after you delete the old number.", "numbers"),
@@ -49,18 +63,13 @@ val RELEASES = listOf(
             "A clearer Home style page\nA real mini Home shows every change, in four sections: Pinned chats, New messages, Chat list and Motion",
         ),
         fixed = listOf(
-            "RCS chats stay on RCS instead of sometimes sending one message as SMS",
-            "A message stuck sending over RCS for 25 seconds offers \"Send as SMS/MMS instead\"",
-            "Photo stacks flip one photo per swipe, forward or back, through every photo",
+            "Photo stacks follow your finger and flip through every photo",
             "Videos show their length and size, a download spinner, or a clear \"Try again\", never a black screen at 0:00",
             "Swipes follow your finger everywhere: the photo editor, pop-ups (drag down from anywhere), Home, notifications and the chat name",
             "Picture messages your phone holds back open Google Messages with one tap",
             "Videos you open start downloading right away instead of waiting behind photos, and a stuck download gives up and offers Try again",
             "Editing a contact on your phone shows up in Pyng without restarting it",
             "Links open in their own app (TikTok, Instagram, your browser) instead of inside Pyng",
-            "Messages you send quickly stay in the order you sent them instead of shuffling as each one goes through",
-            "A reply to an older message loads that message so it shows above the reply",
-            "Smoother scrolling and animations, and chats on Home glide into place when a new message moves them up",
         ),
     ),
     Release(
