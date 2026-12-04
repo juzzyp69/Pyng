@@ -278,6 +278,28 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         }
     }
 
+    /** When you tapped send on each message sent from this phone, by the app's own temporary id. */
+    private val sentAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** The same, kept by Google's message id, so the order holds after Pyng restarts too. */
+    private val sendOrder by lazy { app.getSharedPreferences("send_order", android.content.Context.MODE_PRIVATE) }
+
+    /**
+     * A message you sent keeps its place: the moment you tapped send. Google's copy carries the time your
+     * phone actually sent it, a few seconds later, and quick sends don't always go in the order you typed
+     * them, so taking Google's time made bubbles jump past each other as each one was confirmed.
+     */
+    private fun placed(m: Msg): Msg {
+        if (!m.fromMe) return m
+        val at = sentAt[m.tmpId]
+        if (at != null) {
+            if (m.id.isNotEmpty() && !m.id.startsWith("d")) runCatching { sendOrder.edit().putLong(m.id, at).apply() }
+            return if (m.ts == at) m else m.copy(ts = at)
+        }
+        if (m.id.isEmpty()) return m
+        val kept = runCatching { sendOrder.getLong(m.id, 0L) }.getOrDefault(0L)
+        return if (kept > 0L && kept != m.ts) m.copy(ts = kept) else m
+    }
+
     /** Google's temporary id for a message → the id this app gave it when you tapped send. */
     private val tmpAlias = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** Files you sent, by the app's own temporary id. Google's copy of the message only names its upload, so this keeps your photo on the bubble. */
@@ -289,7 +311,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
      * bubble keeps yours; once it does, it still shows your local file instead of downloading it back.
      */
     private fun aliased(m: Msg): Msg {
-        val a = tmpAlias[m.tmpId]?.let { m.copy(tmpId = it) } ?: m
+        val a = placed(tmpAlias[m.tmpId]?.let { m.copy(tmpId = it) } ?: m)
         val mine = sentFiles[a.tmpId] ?: return a
         if (!File(mine.localPath).exists()) return a
         val first = a.media.firstOrNull() ?: return a.copy(media = listOf(mine))
@@ -743,6 +765,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         val pics = attachments.mapIndexed { i, a -> localMsg(convId, "", if (i == 0 && body.isEmpty()) replyTo else "", a, order = i) }
         val note = if (body.isNotEmpty()) listOf(localMsg(convId, body, replyTo, null, order = attachments.size)) else emptyList()
         val locals = pics + note
+        locals.forEach { sentAt[it.tmpId] = it.ts }
         if (msgs.containsKey(convId)) msgs[convId] = tidy(msgs[convId].orEmpty() + locals)
         locals.forEach { l -> l.media.firstOrNull()?.takeIf { it.localPath.isNotEmpty() }?.let { sentFiles[l.tmpId] = it } }
         if (demo) locals.forEach { deliver(it) }
@@ -856,6 +879,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     fun retry(m: Msg) {
         val list = msgs[m.convId] ?: return
         val fresh = m.copy(error = "", status = "LOCAL", tmpId = "local-" + UUID.randomUUID(), ts = System.currentTimeMillis())
+        sentAt[fresh.tmpId] = fresh.ts
         fresh.media.firstOrNull()?.takeIf { it.localPath.isNotEmpty() }?.let { sentFiles[fresh.tmpId] = it }
         msgs[m.convId] = tidy(list.filter { it.key != m.key } + fresh)
         deliver(fresh)

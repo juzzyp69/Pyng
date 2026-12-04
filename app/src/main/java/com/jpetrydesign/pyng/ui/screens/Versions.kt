@@ -58,6 +58,7 @@ val RELEASES = listOf(
             "Videos you open start downloading right away instead of waiting behind photos, and a stuck download gives up and offers Try again",
             "Editing a contact on your phone shows up in Pyng without restarting it",
             "Links open in their own app (TikTok, Instagram, your browser) instead of inside Pyng",
+            "Messages you send quickly stay in the order you sent them instead of shuffling as each one goes through",
         ),
     ),
     Release(
