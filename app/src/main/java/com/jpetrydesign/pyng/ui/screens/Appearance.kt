@@ -134,50 +134,51 @@ fun AppearanceScreen(nav: Nav) {
     var pick by remember { mutableStateOf(demo?.removePrefix("pick:")?.takeIf { demo.startsWith("pick:") }) }
     var studio by remember { mutableStateOf(demo?.removePrefix("studio:")?.substringBefore(':')?.takeIf { demo.startsWith("studio:") }) }
     remember { demo?.takeIf { it.startsWith("studio:") }?.split(':')?.getOrNull(2)?.let { StudioTab.pending = it } }
-    // Open from the start, so Frost / Liquid Glass / Solid is right there; the arrow folds it away.
-    var styleOpen by remember { mutableStateOf(true) }
+    // The arrow under Frost / Solid opens the glass sliders.
+    var styleOpen by remember { mutableStateOf(false) }
     val shownLook = p.lookFor(t.dark)
     val pal = Palettes.byKey(shownLook.key, shownLook.c1, shownLook.c2)
     Box(Modifier.fillMaxSize()) {
         Page("Appearance", { nav.back() }) {
-            // A live look at your colors and glass; the arrow under it opens Style.
+            // A live look at your colors and glass, then Frost or Solid. Frost has an arrow that opens its sliders.
             val shape = RoundedCornerShape(28.dp)
-            Column(Modifier.enter(0).fillMaxWidth().clip(shape).pane(shape).padding(start = 10.dp, end = 10.dp, top = 10.dp)) {
+            val solid = p.opt("glass") == "Solid"
+            Column(Modifier.enter(0).fillMaxWidth().clip(shape).pane(shape).padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = if (solid) 16.dp else 0.dp)) {
                 StylePreview()
+                Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    T("Style", size = 15.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.padding(start = 4.dp))
+                    Seg(listOf("Frost", "Solid"), if (solid) "Solid" else "Frost", { g -> repo.prefs.setOpt("glass", g) })
+                }
+                // How strong and how blurry the frost is, across the whole app.
                 androidx.compose.animation.AnimatedVisibility(
-                    styleOpen,
+                    !solid && styleOpen,
                     enter = androidx.compose.animation.expandVertically(spring(dampingRatio = 0.8f, stiffness = 340f), expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
                     exit = androidx.compose.animation.shrinkVertically(spring(dampingRatio = 1f, stiffness = 420f), shrinkTowards = Alignment.Top) + fadeOut(tween(140)),
                 ) {
-                    Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        T("Style", size = 15.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.padding(start = 4.dp))
-                        Seg(listOf("Frost", "Liquid Glass", "Solid"), p.opt("glass").ifBlank { "Frost" }, { g -> repo.prefs.setOpt("glass", g) })
-                        // How strong and how blurry the glass is, across the whole app.
-                        androidx.compose.animation.AnimatedVisibility(p.opt("glass") != "Solid", enter = androidx.compose.animation.expandVertically() + fadeIn(), exit = androidx.compose.animation.shrinkVertically() + fadeOut()) {
-                            Column(Modifier.padding(horizontal = 4.dp)) {
-                                @Composable fun slider(label: String, key: String, def: Int, max: Int, unit: String) {
-                                    var v by remember(key) { mutableStateOf((p.opt(key).toIntOrNull() ?: def).toFloat()) }
-                                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        T(label, size = 15.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                        T(v.roundToInt().toString() + unit, size = 13.5.sp, color = t.soft)
-                                    }
-                                    androidx.compose.material3.Slider(
-                                        value = v, onValueChange = { v = it; repo.prefs.setOpt(key, it.roundToInt().toString()) }, valueRange = 0f..max.toFloat(),
-                                        colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = t.p, inactiveTrackColor = t.p.copy(alpha = 0.18f)),
-                                    )
-                                }
-                                slider("Glass strength", "glassStrength", 60, 100, "%")
-                                slider("Blur", "glassBlur", 20, 40, " dp")
+                    Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
+                        @Composable fun slider(label: String, key: String, def: Int, max: Int, unit: String) {
+                            var v by remember(key) { mutableStateOf((p.opt(key).toIntOrNull() ?: def).toFloat()) }
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                T(label, size = 15.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                T(v.roundToInt().toString() + unit, size = 13.5.sp, color = t.soft)
                             }
+                            androidx.compose.material3.Slider(
+                                value = v, onValueChange = { v = it; repo.prefs.setOpt(key, it.roundToInt().toString()) }, valueRange = 0f..max.toFloat(),
+                                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = t.p, inactiveTrackColor = t.p.copy(alpha = 0.18f)),
+                            )
                         }
+                        slider("Glass strength", "glassStrength", 60, 100, "%")
+                        slider("Blur", "glassBlur", 20, 40, " dp")
                     }
                 }
-                val turn by androidx.compose.animation.core.animateFloatAsState(if (styleOpen) 180f else 0f, spring(dampingRatio = 0.62f, stiffness = 320f), label = "arrow")
-                Box(
-                    Modifier.fillMaxWidth().height(44.dp).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { styleOpen = !styleOpen },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Ico("M6 9l6 6 6-6", t.soft, 24.dp, 2.4f, modifier = Modifier.graphicsLayer { rotationZ = turn })
+                androidx.compose.animation.AnimatedVisibility(!solid, enter = fadeIn() + androidx.compose.animation.expandVertically(), exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
+                    val turn by androidx.compose.animation.core.animateFloatAsState(if (styleOpen) 180f else 0f, spring(dampingRatio = 0.62f, stiffness = 320f), label = "arrow")
+                    Box(
+                        Modifier.fillMaxWidth().height(44.dp).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { styleOpen = !styleOpen },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Ico("M6 9l6 6 6-6", t.soft, 24.dp, 2.4f, modifier = Modifier.graphicsLayer { rotationZ = turn })
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))

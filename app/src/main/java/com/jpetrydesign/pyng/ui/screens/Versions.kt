@@ -36,6 +36,15 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9.1", "Dec 5, 2026",
+        highlights = emptyList(),
+        added = emptyList(),
+        fixed = listOf(
+            "Style is just Frost or Solid now, always showing on Appearance; with Frost, the arrow under it opens the strength and blur sliders",
+            "Voice message bubbles fit their transcript, so Full transcript and Redo aren't cut off",
+        ),
+    ),
+    Release(
         "0.9.9", "Dec 4, 2026",
         highlights = listOf(
             Highlight("Whole voice messages", "Transcripts now come from Whisper, built into Pyng. It hears the whole message, pauses and all, with proper punctuation, in any language, all on your phone.", "live"),
@@ -47,7 +56,6 @@ val RELEASES = listOf(
             "Photo stacks move with your finger: swipe slowly or throw the top photo either way and it slides to the back of the pile, in order",
             "Liquid sends stay in one piece as the drop falls, with no flicker",
             "The screen stays on while a video plays, and goes back to normal when it stops",
-            "Frost, Liquid Glass and Solid show right away on Appearance instead of hiding under the arrow",
             "A reply to an older message loads that message so it shows above the reply",
             "Smoother scrolling and animations, and chats on Home glide into place when a new message moves them up",
         ),

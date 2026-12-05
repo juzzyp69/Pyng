@@ -213,7 +213,8 @@ fun VoicePlayer(m: Msg, ref: MediaRef, path: String, busy: Boolean, shape: Round
         if (ok && path.isNotEmpty()) scope.launch { Transcripts.run(ctx, k, path) { repo.toast(it) } } else if (!ok) repo.toast("Allow the microphone to transcribe voice messages")
     }
     val chip = if (me) Color.White.copy(alpha = 0.2f) else t.tone
-    Column(Modifier.widthIn(max = 280.dp).clip(shape).background(bg).animateContentSize().padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)) {
+    // Sized to fit its words every time (an animated size here could get stuck short and cut off the buttons).
+    Column(Modifier.widthIn(max = 280.dp).clip(shape).background(bg).padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(38.dp).clip(CircleShape).background(chip).clickable {
@@ -268,7 +269,7 @@ fun VoicePlayer(m: Msg, ref: MediaRef, path: String, busy: Boolean, shape: Round
                 // Words appear as they're heard, with a soft pulsing dot while it keeps listening.
                 val sofar = Voice.live[k].orEmpty()
                 Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.Bottom) {
-                    T(sofar.ifEmpty { "Listening…" }, size = 14.sp, color = if (sofar.isEmpty()) sub else fg, lineHeight = 19.sp, modifier = Modifier.weight(1f, fill = false).animateContentSize())
+                    T(sofar.ifEmpty { "Listening…" }, size = 14.sp, color = if (sofar.isEmpty()) sub else fg, lineHeight = 19.sp, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(6.dp))
                     val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "stt")
                     val a by pulse.animateFloat(0.25f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600), androidx.compose.animation.core.RepeatMode.Reverse), label = "sttDot")
@@ -286,7 +287,7 @@ fun VoicePlayer(m: Msg, ref: MediaRef, path: String, busy: Boolean, shape: Round
                     onTextLayout = { if (!open) cut = it.hasVisualOverflow },
                     style = androidx.compose.ui.text.TextStyle(fontFamily = com.jpetrydesign.pyng.ui.theme.Geist, fontSize = 14.sp, lineHeight = 19.sp, color = fg),
                     // Hold the words to copy them.
-                    modifier = Modifier.padding(horizontal = 8.dp).animateContentSize().pointerInput(text) {
+                    modifier = Modifier.padding(horizontal = 8.dp).pointerInput(text) {
                         detectTapGestures(onLongPress = { clip.setText(androidx.compose.ui.text.AnnotatedString(text)); repo.toast("Transcript copied") })
                     },
                 )
