@@ -29,9 +29,9 @@ android {
 
     // The build server's newest NDK, named by its version so Gradle doesn't look for its own default.
     System.getenv("ANDROID_NDK_LATEST_HOME")?.takeIf { it.isNotBlank() }?.let { home ->
-        val props = java.util.Properties()
-        file("$home/source.properties").takeIf { it.exists() }?.inputStream()?.use { props.load(it) }
-        props.getProperty("Pkg.Revision")?.let { ndkVersion = it; ndkPath = home }
+        val src = file("$home/source.properties")
+        val rev = if (src.exists()) Regex("Pkg\\.Revision\\s*=\\s*(\\S+)").find(src.readText())?.groupValues?.get(1) else null
+        if (rev != null) { ndkVersion = rev; ndkPath = home }
     }
     externalNativeBuild {
         cmake {
