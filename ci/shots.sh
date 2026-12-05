@@ -44,18 +44,14 @@ shot() {
 # Everything the phone logs during the run, to see what happened if it stops answering.
 ( adb logcat -v time > ci-logs/logcat.txt 2>&1 & )
 # Voice transcripts: Whisper on a sample recording with a pause in it; the words land in ci-logs/voice.txt.
-if curl -fsSL -o /tmp/voice.wav https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.6/samples/jfk.wav; then
-  adb shell mkdir -p /sdcard/Android/data/$PKG/files
-  adb push /tmp/voice.wav /sdcard/Android/data/$PKG/files/voice.wav > /dev/null
-  timeout 20 adb shell am force-stop $PKG
-  timeout 40 adb shell am start -W -n $PKG/.IconClassic --ez demo true --es voiceTest /sdcard/Android/data/$PKG/files/voice.wav > /dev/null
-  for i in $(seq 1 45); do
-    sleep 2
-    adb logcat -d -s PyngVoice:I > ci-logs/voice.txt 2>&1
-    grep -q "voiceTest whisper=" ci-logs/voice.txt && break
-  done
-  cat ci-logs/voice.txt
-fi
+timeout 20 adb shell am force-stop $PKG
+timeout 40 adb shell am start -W -n $PKG/.IconClassic --ez demo true --es voiceTest https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.6/samples/jfk.wav > /dev/null
+for i in $(seq 1 45); do
+  sleep 2
+  adb logcat -d -s PyngVoice:I > ci-logs/voice.txt 2>&1
+  grep -q "voiceTest whisper=" ci-logs/voice.txt && break
+done
+cat ci-logs/voice.txt
 # 0.9.7.5 first: the color page, Appearance with Style open, the viewer dock and the editor.
 WAIT=8 shot 00a0-color --es open strip --es mode Light --es theme Blue
 WAIT=6 shot 00a0-color-dark --es open strip --es mode Dark
