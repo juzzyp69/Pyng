@@ -38,6 +38,7 @@ val RELEASES = listOf(
     Release(
         "0.9.9", "Dec 4, 2026",
         highlights = listOf(
+            Highlight("Whole voice messages", "Transcripts now come from Whisper, built into Pyng. It hears the whole message, pauses and all, with proper punctuation, in any language, all on your phone.", "live"),
             Highlight("Stays on RCS", "RCS chats no longer slip a message out as SMS. If one is stuck sending for 25 seconds, \"Send as SMS/MMS instead\" shows under it.", "send"),
         ),
         added = emptyList(),

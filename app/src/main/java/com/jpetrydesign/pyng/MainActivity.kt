@@ -98,6 +98,15 @@ class MainActivity : FragmentActivity() {
             androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
         } else repo.loadDemo()
         repo.demoOpen = i.getStringExtra("open")
+        // Build check: transcribe a sample recording and write the result to the log.
+        i.getStringExtra("voiceTest")?.let { path ->
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                com.jpetrydesign.pyng.ui.screens.Transcripts.run(this@MainActivity, "voiceTest", path) { android.util.Log.i("PyngVoice", "voiceTest note: $it") }
+                val text = com.jpetrydesign.pyng.ui.screens.Voice.texts["voiceTest"]
+                android.util.Log.i("PyngVoice", "voiceTest whisper=${com.jpetrydesign.pyng.data.Whisper.available} ms=${android.os.SystemClock.elapsedRealtime() - t0} text=$text")
+            }
+        }
         repo.prefs.edit { pr ->
             // Screenshots skip the What's New card unless they ask for it.
             var x = pr.copy(toggles = pr.toggles + ("bioLock" to false) + ("cats" to i.getBooleanExtra("cats", false)) + ("unknownFilter" to true),

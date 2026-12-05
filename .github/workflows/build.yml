@@ -32,6 +32,23 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
+      - name: Restore voice model
+        id: voicecache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/whisper
+          key: whisper-base-q5_1-v1
+
+      - name: Get voice model
+        if: steps.voicecache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p app/src/main/assets/whisper
+          curl -fL --retry 5 --retry-delay 5 -o app/src/main/assets/whisper/base.bin \
+            https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
+          ls -la app/src/main/assets/whisper
+          test "$(stat -c %s app/src/main/assets/whisper/base.bin)" -gt 50000000
+
       - name: Restore engine
         id: aarcache
         uses: actions/cache@v4

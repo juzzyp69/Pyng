@@ -9,3 +9,4 @@ captures/
 app/libs/*.aar
 app/libs/*.jar
 engine/go.sum.local
+app/src/main/assets/whisper/

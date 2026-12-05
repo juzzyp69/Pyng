@@ -11,3 +11,7 @@
 
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
+
+# Voice transcripts: the native Whisper code finds these by name.
+-keep class com.jpetrydesign.pyng.data.Whisper { native <methods>; }
+-keep class com.jpetrydesign.pyng.data.Whisper$Sink { public void onText(byte[]); }

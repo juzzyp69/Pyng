@@ -202,7 +202,7 @@ fun VoicePlayer(m: Msg, ref: MediaRef, path: String, busy: Boolean, shape: Round
         if (Voice.waves[k] == null) Voice.waves[k] = waveOf(path)
         Transcripts.mask = repo.prefs.state.on("maskWords")
         Voice.texts[k] ?: Transcripts.load(ctx, k)?.let { Voice.texts[k] = it }
-        if (repo.prefs.state.on("autoTranscribe") && Voice.texts[k] == null && hasMic(ctx)) Transcripts.run(ctx, k, path) { repo.toast(it) }
+        if (repo.prefs.state.on("autoTranscribe") && Voice.texts[k] == null && canTranscribe(ctx)) Transcripts.run(ctx, k, path) { repo.toast(it) }
     }
     LaunchedEffect(playing) { while (playing) { Voice.tick(); delay(50) } }
     val dur = if (active && Voice.dur > 0) Voice.dur else fileDur
@@ -304,7 +304,7 @@ fun VoicePlayer(m: Msg, ref: MediaRef, path: String, busy: Boolean, shape: Round
                         Modifier.clip(RoundedCornerShape(12.dp)).clickable {
                             if (path.isEmpty()) return@clickable
                             Transcripts.forget(ctx, k)
-                            if (hasMic(ctx)) scope.launch { Transcripts.run(ctx, k, path) { repo.toast(it) } } else askMic.launch(Manifest.permission.RECORD_AUDIO)
+                            if (canTranscribe(ctx)) scope.launch { Transcripts.run(ctx, k, path) { repo.toast(it) } } else askMic.launch(Manifest.permission.RECORD_AUDIO)
                         }.padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -318,7 +318,7 @@ fun VoicePlayer(m: Msg, ref: MediaRef, path: String, busy: Boolean, shape: Round
             Spacer(Modifier.height(4.dp))
             Row(
                 Modifier.padding(start = 48.dp).clip(RoundedCornerShape(12.dp)).background(chip).clickable {
-                    if (hasMic(ctx)) scope.launch { Transcripts.run(ctx, k, path) { repo.toast(it) } } else askMic.launch(Manifest.permission.RECORD_AUDIO)
+                    if (canTranscribe(ctx)) scope.launch { Transcripts.run(ctx, k, path) { repo.toast(it) } } else askMic.launch(Manifest.permission.RECORD_AUDIO)
                 }.padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -331,6 +331,9 @@ fun VoicePlayer(m: Msg, ref: MediaRef, path: String, busy: Boolean, shape: Round
 }
 
 private fun hasMic(ctx: Context) = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+/** Whisper runs without the microphone; only the fallback engine needs it. */
+private fun canTranscribe(ctx: Context) = !Transcripts.needsMic() || hasMic(ctx)
 
 /** Reads the recording and boils it down to [n] bar heights, 0 to 1. */
 private suspend fun waveOf(path: String, n: Int = 32): FloatArray = withContext(Dispatchers.IO) {
@@ -412,7 +415,7 @@ object Transcripts {
     /** Bleep out swear words (off unless turned on in Settings, Chats). */
     @Volatile var mask = false
     // Kept apart by setting, so changing it gives a fresh transcript instead of an old bleeped one.
-    private fun file(ctx: Context, key: String) = File(File(ctx.filesDir, "transcripts").apply { mkdirs() }, key.replace(Regex("[^A-Za-z0-9_-]"), "_") + (if (mask) ".v3m.txt" else ".v3.txt"))
+    private fun file(ctx: Context, key: String) = File(File(ctx.filesDir, "transcripts").apply { mkdirs() }, key.replace(Regex("[^A-Za-z0-9_-]"), "_") + (if (mask) ".v4m.txt" else ".v4.txt"))
 
     fun load(ctx: Context, key: String): String? = runCatching { file(ctx, key).takeIf { it.exists() }?.readText() }.getOrNull()
 
@@ -432,19 +435,28 @@ object Transcripts {
         return t
     }
 
+    /** Whisper needs nothing from you; the phone's own speech engine (the fallback) needs the microphone permission. */
+    fun needsMic(): Boolean = !com.jpetrydesign.pyng.data.Whisper.available
+
     suspend fun run(ctx: Context, key: String, path: String, say: (String) -> Unit) {
         if (Voice.working[key] == true) return
         Voice.working[key] = true
         try {
-            if (Build.VERSION.SDK_INT < 33) { say("Transcribing needs Android 13 or newer"); return }
-            // The recognizer takes plain 16 kHz mono audio, so the recording is converted first.
-            val pcm = withContext(Dispatchers.IO) { runCatching { toPcm16k(ctx, path) }.getOrNull() }
-            if (pcm == null) { say("Couldn't read this voice message"); return }
+            val audio = withContext(Dispatchers.IO) { runCatching { toFloat16k(path) }.getOrNull() }
+            if (audio == null) { say("Couldn't read this voice message"); return }
             Voice.live.remove(key)
-            val raw = withTimeoutOrNull(240_000) { recognizeAll(ctx, pcm) { Voice.live[key] = it } }
-            pcm.delete()
+            val live: (String) -> Unit = { Voice.live[key] = tidyLive(clean(it)) }
+            // Whisper first: it hears the whole message in one go, pauses and all.
+            var raw = withTimeoutOrNull(300_000) { com.jpetrydesign.pyng.data.Whisper.transcribe(ctx, audio, live) }
+            if (raw == null) {
+                if (Build.VERSION.SDK_INT < 33) { say("Couldn't transcribe this one"); return }
+                val pcm = withContext(Dispatchers.IO) { runCatching { toPcmFile(ctx, audio) }.getOrNull() }
+                if (pcm == null) { say("Couldn't read this voice message"); return }
+                raw = withTimeoutOrNull(240_000) { recognizeAll(ctx, pcm) { Voice.live[key] = it } }
+                pcm.delete()
+            }
             if (raw == null) { say("Couldn't transcribe this one"); return }
-            val text = tidy(raw)
+            val text = tidy(clean(raw))
             Voice.texts[key] = text
             runCatching { file(ctx, key).writeText(text) }
         } finally {
@@ -453,26 +465,55 @@ object Transcripts {
         }
     }
 
-    private fun toPcm16k(ctx: Context, path: String): File {
+    /** Drops anything Whisper puts in brackets ("[BLANK_AUDIO]", "(music)") and hides swear words if that's turned on. */
+    private fun clean(raw: String): String {
+        var t = raw.replace(Regex("\\[[^\\]]*]|\\([^)]*\\)|♪"), " ")
+        if (mask) t = SWEARS.replace(t) { m -> m.value.first() + "*".repeat(m.value.length - 1) }
+        return t.replace(Regex("\\s+"), " ").trim()
+    }
+
+    private val SWEARS = Regex(
+        "\\b(fuck\\w*|motherfuck\\w*|shit\\w*|bullshit|bitch\\w*|asshole\\w*|bastard\\w*|cunt\\w*|dick|dickhead|pussy|cock|whore|slut|damn|goddamn|piss\\w*)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** The whole recording as 16 kHz mono, which is what both engines want. */
+    private fun toFloat16k(path: String): FloatArray {
+        var mono = FloatArray(1 shl 16)
+        var n = 0
+        var srcRate = 16_000
+        decodePcm(path) { s, count, _, rate, channels ->
+            val chs = channels.coerceAtLeast(1)
+            srcRate = rate.coerceAtLeast(8_000)
+            var i = 0
+            while (i + chs - 1 < count) {
+                var v = 0
+                for (c in 0 until chs) v += s[i + c]
+                if (n == mono.size) mono = mono.copyOf(mono.size * 2)
+                mono[n++] = v / chs / 32768f
+                i += chs
+            }
+        }
+        if (n == 0) return FloatArray(0)
+        if (srcRate == 16_000) return mono.copyOf(n)
+        // Straight-line resampling between neighbouring samples, up or down.
+        val ratio = srcRate / 16_000.0
+        val outN = (n / ratio).toInt().coerceAtLeast(1)
+        return FloatArray(outN) { j ->
+            val x = j * ratio
+            val a = x.toInt().coerceAtMost(n - 1)
+            val b = (a + 1).coerceAtMost(n - 1)
+            val f = (x - a).toFloat()
+            mono[a] * (1f - f) + mono[b] * f
+        }
+    }
+
+    private fun toPcmFile(ctx: Context, audio: FloatArray): File {
         val out = File(ctx.cacheDir, "stt-" + System.nanoTime() + ".pcm")
         java.io.BufferedOutputStream(out.outputStream()).use { bos ->
-            // Down-mix to mono and resample to 16 kHz as the chunks arrive.
-            var acc = 0.0
-            decodePcm(path) { s, count, _, rate, channels ->
-                val chs = channels.coerceAtLeast(1)
-                val step = rate.coerceAtLeast(8_000) / 16_000.0
-                var i = 0
-                while (i + chs - 1 < count) {
-                    var v = 0
-                    for (c in 0 until chs) v += s[i + c]
-                    acc += 1.0
-                    if (acc >= step) {
-                        acc -= step
-                        val mono = v / chs
-                        bos.write(mono and 0xFF); bos.write((mono shr 8) and 0xFF)
-                    }
-                    i += chs
-                }
+            for (v in audio) {
+                val s = (v * 32767f).toInt().coerceIn(-32768, 32767)
+                bos.write(s and 0xFF); bos.write((s shr 8) and 0xFF)
             }
         }
         return out
