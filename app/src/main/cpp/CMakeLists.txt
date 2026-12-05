@@ -17,6 +17,16 @@ set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_BACKEND_DL OFF CACHE BOOL "" FORCE)
 
+# The fast math instructions phones have had since about 2018 (and the emulator's PC chip has).
+# The app checks the phone has them before loading this; older phones use the built-in speech engine.
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+    set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "" FORCE)
+elseif(ANDROID_ABI STREQUAL "x86_64")
+    foreach(f GGML_SSE42 GGML_AVX GGML_AVX2 GGML_FMA GGML_F16C)
+        set(${f} ON CACHE BOOL "" FORCE)
+    endforeach()
+endif()
+
 include(FetchContent)
 FetchContent_Declare(
     whisper

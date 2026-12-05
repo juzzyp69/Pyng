@@ -22,8 +22,19 @@ object Whisper {
 
     /** Whether the engine loaded on this phone; if not, transcripts fall back to the phone's own speech engine. */
     val available: Boolean by lazy {
-        runCatching { System.loadLibrary("pyngvoice"); true }.getOrDefault(false)
+        fastChip() && runCatching { System.loadLibrary("pyngvoice"); true }.getOrDefault(false)
     }
+
+    /** Whisper is built for chips with fast int8/half-float math; this checks the phone has it before loading. */
+    private fun fastChip(): Boolean = runCatching {
+        val info = java.io.File("/proc/cpuinfo").readText()
+        val words = Regex("^(Features|flags)\\s*:(.*)$", RegexOption.MULTILINE).findAll(info).flatMap { it.groupValues[2].trim().split(Regex("\\s+")) }.toSet()
+        when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) {
+            "arm64-v8a" -> "asimddp" in words && "asimdhp" in words
+            "x86_64" -> listOf("avx2", "fma", "f16c").all { it in words }
+            else -> false
+        }
+    }.getOrDefault(false)
 
     private val lock = Mutex()
     private var handle = 0L
