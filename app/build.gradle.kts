@@ -27,7 +27,12 @@ android {
         }
     }
 
-    System.getenv("ANDROID_NDK_LATEST_HOME")?.takeIf { it.isNotBlank() }?.let { ndkPath = it }
+    // The build server's newest NDK, named by its version so Gradle doesn't look for its own default.
+    System.getenv("ANDROID_NDK_LATEST_HOME")?.takeIf { it.isNotBlank() }?.let { home ->
+        val props = java.util.Properties()
+        file("$home/source.properties").takeIf { it.exists() }?.inputStream()?.use { props.load(it) }
+        props.getProperty("Pkg.Revision")?.let { ndkVersion = it; ndkPath = home }
+    }
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
