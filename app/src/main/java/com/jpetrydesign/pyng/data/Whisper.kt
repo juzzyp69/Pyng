@@ -31,7 +31,7 @@ object Whisper {
         val words = Regex("^(Features|flags)\\s*:(.*)$", RegexOption.MULTILINE).findAll(info).flatMap { it.groupValues[2].trim().split(Regex("\\s+")) }.toSet()
         when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) {
             "arm64-v8a" -> "asimddp" in words && "asimdhp" in words
-            "x86_64" -> listOf("avx2", "fma", "f16c").all { it in words }
+            "x86_64" -> listOf("avx", "f16c").all { it in words }
             else -> false
         }
     }.getOrDefault(false)
