@@ -102,6 +102,7 @@ class MainActivity : FragmentActivity() {
         i.getStringExtra("voiceTest")?.let { path ->
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
                 val t0 = android.os.SystemClock.elapsedRealtime()
+                android.util.Log.i("PyngVoice", "voiceTest file ${java.io.File(path).let { "${it.exists()} ${it.canRead()} ${it.length()}" }}")
                 com.jpetrydesign.pyng.ui.screens.Transcripts.run(this@MainActivity, "voiceTest", path) { android.util.Log.i("PyngVoice", "voiceTest note: $it") }
                 val text = com.jpetrydesign.pyng.ui.screens.Voice.texts["voiceTest"]
                 android.util.Log.i("PyngVoice", "voiceTest whisper=${com.jpetrydesign.pyng.data.Whisper.available} ms=${android.os.SystemClock.elapsedRealtime() - t0} text=$text")

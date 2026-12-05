@@ -442,7 +442,7 @@ object Transcripts {
         if (Voice.working[key] == true) return
         Voice.working[key] = true
         try {
-            val audio = withContext(Dispatchers.IO) { runCatching { toFloat16k(path) }.getOrNull() }
+            val audio = withContext(Dispatchers.IO) { runCatching { toFloat16k(path) }.onFailure { android.util.Log.w("PyngVoice", "couldn't read $path", it) }.getOrNull() }
             if (audio == null) { say("Couldn't read this voice message"); return }
             Voice.live.remove(key)
             val live: (String) -> Unit = { Voice.live[key] = tidyLive(clean(it)) }
