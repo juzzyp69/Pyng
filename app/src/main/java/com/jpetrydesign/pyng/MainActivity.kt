@@ -106,6 +106,8 @@ class MainActivity : FragmentActivity() {
                     runCatching { java.net.URL(url).openStream().use { inp -> clip.outputStream().use { inp.copyTo(it) } }; clip.length() }.getOrDefault(0L)
                 }
                 android.util.Log.i("PyngVoice", "voiceTest clip $got bytes")
+                runCatching { java.io.File("/proc/cpuinfo").readLines().firstOrNull { it.startsWith("flags") || it.startsWith("Features") } }.getOrNull()?.let { android.util.Log.i("PyngVoice", "voiceTest cpu $it") }
+                android.util.Log.i("PyngVoice", "voiceTest engine ${com.jpetrydesign.pyng.data.Whisper.info()}")
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 com.jpetrydesign.pyng.ui.screens.Transcripts.run(this@MainActivity, "voiceTest", clip.path) { android.util.Log.i("PyngVoice", "voiceTest note: $it") }
                 val text = com.jpetrydesign.pyng.ui.screens.Voice.texts["voiceTest"]

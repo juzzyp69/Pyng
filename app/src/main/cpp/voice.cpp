@@ -85,6 +85,11 @@ Java_com_jpetrydesign_pyng_data_Whisper_nativeFree(JNIEnv *, jobject, jlong hand
     if (handle != 0) whisper_free(reinterpret_cast<whisper_context *>(handle));
 }
 
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_jpetrydesign_pyng_data_Whisper_nativeInfo(JNIEnv *env, jobject) {
+    return env->NewStringUTF(whisper_print_system_info());
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_jpetrydesign_pyng_data_Whisper_nativeStop(JNIEnv *, jobject) {
     stopping.store(true);

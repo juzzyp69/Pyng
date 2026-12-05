@@ -79,6 +79,10 @@ object Whisper {
 
     private external fun nativeLoad(assets: android.content.res.AssetManager, name: String): Long
     private external fun nativeFree(handle: Long)
+    /** What the engine was built with, for the build check's log. */
+    fun info(): String = if (available) runCatching { nativeInfo() }.getOrDefault("") else "not loaded"
+
+    private external fun nativeInfo(): String
     private external fun nativeStop()
     private external fun nativeRun(handle: Long, audio: FloatArray, threads: Int, sink: Sink): ByteArray?
 }
