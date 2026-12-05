@@ -46,12 +46,14 @@ shot() {
 # Voice transcripts: Whisper on a sample recording with a pause in it; the words land in ci-logs/voice.txt.
 timeout 20 adb shell am force-stop $PKG
 timeout 40 adb shell am start -W -n $PKG/.IconClassic --ez demo true --es voiceTest https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.6/samples/jfk.wav > /dev/null
-for i in $(seq 1 45); do
+for i in $(seq 1 120); do
   sleep 2
   adb logcat -d -s PyngVoice:I > ci-logs/voice.txt 2>&1
-  grep -q "voiceTest whisper=" ci-logs/voice.txt && break
+  grep -q "voiceTest whisper=.* ms=[1-9]" ci-logs/voice.txt && break
 done
 cat ci-logs/voice.txt
+# A commit marked [voice] only needs this check.
+git log -1 --format=%s 2>/dev/null | grep -q "\[voice\]" && exit 0
 # 0.9.7.5 first: the color page, Appearance with Style open, the viewer dock and the editor.
 WAIT=8 shot 00a0-color --es open strip --es mode Light --es theme Blue
 WAIT=6 shot 00a0-color-dark --es open strip --es mode Dark

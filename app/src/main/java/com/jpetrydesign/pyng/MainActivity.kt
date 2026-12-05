@@ -99,7 +99,7 @@ class MainActivity : FragmentActivity() {
         } else repo.loadDemo()
         repo.demoOpen = i.getStringExtra("open")
         // Build check: transcribe a sample recording and write the result to the log.
-        i.getStringExtra("voiceTest")?.let { url ->
+        if (com.jpetrydesign.pyng.ui.screens.Voice.working["voiceTest"] != true) i.getStringExtra("voiceTest")?.let { url ->
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
                 val clip = java.io.File(cacheDir, "voice-test.wav")
                 val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
