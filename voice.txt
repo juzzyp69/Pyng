@@ -1,0 +1,5 @@
+--------- beginning of main
+12-05 20:40:30.482  4321  4321 I PyngVoice: voiceTest clip 352078 bytes
+12-05 20:40:30.482  4321  4321 I PyngVoice: voiceTest cpu flags		: fpu de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pse36 clflush mmx fxsr sse sse2 ht syscall nx lm arch_perfmon rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq ssse3 cx16 sse4_1 sse4_2 x2apic popcnt aes xsave avx f16c hypervisor lahf_lm abm cpuid_fault pti
+12-05 20:40:30.488  4321  4321 I PyngVoice: voiceTest engine WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 0 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | F16C = 1 | REPACK = 1 | 
+12-05 20:42:53.734  4321  4321 I PyngVoice: voiceTest whisper=true ms=143246 text=And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.
