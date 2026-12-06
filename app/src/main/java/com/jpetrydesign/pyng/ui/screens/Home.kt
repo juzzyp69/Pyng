@@ -416,9 +416,8 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
     ) {
         // With pins at the top, the chats sit on a sheet that slides up over them and snaps open or shut.
         val sheetMode = pins.isNotEmpty() && layout != "List" && layout != "Dock"
-        // Dark mode: the list sits one small step above the screen, not a drop to near-black.
-        val sheetBg = if (t.dark) Color.White.copy(alpha = 0.035f).compositeOver(t.bg) else Color.White
-        val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+        // The list sits flat on the screen's own background, so the whole page reads as one surface.
+        val sheetBg = t.bg
         var pinsH by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         var revealTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         LaunchedEffect(sheetMode) {
@@ -478,12 +477,12 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         ) { PinnedArea(layout, pins, pinCtl, p.pinStyle, revealTick) }
                     }
                     item("sheetTop") {
+                        // No card edge: the list's top fades in, and a slim line in the theme color marks where it starts.
                         Box(
                             Modifier.fillMaxWidth().height(22.dp)
-                                .shadow(18.dp, sheetShape, clip = false, ambientColor = t.shadow.copy(alpha = 0.10f), spotColor = t.shadow.copy(alpha = 0.12f))
-                                .background(sheetBg, sheetShape),
+                                .background(Brush.verticalGradient(0f to sheetBg.copy(alpha = 0f), 0.6f to sheetBg)),
                             contentAlignment = Alignment.TopCenter,
-                        ) { Box(Modifier.padding(top = 8.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(t.hair.copy(alpha = 0.9f))) }
+                        ) { Box(Modifier.padding(top = 9.dp).size(56.dp, 3.dp).clip(RoundedCornerShape(1.5.dp)).background(t.p.copy(alpha = if (t.dark) 0.30f else 0.26f))) }
                     }
                 } else if (pins.isEmpty() && rows.isNotEmpty()) {
                     item("nopins") {

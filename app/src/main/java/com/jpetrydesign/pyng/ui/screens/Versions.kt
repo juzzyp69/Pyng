@@ -36,6 +36,14 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9.4", "Dec 6, 2026",
+        highlights = emptyList(),
+        added = emptyList(),
+        fixed = listOf(
+            "Home's chat list sits flat on the background under your pinned chats, with a slim line in your color where it starts",
+        ),
+    ),
+    Release(
         "0.9.9.3", "Dec 5, 2026",
         highlights = emptyList(),
         added = emptyList(),
