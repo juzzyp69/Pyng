@@ -124,7 +124,7 @@ fun tok(P: Pal, dark: Boolean, solid: Boolean = false, highContrast: Boolean = f
     val plusInkP = (if (dark) P.plusInkD else null) ?: P.plusInk
     val inkD = hex("#F1F2F6"); val inkL = hex("#15171D")
     val outBrush: Brush = g?.let { Brush.linearGradient(listOf(it.first, it.second)) } ?: Brush.linearGradient(listOf(fill, fill))
-    return Tok(
+    val made = Tok(
         pal = P, dark = dark, solid = solid,
         p = p, s = P.s, bg = bg, fill = fill, onFill = onFill,
         danger = if (dark) hex("#FF7A70") else hex("#C8372D"),
@@ -169,6 +169,51 @@ fun tok(P: Pal, dark: Boolean, solid: Boolean = false, highContrast: Boolean = f
         outBottom = g?.second ?: androidx.compose.ui.graphics.lerp(fill, Color.Black, if (dark) 0.10f else 0.18f),
         tones = (if (dark) darkTones else lightTones).map { (b, i) -> androidx.compose.ui.graphics.lerp(b, fill, if (dark) 0.10f else 0.12f) to i },
     )
+    return made.readable()
+}
+
+/**
+ * Makes sure the theme's color can be seen on its own background. In dark mode a deep color (navy on near-black)
+ * disappears, so icons, times, dots, badges and buttons switch to whichever of the theme's colors stands out;
+ * if none does, the color is brightened (or, in light mode, deepened) just enough, keeping its hue.
+ */
+fun Tok.readable(): Tok {
+    val P = pal
+    val want = 3.6f
+    val pool = listOfNotNull(p, P.pd, P.p, P.pt, P.plus, P.plusD, P.grad?.first, P.grad?.second, P.gradD?.first, P.gradD?.second, P.s, fill)
+    val accent = when {
+        contrast(p, bg) >= want -> p
+        else -> pool.filter { contrast(it, bg) >= want && saturation(it) >= 0.12f }.maxByOrNull { saturation(it) }
+            ?: pool.firstOrNull { contrast(it, bg) >= want }
+            ?: shiftUntil(p, bg, want, lighter = dark)
+    }
+    var t = this
+    if (accent != p) t = t.copy(p = accent, tone = accent.a(if (dark) 0x2E else 0x1F).compositeOver(bg))
+    // Badges and the round buttons (new chat, send) need to stand off the background too, with ink that reads on them.
+    if (contrast(t.fill, bg) < 1.9f) t = t.copy(badgeBg = accent, badgeInk = inkOn(accent))
+    if (contrast(t.plusFlat, bg) < 1.9f) {
+        t = t.copy(plusFlat = accent, plusBg = Brush.linearGradient(listOf(accent, accent)), plusInk = inkOn(accent), fabP = if (solid) accent else accent.a(0xCC))
+    }
+    return t
+}
+
+private fun saturation(c: Color): Float {
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(android.graphics.Color.argb(255, (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()), hsl)
+    return hsl[1] * (1f - kotlin.math.abs(2f * hsl[2] - 1f)) // how colorful it looks, not just its HSL number
+}
+
+/** The same hue, lightened (or darkened) in small steps until it reads on [bg]. */
+private fun shiftUntil(c: Color, bg: Color, want: Float, lighter: Boolean): Color {
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(android.graphics.Color.argb(255, (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()), hsl)
+    var out = c
+    for (i in 1..20) {
+        hsl[2] = (hsl[2] + if (lighter) 0.04f else -0.04f).coerceIn(0f, 1f)
+        out = Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
+        if (contrast(out, bg) >= want) break
+    }
+    return out
 }
 
 // Sage, moss, eucalyptus, honey, sea, clay, heather, stone.
@@ -265,5 +310,5 @@ fun Tok.withCustom(m: Map<String, com.jpetrydesign.pyng.data.Hsl>): Tok {
     // A picked text color is kept only if it can actually be read on the bubble.
     m["outInk"]?.color()?.let { if (minOf(contrast(it, t.outTop), contrast(it, t.outBottom)) >= 2.5f) t = t.copy(outInk = it) }
     m["accent"]?.color()?.let { t = t.copy(p = it, fill = it, badgeBg = it, plusFlat = it, plusBg = Brush.linearGradient(listOf(it, it))) }
-    return t
+    return t.readable()
 }
