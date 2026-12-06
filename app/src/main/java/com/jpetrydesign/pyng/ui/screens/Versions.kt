@@ -40,7 +40,7 @@ val RELEASES = listOf(
         highlights = emptyList(),
         added = emptyList(),
         fixed = listOf(
-            "Home's chat list sits flat on the background under your pinned chats, with a slim line in your color where it starts",
+            "Home is one flat surface under the top bar in every pinned layout, with a slim line in your color where the chat list starts",
         ),
     ),
     Release(

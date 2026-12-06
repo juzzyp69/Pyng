@@ -115,7 +115,6 @@ import com.jpetrydesign.pyng.ui.kit.Hairline
 import com.jpetrydesign.pyng.ui.kit.semanticsLabel
 import com.jpetrydesign.pyng.ui.kit.CountBadge
 import com.jpetrydesign.pyng.ui.kit.enterOnce
-import com.jpetrydesign.pyng.ui.kit.Glow
 import com.jpetrydesign.pyng.ui.kit.Ico
 import com.jpetrydesign.pyng.ui.kit.Icons
 import com.jpetrydesign.pyng.ui.kit.LocalHaze
@@ -444,8 +443,8 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
         val onSheet = if (sheetMode) Modifier.fillMaxWidth().background(sheetBg).padding(horizontal = 18.dp) else Modifier
         val glide = com.jpetrydesign.pyng.ui.kit.LocalMotion.current
         Box(Modifier.fillMaxSize()) {
-        // Everything under the top bar is one flat surface: pins and chats on the same background.
-        if (sheetMode) Box(Modifier.fillMaxSize().background(sheetBg)) else Glow()
+        // Everything under the top bar is one flat surface, whichever way the pins are laid out.
+        Box(Modifier.fillMaxSize().background(t.bg))
         androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
             LazyColumn(
                 Modifier.fillMaxSize().glassSource(haze),

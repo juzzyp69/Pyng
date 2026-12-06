@@ -43,6 +43,14 @@ shot() {
 
 # Everything the phone logs during the run, to see what happened if it stops answering.
 ( adb logcat -v time > ci-logs/logcat.txt 2>&1 & )
+# A commit marked [layouts] only shoots Home in every pinned layout, light and dark.
+if git log -1 --format=%s 2>/dev/null | grep -q "\[layouts\]"; then
+  for L in Grid Large Pages Carousel Compact Chips Cards Spotlight Honeycomb List Dock; do
+    WAIT=8 shot "layout-$L-light" --es layout $L --es mode Light --es theme Blue
+    WAIT=7 shot "layout-$L-dark" --es layout $L --es mode Dark --es theme Blue
+  done
+  exit 0
+fi
 # Voice transcripts: Whisper on a sample recording with a pause in it; the words land in ci-logs/voice.txt.
 timeout 20 adb shell am force-stop $PKG
 timeout 40 adb shell am start -W -n $PKG/.IconClassic --ez demo true --es voiceTest https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.6/samples/jfk.wav > /dev/null
