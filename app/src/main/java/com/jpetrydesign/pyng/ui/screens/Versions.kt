@@ -42,6 +42,7 @@ val RELEASES = listOf(
         fixed = listOf(
             "Your own two colors work in either order: the deeper one leads in light mode, the lighter one in dark mode",
             "Dark mode backgrounds stay properly dark, with just a hint of your color, instead of a washed-out grey",
+            "Every color combination stays readable: text on your bubbles and theirs, badges, buttons and icons all keep good contrast, light or dark",
         ),
     ),
     Release(

@@ -1229,10 +1229,12 @@ private fun PinName(pin: Pin, size: Float, max: Dp) {
     if (look.names == "Hidden" || look.names == "Over") return
     // Name pill: the name itself turns into a colored pill with the count.
     if (look.sign == "Pill" && pin.count > 0 && !pin.typing) {
-        Row(Modifier.clip(RoundedCornerShape(10.dp)).background(t.pal.plus ?: t.p).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(pin.c.shortTitle, size = size.sp, weight = FontWeight.SemiBold, color = t.onFill, maxLines = 1, modifier = Modifier.widthIn(max = max - 26.dp))
+        val pillBg = t.pal.plus ?: t.p
+        val pillInk = com.jpetrydesign.pyng.ui.theme.inkOn(pillBg)
+        Row(Modifier.clip(RoundedCornerShape(10.dp)).background(pillBg).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(pin.c.shortTitle, size = size.sp, weight = FontWeight.SemiBold, color = pillInk, maxLines = 1, modifier = Modifier.widthIn(max = max - 26.dp))
             Spacer(Modifier.width(4.dp))
-            T(pin.count.toString(), size = size.sp, weight = FontWeight.Bold, color = t.onFill.copy(alpha = 0.85f))
+            T(pin.count.toString(), size = size.sp, weight = FontWeight.Bold, color = pillInk.copy(alpha = 0.85f))
         }
         return
     }

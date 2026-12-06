@@ -191,12 +191,55 @@ fun Tok.readable(): Tok {
     }
     var t = this
     if (accent != p) t = t.copy(p = accent, tone = accent.a(if (dark) 0x2E else 0x1F).compositeOver(bg))
-    // Badges and the round buttons (new chat, send) need to stand off the background too, with ink that reads on them.
-    if (contrast(t.fill, bg) < 1.9f) t = t.copy(badgeBg = accent, badgeInk = inkOn(accent))
-    if (contrast(t.plusFlat, bg) < 1.9f) {
-        t = t.copy(plusFlat = accent, plusBg = Brush.linearGradient(listOf(accent, accent)), plusInk = inkOn(accent), fabP = if (solid) accent else accent.a(0xCC))
+    // Received bubbles: their text flips to light or dark, whichever reads; if neither quite does, the bubble moves away from it.
+    var inSolid = t.inBg.compositeOver(bg)
+    if (contrast(t.inInk, inSolid) < 4.5f) {
+        val lightInk = hex("#F1F2F6"); val darkInk = hex("#15171D")
+        val ink = if (contrast(lightInk, inSolid) >= contrast(darkInk, inSolid)) lightInk else darkInk
+        if (contrast(ink, inSolid) < 4.5f) { inSolid = shiftUntil(inSolid, ink, 4.5f, lighter = ink == darkInk); t = t.copy(inBg = inSolid) }
+        t = t.copy(inInk = ink)
     }
+    // Your bubbles: one text color has to read on both ends of the gradient, so ends that are too far apart are drawn together.
+    var top = t.outTop.takeIf { it != Color.Unspecified } ?: fill
+    var bottom = t.outBottom.takeIf { it != Color.Unspecified } ?: fill
+    // A text color you picked yourself is kept as long as it reads.
+    val keep = minOf(contrast(t.outInk, top), contrast(t.outInk, bottom)) >= 3f
+    val outInk = if (keep) t.outInk else bubbleInk(top, bottom)
+    var n = 0
+    while (!keep && n < 12 && minOf(contrast(outInk, top), contrast(outInk, bottom)) < 3f) {
+        if (contrast(outInk, top) < contrast(outInk, bottom)) top = androidx.compose.ui.graphics.lerp(top, bottom, 0.15f)
+        else bottom = androidx.compose.ui.graphics.lerp(bottom, top, 0.15f)
+        if (n >= 6) {
+            if (contrast(outInk, top) < 3f) top = shiftUntil(top, outInk, 3f, lighter = outInk != Color.White)
+            if (contrast(outInk, bottom) < 3f) bottom = shiftUntil(bottom, outInk, 3f, lighter = outInk != Color.White)
+        }
+        n++
+    }
+    if (top != t.outTop || bottom != t.outBottom || outInk != t.outInk) {
+        val wasGrad = (if (dark) (P.gradD ?: P.grad) else P.grad) != null
+        t = t.copy(outTop = top, outBottom = bottom, outInk = outInk, outBg = Brush.linearGradient(listOf(top, bottom)))
+        // The main buttons wear the same gradient, so they get the same fix.
+        if (wasGrad) t = t.copy(plusBg = Brush.linearGradient(listOf(top, bottom)), plusInk = outInk)
+    }
+    // Text on the theme color itself.
+    if (contrast(t.onFill, t.fill) < 3f) t = t.copy(onFill = bestInk(t.fill))
+    // Badges and the round buttons (new chat, send) need to stand off the background too, with ink that reads on them.
+    if (contrast(t.fill, bg) < 1.9f) t = t.copy(badgeBg = accent)
+    val badge = t.badgeBg.compositeOver(bg)
+    if (contrast(t.badgeInk, badge) < 3f) t = t.copy(badgeInk = bestInk(badge))
+    if (contrast(t.plusFlat, bg) < 1.9f) {
+        t = t.copy(plusFlat = accent, plusBg = Brush.linearGradient(listOf(accent, accent)), plusInk = bestInk(accent), fabP = if (solid) accent else accent.a(0xCC))
+    }
+    if (contrast(t.plusInk, t.plusFlat) < 3f && (if (dark) (P.gradD ?: P.grad) else P.grad) == null) t = t.copy(plusInk = bestInk(t.plusFlat))
     return t
+}
+
+/** White when it reads, else near-black, else pure black: whichever text color reads on [c]. */
+private fun bestInk(c: Color): Color {
+    val w = contrast(Color.White, c)
+    if (w >= 3.2f || w >= contrast(Color.Black, c)) return Color.White
+    val near = hex("#101218")
+    return if (contrast(near, c) >= 4.5f) near else Color.Black
 }
 
 /** Lowers a dark-mode background, same hue, until it's properly dark (about the darkness of #1C1D22 at most). */

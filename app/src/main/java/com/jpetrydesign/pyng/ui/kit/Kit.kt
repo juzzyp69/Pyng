@@ -82,6 +82,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -846,7 +847,10 @@ fun ToastHost(toast: com.jpetrydesign.pyng.data.Toast?, onUndo: () -> Unit, modi
             if (cur.undo != null) {
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onUndo).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    T("Undo", size = 13.5.sp, weight = FontWeight.Bold, color = t.pal.pd)
+                    // The theme's light color when it reads on the dark bar, else white.
+                    val undoBar = if (t.dark) Color(0xFF2A2D36) else Color(0xFF15171D)
+                    val undoInk = t.pal.pd.takeIf { (maxOf(it.luminance(), undoBar.luminance()) + 0.05f) / (minOf(it.luminance(), undoBar.luminance()) + 0.05f) >= 3.5f } ?: Color.White
+                    T("Undo", size = 13.5.sp, weight = FontWeight.Bold, color = undoInk)
                 }
             }
         }
