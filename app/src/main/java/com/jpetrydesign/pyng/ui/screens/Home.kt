@@ -444,14 +444,8 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
         val onSheet = if (sheetMode) Modifier.fillMaxWidth().background(sheetBg).padding(horizontal = 18.dp) else Modifier
         val glide = com.jpetrydesign.pyng.ui.kit.LocalMotion.current
         Box(Modifier.fillMaxSize()) {
-        if (sheetMode) {
-            // A soft wash of the theme color behind the pins, fading into the sheet.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to androidx.compose.ui.graphics.lerp(t.bg, t.p, if (t.dark) 0.12f else 0.075f),
-                0.32f to androidx.compose.ui.graphics.lerp(t.bg, t.p, if (t.dark) 0.06f else 0.035f),
-                0.6f to sheetBg,
-            )))
-        } else Glow()
+        // Everything under the top bar is one flat surface: pins and chats on the same background.
+        if (sheetMode) Box(Modifier.fillMaxSize().background(sheetBg)) else Glow()
         androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
             LazyColumn(
                 Modifier.fillMaxSize().glassSource(haze),
