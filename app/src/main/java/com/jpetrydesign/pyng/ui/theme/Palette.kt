@@ -214,14 +214,17 @@ object Palettes {
         val flat = key.endsWith(" flat")
         return when (key.removeSuffix(" flat")) {
             "Custom color" -> fromColor(c1, key).let { b -> if (flat) b.copy(bg = Color.White, bgd = Color.Black) else b }
-            "Custom duotone" -> duoPal("Custom", c1.color(), c2.color(), key = key, flat = flat)
-            "Custom gradient" -> gradPal("Custom", listOf(c1.color(), c2.color()), key = key, flat = flat)
+            // Whichever order you pick them in, the deeper color leads in light mode and the lighter one in dark mode,
+            // and the dark background is tinted with the deep one so it stays properly dark.
+            "Custom duotone" -> deepFirst(c1.color(), c2.color()).let { (d, l) -> duoPal("Custom", d, l, key = key, flat = flat) }
+            "Custom gradient" -> deepFirst(c1.color(), c2.color()).let { (d, l) -> gradPal("Custom", listOf(d, l), key = key, flat = flat) }
             else -> all.firstOrNull { it.key == key } ?: tinted[0]
         }
     }
 }
 
 private fun mixC(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
+private fun deepFirst(a: Color, b: Color): Pair<Color, Color> = if (a.luminance() <= b.luminance()) a to b else b to a
 private fun cr(a: Color, b: Color): Float { val x = a.luminance() + 0.05f; val y = b.luminance() + 0.05f; return if (x > y) x / y else y / x }
 
 /** Text that reads on [c]: white when it can, else the theme's deep color, darkened as far as it needs. */

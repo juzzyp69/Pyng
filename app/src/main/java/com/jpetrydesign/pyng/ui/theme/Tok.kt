@@ -111,7 +111,9 @@ fun tok(P: Pal, dark: Boolean, solid: Boolean = false, highContrast: Boolean = f
     val p = if (dark) P.pd else (P.pt ?: P.p)
     // Dark mode: one scale tinted with the theme's own hue, so the screen, header and sheets sit a few
     // small steps apart instead of a lifted header over a near-black list.
-    val bg = if (dark) (P.bgd ?: androidx.compose.ui.graphics.lerp(hex("#0B0D12"), (P.grad?.first ?: P.p), 0.08f)) else (P.bg ?: Color.White)
+    val bg0 = if (dark) (P.bgd ?: androidx.compose.ui.graphics.lerp(hex("#0B0D12"), (P.grad?.first ?: P.p), 0.08f)) else (P.bg ?: Color.White)
+    // A dark background never drifts up into mid-grey: past a point it's taken back down, keeping its tint.
+    val bg = if (dark) darkEnough(bg0) else bg0
     val step1 = Color.White.copy(alpha = 0.055f).compositeOver(bg)
     val step2 = Color.White.copy(alpha = 0.085f).compositeOver(bg)
     val fill = if (dark) P.pd else P.p
@@ -195,6 +197,20 @@ fun Tok.readable(): Tok {
         t = t.copy(plusFlat = accent, plusBg = Brush.linearGradient(listOf(accent, accent)), plusInk = inkOn(accent), fabP = if (solid) accent else accent.a(0xCC))
     }
     return t
+}
+
+/** Lowers a dark-mode background, same hue, until it's properly dark (about the darkness of #1C1D22 at most). */
+private fun darkEnough(c: Color): Color {
+    if (c.luminance() <= 0.012f) return c
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(android.graphics.Color.argb(255, (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()), hsl)
+    var out = c
+    for (i in 1..30) {
+        hsl[2] = (hsl[2] - 0.01f).coerceAtLeast(0f)
+        out = Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
+        if (out.luminance() <= 0.012f) break
+    }
+    return out
 }
 
 private fun saturation(c: Color): Float {

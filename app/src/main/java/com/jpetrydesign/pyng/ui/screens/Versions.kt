@@ -36,6 +36,15 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9.3", "Dec 5, 2026",
+        highlights = emptyList(),
+        added = emptyList(),
+        fixed = listOf(
+            "Your own two colors work in either order: the deeper one leads in light mode, the lighter one in dark mode",
+            "Dark mode backgrounds stay properly dark, with just a hint of your color, instead of a washed-out grey",
+        ),
+    ),
+    Release(
         "0.9.9.2", "Dec 5, 2026",
         highlights = emptyList(),
         added = emptyList(),
