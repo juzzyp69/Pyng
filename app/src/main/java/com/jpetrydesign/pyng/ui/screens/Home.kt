@@ -1267,7 +1267,8 @@ private class WavyShape(private val phase: Float) : androidx.compose.ui.graphics
 private fun PinnedArea(layout: String, all: List<Pin>, ctl: PinCtl, style: String, reveal: Int = 0) {
     val t = LocalTok.current
     val cardShape = RoundedCornerShape(32.dp)
-    val cardMod = Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(cardShape).pane(cardShape)
+    // Pages and Carousel sit flat like the rest of Home (a backing card is still there under Background, if you want one).
+    val cardMod = Modifier.fillMaxWidth().padding(bottom = 14.dp)
     val look = pinLookOf(LocalRepo.current.prefs.state)
     val limit = mapOf("Grid" to 8, "Large" to 6, "Cards" to 6, "Spotlight" to 7, "Honeycomb" to 7)[layout] ?: 12
     val pins = all.take(limit)
