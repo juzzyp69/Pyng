@@ -336,32 +336,6 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
                         if (!dragging && drag.value != 0f) settle(0f)
                     }
                 },
-                        onDragEnd = {
-                            val v = vt.calculateVelocity().x
-                            val far = kotlin.math.abs(off) > wPx * 0.32f
-                            val flung = kotlin.math.abs(v) > 600f && kotlin.math.abs(off) > 6f && kotlin.math.sign(v) == kotlin.math.sign(off)
-                            if (n > 1 && (far || flung)) throwTop(off, v)
-                            else scope.launch {
-                                launch { adv.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
-                                drag.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f), initialVelocity = v)
-                            }
-                        },
-                        onDragCancel = {
-                            scope.launch { adv.animateTo(0f) }
-                            scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
-                        },
-                    ) { ch, dx ->
-                        ch.consume()
-                        vt.addPosition(ch.uptimeMillis, ch.position)
-                        off += dx
-                        val o = off
-                        scope.launch {
-                            drag.snapTo(o)
-                            // The next photo starts coming up as you pull the top one away.
-                            adv.snapTo((kotlin.math.abs(o) / (wPx * 0.6f)).coerceIn(0f, 1f) * 0.35f)
-                        }
-                    }
-                },
         ) {
             val shown = (0 until n).filter { i -> i == going || Math.floorMod(i - cur, n) <= 4 }
             shown.forEach { i ->
