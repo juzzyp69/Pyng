@@ -5,7 +5,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.mutableIntStateOf
@@ -256,20 +259,28 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
     }
     fun throwTop(d: Float, v: Float) {
         flight[0]?.cancel() // a photo still sliding in from the last throw just lands
-        val dir = if (d != 0f) kotlin.math.sign(d) else kotlin.math.sign(v)
+        // The way it was thrown wins; a slow drag goes the way it was pulled.
+        val dir = if (kotlin.math.abs(v) > 400f) kotlin.math.sign(v) else if (d != 0f) kotlin.math.sign(d) else 1f
         going = cur; behind = false
         cur = (cur + 1) % n
         flight[0] = scope.launch {
             flyX.snapTo(d); tuck.snapTo(0f); drag.snapTo(0f)
             adv.snapTo(adv.value - 1f)
-            launch { adv.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 340f)) }
-            // Off the side it was going, at the speed it was thrown, just clear of the pile...
-            flyX.animateTo(dir * (wPx + fanPx * 2f), spring(dampingRatio = 1f, stiffness = 560f), initialVelocity = v)
-            // ...then under everything, and back in at the bottom.
+            launch { adv.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 480f)) }
+            // A quick carry-on in the direction it was going, just clear of the pile, with no pause at the side...
+            val out = dir * wPx * 0.8f
+            if (kotlin.math.abs(d) < kotlin.math.abs(out)) {
+                flyX.animateTo(out, spring(dampingRatio = 1f, stiffness = 1400f), initialVelocity = v.coerceIn(-9000f, 9000f))
+            }
+            // ...then straight under the pile and back in at the bottom, in one motion.
             behind = true
-            tuck.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 300f))
+            tuck.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 520f))
             going = -1
         }
+    }
+    fun settle(v: Float) = scope.launch {
+        launch { adv.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 480f)) }
+        drag.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 480f), initialVelocity = v)
     }
     val away = PhotoFlight.out == group
     Column(horizontalAlignment = if (me) Alignment.End else Alignment.Start) {
@@ -278,14 +289,53 @@ private fun StackStyle(items: List<Pair<Msg, MediaRef>>, me: Boolean, w: Dp, h: 
                 .graphicsLayer { alpha = if (away) 0f else 1f }
                 .onGloballyPositioned { here[0] = it }
                 .pointerInput(keys) {
-                    val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    var off = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            vt.resetTracking()
-                            off = drag.value
-                            scope.launch { drag.stop() }
-                        },
+                    // The stack keeps a sideways swipe to itself, in either direction, from the first few pixels:
+                    // the chat row (swipe to reply) and the chat list (swipe for times) never get it.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                        vt.addPosition(down.uptimeMillis, down.position)
+                        val slop = viewConfiguration.touchSlop * 0.6f
+                        var total = Offset.Zero
+                        var dragging = false
+                        var off = 0f
+                        while (true) {
+                            val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) {
+                                if (dragging) {
+                                    ch.consume()
+                                    val v = vt.calculateVelocity().x
+                                    val far = kotlin.math.abs(off) > wPx * 0.25f
+                                    val flung = kotlin.math.abs(v) > 400f && kotlin.math.abs(off) > 4f
+                                    if (n > 1 && (far || flung)) throwTop(off, v) else settle(v)
+                                }
+                                break
+                            }
+                            vt.addPosition(ch.uptimeMillis, ch.position)
+                            val d = ch.positionChange()
+                            if (!dragging) {
+                                total += d
+                                // Mostly up or down: that's a scroll, leave it to the chat.
+                                if (kotlin.math.abs(total.y) > slop * 1.5f && kotlin.math.abs(total.y) > kotlin.math.abs(total.x)) break
+                                if (kotlin.math.abs(total.x) > slop && kotlin.math.abs(total.x) > kotlin.math.abs(total.y)) {
+                                    dragging = true
+                                    off = drag.value + total.x
+                                }
+                            } else off += d.x
+                            if (dragging) {
+                                ch.consume()
+                                val o = off
+                                scope.launch {
+                                    drag.snapTo(o)
+                                    // The next photo starts coming up as you pull the top one away.
+                                    adv.snapTo((kotlin.math.abs(o) / (wPx * 0.6f)).coerceIn(0f, 1f) * 0.35f)
+                                }
+                            }
+                        }
+                        if (!dragging && drag.value != 0f) settle(0f)
+                    }
+                },
                         onDragEnd = {
                             val v = vt.calculateVelocity().x
                             val far = kotlin.math.abs(off) > wPx * 0.32f
