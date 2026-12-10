@@ -1,0 +1,701 @@
+NDK: /usr/local/lib/android/sdk/ndk/30.0.16248370
+go version go1.27.5 linux/amd64
+go: downloading golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
+go: downloading golang.org/x/mod v0.44.0
+go: downloading golang.org/x/sync v0.25.0
+go: downloading golang.org/x/tools v0.54.0
+go: downloading go.mau.fi/mautrix-gmessages v0.2611.1-0.20261124204256-7ea3fd9a8722
+go: added go.mau.fi/mautrix-gmessages v0.2611.1-0.20261124204256-7ea3fd9a8722
+go: added golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
+go: upgraded golang.org/x/mod v0.43.0 => v0.44.0
+go: added golang.org/x/tools v0.54.0
+go: downloading golang.org/x/tools/go/packages/packagestest v0.1.1-deprecated
+go: downloading github.com/google/uuid v1.6.0
+go: downloading github.com/rs/zerolog v1.35.1
+go: downloading go.mau.fi/util v0.11.2-0.20261123232031-42f343a1bef8
+go: downloading google.golang.org/protobuf v1.36.12
+go: downloading github.com/google/go-cmp v0.6.0
+go: downloading golang.org/x/crypto v0.59.0
+go: downloading golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4
+go: downloading github.com/stretchr/testify v1.12.0
+go: downloading golang.org/x/tools/go/expect v0.1.1-deprecated
+go: downloading golang.org/x/net v0.65.0
+go: downloading golang.org/x/sys v0.51.0
+go: downloading github.com/mattn/go-colorable v0.1.14
+go: downloading github.com/mattn/go-isatty v0.0.20
+go: downloading gopkg.in/yaml.v3 v3.0.1
+go: downloading golang.org/x/text v0.44.0
+go: downloading github.com/google/go-cmp v0.7.0
+go: downloading golang.org/x/crypto v0.61.0
+go: downloading golang.org/x/text v0.45.0
+18:	golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca // indirect
+27:tool golang.org/x/mobile/cmd/gobind
+write /tmp/gomobile-work-583997136/src-android-amd64/go.mod
+write /tmp/gomobile-work-583997136/src-android-arm64/go.mod
+go: found pyng/engine in pyng/engine v0.0.0-00010101000000-000000000000
+go: found pyng/engine in pyng/engine v0.0.0-00010101000000-000000000000
+unused filippo.io/edwards25519
+unused github.com/DATA-DOG/go-sqlmock
+unused github.com/coder/websocket
+unused github.com/coreos/go-systemd/v22
+unused github.com/golang/protobuf
+unused github.com/google/go-cmp
+unused github.com/kr/pretty
+unused github.com/lib/pq
+unused github.com/mattn/go-sqlite3
+unused github.com/petermattis/goid
+unused github.com/pkg/errors
+unused github.com/rogpeppe/go-internal
+unused github.com/rs/xid
+unused github.com/skip2/go-qrcode
+unused github.com/stretchr/testify
+unused github.com/tidwall/gjson
+unused github.com/tidwall/match
+unused github.com/tidwall/pretty
+unused github.com/tidwall/sjson
+unused github.com/yuin/goldmark
+unused go.mau.fi/zeroconfig
+unused golang.org/x/exp/shiny
+unused golang.org/x/image
+unused golang.org/x/mod
+unused golang.org/x/sync
+unused golang.org/x/telemetry
+unused golang.org/x/term
+unused golang.org/x/tools
+unused golang.org/x/tools/go/expect
+unused golang.org/x/tools/go/packages/packagestest
+unused gopkg.in/check.v1
+unused gopkg.in/natefinch/lumberjack.v2
+unused gopkg.in/yaml.v3
+unused maunium.net/go/mauflag
+unused maunium.net/go/mautrix
+unused filippo.io/edwards25519
+unused github.com/DATA-DOG/go-sqlmock
+unused github.com/coder/websocket
+unused github.com/coreos/go-systemd/v22
+unused github.com/golang/protobuf
+unused github.com/google/go-cmp
+unused github.com/kr/pretty
+unused github.com/lib/pq
+unused github.com/mattn/go-sqlite3
+unused github.com/petermattis/goid
+unused github.com/pkg/errors
+unused github.com/rogpeppe/go-internal
+unused github.com/rs/xid
+unused github.com/skip2/go-qrcode
+unused github.com/stretchr/testify
+unused github.com/tidwall/gjson
+unused github.com/tidwall/match
+unused github.com/tidwall/pretty
+unused github.com/tidwall/sjson
+unused github.com/yuin/goldmark
+unused go.mau.fi/zeroconfig
+unused golang.org/x/exp/shiny
+unused golang.org/x/image
+unused golang.org/x/mod
+unused golang.org/x/sync
+unused golang.org/x/telemetry
+unused golang.org/x/term
+unused golang.org/x/tools
+unused golang.org/x/tools/go/expect
+unused golang.org/x/tools/go/packages/packagestest
+unused gopkg.in/check.v1
+unused gopkg.in/natefinch/lumberjack.v2
+unused gopkg.in/yaml.v3
+unused maunium.net/go/mauflag
+unused maunium.net/go/mautrix
+internal/goarch
+internal/unsafeheader
+internal/byteorder
+internal/goarch
+internal/unsafeheader
+internal/cpu
+internal/byteorder
+internal/cpu
+internal/coverage/rtcov
+internal/abi
+internal/coverage/rtcov
+internal/godebugs
+internal/abi
+internal/goexperiment
+internal/godebugs
+internal/goos
+internal/profilerecord
+internal/goexperiment
+internal/goos
+internal/runtime/atomic
+internal/runtime/syscall/linux
+internal/bytealg
+internal/profilerecord
+internal/runtime/syscall/linux
+internal/bytealg
+internal/chacha8rand
+internal/chacha8rand
+internal/runtime/atomic
+math/bits
+internal/runtime/exithook
+internal/runtime/gc
+internal/runtime/sys
+internal/strconv
+math/bits
+internal/asan
+internal/runtime/gc
+internal/msan
+internal/runtime/math
+internal/runtime/pprof/label
+internal/runtime/gc/scan
+internal/stringslite
+internal/runtime/sys
+internal/strconv
+internal/runtime/exithook
+internal/trace/tracev2
+internal/asan
+cmp
+internal/runtime/gc/scan
+internal/msan
+math
+internal/race
+internal/race
+unicode/utf8
+internal/runtime/math
+internal/runtime/pprof/label
+internal/runtime/maps
+internal/stringslite
+internal/runtime/cgroup
+internal/runtime/maps
+internal/trace/tracev2
+cmp
+math
+unicode/utf8
+sync/atomic
+internal/synctest
+unicode
+sync/atomic
+internal/runtime/cgroup
+internal/sync
+log/internal
+internal/synctest
+unicode/utf16
+internal/sync
+unicode
+crypto/internal/fips140/alias
+crypto/internal/fips140deps/byteorder
+log/internal
+crypto/internal/fips140deps/cpu
+crypto/internal/constanttime
+unicode/utf16
+crypto/internal/fips140deps/time
+crypto/internal/fips140/subtle
+crypto/internal/boring/sig
+crypto/internal/fips140/alias
+crypto/internal/fips140deps/byteorder
+crypto/subtle
+encoding
+database/sql/internal
+crypto/internal/fips140deps/cpu
+internal/nettrace
+crypto/internal/constanttime
+crypto/internal/fips140deps/time
+crypto/internal/fips140/subtle
+runtime
+log/slog/internal
+vendor/golang.org/x/crypto/cryptobyte/asn1
+crypto/internal/boring/sig
+google.golang.org/protobuf/internal/flags
+google.golang.org/protobuf/internal/set
+container/list
+runtime
+vendor/golang.org/x/crypto/internal/alias
+encoding
+go.mau.fi/util/ptr
+crypto/subtle
+database/sql/internal
+internal/nettrace
+log/slog/internal
+vendor/golang.org/x/crypto/cryptobyte/asn1
+google.golang.org/protobuf/internal/flags
+google.golang.org/protobuf/internal/set
+container/list
+vendor/golang.org/x/crypto/internal/alias
+go.mau.fi/util/ptr
+weak
+internal/reflectlite
+sync
+iter
+iter
+slices
+maps
+sync
+internal/reflectlite
+weak
+slices
+go.mau.fi/util/exmaps
+go.mau.fi/util/exslices
+maps
+golang.org/x/exp/slices
+go.mau.fi/util/exmaps
+internal/testlog
+internal/bisect
+internal/singleflight
+errors
+sort
+internal/testlog
+unique
+internal/bisect
+internal/godebug
+strconv
+errors
+io
+strconv
+io
+reflect
+internal/oserror
+internal/oserror
+path
+path
+syscall
+reflect
+syscall
+bytes
+bytes
+strings
+strings
+bufio
+internal/godebug
+bufio
+crypto/internal/fips140deps/godebug
+time
+internal/syscall/unix
+time
+internal/syscall/unix
+internal/syscall/execenv
+crypto/internal/fips140
+internal/syscall/execenv
+crypto/internal/impl
+hash
+crypto/internal/fips140deps/godebug
+crypto/internal/fips140/sha256
+crypto/internal/fips140
+crypto/internal/impl
+crypto/internal/fips140/sha3
+hash
+crypto/internal/fips140/sha256
+internal/fmtsort
+crypto/internal/fips140/sha512
+io/fs
+crypto/internal/entropy/v1.0.0
+internal/poll
+crypto
+math/rand/v2
+crypto/internal/fips140/hmac
+internal/fmtsort
+internal/filepathlite
+crypto/internal/fips140/check
+io/fs
+context
+internal/poll
+context
+crypto/internal/fips140/sha3
+crypto/internal/fips140/sha512
+internal/filepathlite
+crypto/internal/fips140/aes
+crypto/internal/entropy/v1.0.0
+crypto/fips140
+crypto/internal/fips140/hmac
+os
+crypto/internal/randutil
+math/rand
+crypto/internal/fips140/check
+crypto
+crypto/internal/fips140/aes
+encoding/base64
+encoding/json/internal
+crypto/fips140
+encoding/json/internal/jsonflags
+os
+encoding/base32
+encoding/json/internal/jsonopts
+math/rand/v2
+encoding/json/internal/jsonwire
+encoding/binary
+math/rand
+crypto/internal/randutil
+encoding/base64
+encoding/json/internal
+encoding/json/internal/jsonflags
+encoding/json/jsontext
+encoding/json/internal/jsonopts
+encoding/json/internal/jsonwire
+encoding/base32
+encoding/binary
+encoding/json/jsontext
+vendor/golang.org/x/net/dns/dnsmessage
+fmt
+fmt
+log
+log
+os/signal
+os/signal
+crypto/internal/sysrand
+crypto/internal/sysrand
+crypto/internal/fips140/drbg
+math/big
+math/big
+crypto/internal/fips140/aes/gcm
+runtime/cgo
+runtime/cgo
+crypto/internal/fips140only
+crypto/internal/fips140/drbg
+encoding/hex
+encoding/hex
+crypto/internal/fips140/aes/gcm
+crypto/internal/fips140only
+crypto/cipher
+encoding/json/v2
+encoding/json/v2
+crypto/internal/boring
+crypto/cipher
+crypto/aes
+crypto/internal/rand
+crypto/sha256
+crypto/md5
+crypto/internal/boring
+crypto/sha1
+crypto/aes
+crypto/internal/rand
+internal/singleflight
+crypto/sha256
+unique
+crypto/md5
+crypto/sha1
+net/netip
+vendor/golang.org/x/net/dns/dnsmessage
+crypto/rand
+crypto/rand
+uuid
+golang.org/x/mobile/internal/mobileinit
+uuid
+golang.org/x/mobile/internal/mobileinit
+database/sql/driver
+database/sql/driver
+net/netip
+golang.org/x/sys/unix
+golang.org/x/mobile/bind/seq
+golang.org/x/mobile/bind/seq
+sort
+golang.org/x/mobile/bind/java
+log/slog/internal/buffer
+path/filepath
+golang.org/x/sys/unix
+golang.org/x/mobile/bind/java
+crypto/internal/fips140/nistec/fiat
+encoding/json
+log/slog/internal/buffer
+path/filepath
+encoding/json
+log/slog
+crypto/internal/fips140/nistec/fiat
+net
+log/slog
+crypto/internal/fips140/nistec
+net
+crypto/internal/fips140/edwards25519/field
+github.com/mattn/go-isatty
+crypto/internal/boring/bbig
+crypto/internal/fips140/bigmod
+github.com/mattn/go-colorable
+github.com/mattn/go-isatty
+crypto/internal/fips140/nistec
+crypto/internal/fips140cache
+crypto/sha3
+github.com/mattn/go-colorable
+crypto/internal/fips140/edwards25519/field
+crypto/internal/fips140hash
+crypto/internal/boring/bbig
+crypto/sha512
+internal/saferio
+crypto/internal/fips140/bigmod
+crypto/des
+encoding/asn1
+crypto/internal/fips140cache
+crypto/dsa
+crypto/sha3
+crypto/internal/fips140/edwards25519
+crypto/internal/fips140hash
+crypto/sha512
+internal/saferio
+crypto/des
+encoding/asn1
+crypto/internal/fips140/ed25519
+crypto/internal/fips140/ecdh
+crypto/elliptic
+vendor/golang.org/x/crypto/cryptobyte
+crypto/ed25519
+crypto/ecdh
+crypto/internal/fips140/ecdsa
+crypto/dsa
+vendor/golang.org/x/crypto/cryptobyte
+crypto/internal/fips140/mldsa
+crypto/internal/fips140/rsa
+crypto/internal/fips140/edwards25519
+crypto/internal/fips140/mldsa
+crypto/ecdsa
+crypto/internal/fips140/ecdh
+crypto/internal/fips140/ed25519
+crypto/ecdh
+crypto/elliptic
+crypto/mldsa
+crypto/ed25519
+crypto/internal/fips140/ecdsa
+github.com/google/uuid
+github.com/rs/zerolog/internal/json
+crypto/internal/fips140/rsa
+crypto/mldsa
+crypto/ecdsa
+crypto/rsa
+crypto/x509/pkix
+github.com/rs/zerolog
+encoding/pem
+crypto/x509/pkix
+net/url
+encoding/pem
+net/url
+crypto/hmac
+crypto/hmac
+go.mau.fi/util/exerrors
+go.mau.fi/util/exerrors
+embed
+hash/fnv
+github.com/google/uuid
+github.com/rs/zerolog/internal/json
+go.mau.fi/mautrix-gmessages/pkg/libgm/crypto
+crypto/rsa
+google.golang.org/protobuf/internal/pragma
+google.golang.org/protobuf/internal/detrand
+go/token
+embed
+google.golang.org/protobuf/internal/errors
+crypto/x509
+go.mau.fi/mautrix-gmessages/pkg/libgm/crypto
+hash/fnv
+github.com/rs/zerolog
+google.golang.org/protobuf/internal/pragma
+google.golang.org/protobuf/internal/detrand
+go/token
+google.golang.org/protobuf/encoding/protowire
+crypto/x509
+google.golang.org/protobuf/internal/errors
+google.golang.org/protobuf/internal/editiondefaults
+compress/flate
+google.golang.org/protobuf/encoding/protowire
+google.golang.org/protobuf/reflect/protoreflect
+google.golang.org/protobuf/reflect/protoreflect
+google.golang.org/protobuf/internal/editiondefaults
+compress/flate
+hash/crc32
+google.golang.org/protobuf/internal/version
+crypto/internal/fips140/hkdf
+google.golang.org/protobuf/internal/encoding/messageset
+google.golang.org/protobuf/internal/genid
+google.golang.org/protobuf/internal/order
+google.golang.org/protobuf/internal/strs
+google.golang.org/protobuf/reflect/protoregistry
+google.golang.org/protobuf/internal/encoding/messageset
+google.golang.org/protobuf/runtime/protoiface
+google.golang.org/protobuf/internal/descfmt
+google.golang.org/protobuf/internal/descopts
+google.golang.org/protobuf/internal/genid
+google.golang.org/protobuf/internal/order
+google.golang.org/protobuf/internal/encoding/text
+google.golang.org/protobuf/internal/strs
+google.golang.org/protobuf/reflect/protoregistry
+google.golang.org/protobuf/proto
+google.golang.org/protobuf/runtime/protoiface
+google.golang.org/protobuf/internal/descfmt
+google.golang.org/protobuf/internal/descopts
+compress/gzip
+google.golang.org/protobuf/internal/encoding/text
+google.golang.org/protobuf/internal/encoding/defval
+google.golang.org/protobuf/internal/protolazy
+google.golang.org/protobuf/proto
+crypto/hkdf
+crypto/internal/fips140/mlkem
+vendor/golang.org/x/crypto/chacha20
+vendor/golang.org/x/crypto/internal/poly1305
+hash/crc32
+vendor/golang.org/x/sys/cpu
+google.golang.org/protobuf/internal/protolazy
+google.golang.org/protobuf/internal/filedesc
+google.golang.org/protobuf/internal/encoding/defval
+compress/gzip
+google.golang.org/protobuf/encoding/prototext
+crypto/mlkem
+google.golang.org/protobuf/internal/version
+crypto/internal/fips140/hkdf
+crypto/internal/fips140/mlkem
+crypto/internal/fips140/tls12
+crypto/hkdf
+vendor/golang.org/x/crypto/chacha20
+vendor/golang.org/x/crypto/chacha20poly1305
+crypto/internal/fips140/tls13
+vendor/golang.org/x/crypto/internal/poly1305
+crypto/rc4
+crypto/tls/internal/fips140tls
+google.golang.org/protobuf/internal/filedesc
+google.golang.org/protobuf/encoding/prototext
+vendor/golang.org/x/text/transform
+crypto/mlkem
+vendor/golang.org/x/crypto/chacha20poly1305
+crypto/internal/fips140/tls12
+crypto/hpke
+vendor/golang.org/x/text/unicode/bidi
+vendor/golang.org/x/text/unicode/norm
+crypto/hpke
+crypto/internal/fips140/tls13
+crypto/rc4
+google.golang.org/protobuf/internal/encoding/tag
+crypto/tls/internal/fips140tls
+vendor/golang.org/x/text/transform
+vendor/golang.org/x/text/unicode/bidi
+google.golang.org/protobuf/internal/impl
+crypto/tls
+vendor/golang.org/x/text/unicode/norm
+crypto/tls
+vendor/golang.org/x/text/secure/bidirule
+net/textproto
+vendor/golang.org/x/net/idna
+internal/mediatype
+vendor/golang.org/x/text/secure/bidirule
+mime
+net/textproto
+google.golang.org/protobuf/internal/encoding/tag
+internal/mediatype
+vendor/golang.org/x/net/http/httpguts
+google.golang.org/protobuf/internal/impl
+vendor/golang.org/x/net/http/httpproxy
+mime/quotedprintable
+mime
+net/http/internal
+mime/multipart
+net/http/internal/ascii
+vendor/golang.org/x/net/http2/hpack
+vendor/golang.org/x/net/idna
+net/http/internal/httpsfv
+golang.org/x/text/transform
+golang.org/x/text/unicode/bidi
+golang.org/x/text/unicode/norm
+mime/quotedprintable
+mime/multipart
+vendor/golang.org/x/net/http/httpguts
+vendor/golang.org/x/net/http/httpproxy
+net/http/internal
+net/http/internal/ascii
+vendor/golang.org/x/net/http2/hpack
+golang.org/x/text/secure/bidirule
+net/http/internal/httpsfv
+golang.org/x/net/http2/hpack
+golang.org/x/text/transform
+golang.org/x/text/unicode/bidi
+golang.org/x/net/internal/httpsfv
+golang.org/x/text/unicode/norm
+golang.org/x/net/internal/socks
+golang.org/x/net/idna
+golang.org/x/net/proxy
+golang.org/x/text/secure/bidirule
+go.mau.fi/util/exsync
+golang.org/x/net/http2/hpack
+go.mau.fi/util/exbytes
+go.mau.fi/util/random
+golang.org/x/net/http/httpguts
+golang.org/x/crypto/hkdf
+golang.org/x/net/internal/httpsfv
+regexp/syntax
+runtime/debug
+golang.org/x/net/internal/socks
+golang.org/x/net/proxy
+golang.org/x/net/idna
+go.mau.fi/util/exslices
+go.mau.fi/util/exsync
+net/http/httptrace
+go.mau.fi/util/exbytes
+golang.org/x/net/http/httpguts
+net/http/internal/httpcommon
+golang.org/x/net/internal/httpcommon
+go.mau.fi/util/random
+golang.org/x/crypto/hkdf
+golang.org/x/exp/slices
+runtime/debug
+regexp/syntax
+net/http/internal/http2
+regexp
+regexp
+google.golang.org/protobuf/internal/filetype
+google.golang.org/protobuf/internal/encoding/json
+net/http/httptrace
+google.golang.org/protobuf/runtime/protoimpl
+net/http/internal/httpcommon
+golang.org/x/net/internal/httpcommon
+google.golang.org/protobuf/types/descriptorpb
+google.golang.org/protobuf/encoding/protojson
+net/http/internal/http2
+google.golang.org/protobuf/internal/filetype
+google.golang.org/protobuf/internal/encoding/json
+google.golang.org/protobuf/runtime/protoimpl
+go.mau.fi/util/pblite
+google.golang.org/protobuf/types/descriptorpb
+google.golang.org/protobuf/encoding/protojson
+go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto
+go.mau.fi/util/pblite
+net/http
+go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto
+net/http
+golang.org/x/net/http2
+go.mau.fi/mautrix-gmessages/pkg/libgm/events
+go.mau.fi/mautrix-gmessages/pkg/libgm/util
+go.mau.fi/mautrix-gmessages/pkg/libgm/events
+go.mau.fi/mautrix-gmessages/pkg/libgm/util
+golang.org/x/net/http2
+go.mau.fi/util/exhttp
+go.mau.fi/mautrix-gmessages/pkg/libgm
+go.mau.fi/util/exhttp
+go.mau.fi/mautrix-gmessages/pkg/libgm
+pyng/engine
+pyng/engine
+gobind/gobind
+gobind/gobind
+aar: AndroidManifest.xml
+aar: proguard.txt
+aar: classes.jar
+jar: META-INF/MANIFEST.MF
+jar: com/jpetrydesign/pyng/core/Core$proxyListener.class
+jar: com/jpetrydesign/pyng/core/Core.class
+jar: com/jpetrydesign/pyng/core/Listener.class
+jar: com/jpetrydesign/pyng/core/Messenger.class
+jar: go/Seq$GoObject.class
+jar: go/Seq$GoRef.class
+jar: go/Seq$GoRefQueue$1.class
+jar: go/Seq$GoRefQueue.class
+jar: go/Seq$Proxy.class
+jar: go/Seq$Ref.class
+jar: go/Seq$RefMap.class
+jar: go/Seq$RefTracker.class
+jar: go/Seq.class
+jar: go/Universe$proxyerror.class
+jar: go/Universe.class
+jar: go/error.class
+aar: jni/arm64-v8a/libgojni.so
+aar: jni/x86_64/libgojni.so
+aar: R.txt
+aar: res/
+jar: META-INF/MANIFEST.MF
+jar: com/jpetrydesign/pyng/core/Core.java
+jar: com/jpetrydesign/pyng/core/Listener.java
+jar: com/jpetrydesign/pyng/core/Messenger.java
+jar: go/Seq.java
+jar: go/Universe.java
+jar: go/error.java
+total 7796
+drwxr-xr-x 2 runner runner    4096 Dec 10 19:20 .
+drwxr-xr-x 4 runner runner    4096 Dec 10 19:19 ..
+-rw-r--r-- 1 runner runner    9322 Dec 10 19:20 engine-sources.jar
+-rw-r--r-- 1 runner runner 7958557 Dec 10 19:20 engine.aar
