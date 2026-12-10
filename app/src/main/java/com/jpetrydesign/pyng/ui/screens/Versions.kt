@@ -41,6 +41,8 @@ val RELEASES = listOf(
         added = emptyList(),
         fixed = listOf(
             "Home is one flat surface under the top bar in every pinned layout, with a slim line in your color where the chat list starts",
+            "Messages no longer send twice after a network blip: a send that times out waits for your phone to confirm it went, and Retry checks first",
+            "A connection that goes dead after switching networks is spotted and replaced within seconds instead of stalling every send",
         ),
     ),
     Release(

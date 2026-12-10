@@ -218,7 +218,8 @@ func (m *Messenger) SendText(conversationID string, text string, replyTo string)
 		Data: &gmproto.MessageInfo_MessageContent{MessageContent: &gmproto.MessageContent{Content: text}},
 	}}
 	if err = m.send(req); err != nil {
-		return "", err
+		// The temporary id rides along so the app can still match the message if it went after all.
+		return "", fmt.Errorf("%w [tmp:%s]", err, tmpID)
 	}
 	return tmpID, nil
 }
@@ -257,7 +258,8 @@ func (m *Messenger) SendMedia(conversationID string, path string, mime string, f
 		})
 	}
 	if err = m.send(req); err != nil {
-		return "", err
+		// The temporary id rides along so the app can still match the message if it went after all.
+		return "", fmt.Errorf("%w [tmp:%s]", err, tmpID)
 	}
 	return tmpID, nil
 }

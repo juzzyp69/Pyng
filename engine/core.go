@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -245,8 +246,26 @@ func (m *Messenger) IsConnected() bool {
 
 // ---------- client lifecycle ----------
 
+// clientSettings is the usual HTTP setup plus a health check on each connection to Google. When the
+// phone's network drops for a moment (Wi-Fi to mobile, a weak signal), the old connection can go dead
+// without closing; every request then waits on it and times out, though the request may already have
+// reached Google. A ping after a few quiet seconds finds a dead connection and drops it, so the next
+// request opens a fresh one instead of piling up behind it.
+func clientSettings() exhttp.ClientSettings {
+	cs := exhttp.SensibleClientSettings
+	cs.TransportOverride = func(cs exhttp.ClientSettings) http.RoundTripper {
+		t := cs.Configure(&http.Transport{})
+		t.HTTP2 = &http.HTTP2Config{
+			SendPingTimeout: 8 * time.Second,
+			PingTimeout:     5 * time.Second,
+		}
+		return t
+	}
+	return cs
+}
+
 func (m *Messenger) newClient(ad *libgm.AuthData) *libgm.Client {
-	cli := libgm.NewClient(ad, nil, m.log.With().Str("component", "libgm").Logger(), exhttp.SensibleClientSettings)
+	cli := libgm.NewClient(ad, nil, m.log.With().Str("component", "libgm").Logger(), clientSettings())
 	cli.SetEventHandler(m.handleEvent)
 	return cli
 }

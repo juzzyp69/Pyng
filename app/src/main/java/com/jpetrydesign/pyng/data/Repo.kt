@@ -866,16 +866,61 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
                     if (att != null) it.sendMedia(local.convId, att.localPath, att.mime, att.name, local.text, local.replyTo)
                     else it.sendText(local.convId, local.text, local.replyTo)
                 }
-                if (r.isSuccess || !transientSendError(r.exceptionOrNull()?.message)) break
-                android.util.Log.w("Pyng", "Send hiccup, trying again: " + r.exceptionOrNull()?.message)
+                if (r.isSuccess) break
+                val err = r.exceptionOrNull()?.message
+                // Google's temporary id for this try: if it went after all, its copy will find this bubble.
+                tmpOf(err)?.let { tmpAlias[it] = local.tmpId }
+                // Only send again when it surely never left; otherwise a second try could send it twice.
+                if (!neverLeft(err)) break
+                android.util.Log.w("Pyng", "Send hiccup, trying again: $err")
             }
+            val err = r.exceptionOrNull()?.message
+            val unsure = r.isFailure && !neverLeft(err) && tmpOf(err) != null
             val list = msgs[local.convId] ?: return
             msgs[local.convId] = list.map { m ->
                 if (m.tmpId != local.tmpId) m
                 // Keep the app's own temporary id so the bubble keeps its place; remember Google's to match its echo.
-                else r.fold({ tmp -> if (tmp.isNotEmpty()) tmpAlias[tmp] = m.tmpId; m.copy(status = "OUTGOING_SENDING") }, { e -> m.copy(error = friendlySendError(e.message)) })
+                else r.fold(
+                    { tmp -> if (tmp.isNotEmpty()) tmpAlias[tmp] = m.tmpId; m.copy(status = "OUTGOING_SENDING") },
+                    // It may have gone: it stays "Sending" while the phone is asked, rather than inviting a second copy.
+                    { e -> if (unsure) m.copy(status = "OUTGOING_SENDING") else m.copy(error = friendlySendError(e.message)) },
+                )
             }
+            if (unsure) scope.launch { confirmOrFail(local, err) }
         } finally { lock.unlock() }
+    }
+
+    /** The temporary id the engine gave a send that failed, if it got as far as handing it to Google. */
+    private fun tmpOf(err: String?): String? = err?.let { Regex("\\[tmp:([^\\]]+)]").find(it)?.groupValues?.get(1) }
+
+    /**
+     * Whether a failed send surely never reached Google, so trying again can't double it: either it failed
+     * before being handed over (no temporary id yet), or the connection never opened at all.
+     */
+    private fun neverLeft(err: String?): Boolean {
+        val m = err?.lowercase() ?: return true
+        if (tmpOf(err) == null) return transientSendError(err) || "timeout" in m || "deadline" in m
+        return listOf("no such host", "unreachable", "refused", "not connected", "dial tcp").any { it in m }
+    }
+
+    /** Whether Google's copy of this message has come back, so it went. */
+    private fun confirmed(local: Msg): Boolean = msgs[local.convId].orEmpty().any { it.tmpId == local.tmpId && it.id.isNotEmpty() && it.error.isEmpty() }
+
+    /**
+     * A send that timed out may still have gone (the answer got lost, not the message). Once the connection
+     * is back, this asks the phone for the chat's latest messages; if this one is there, it simply shows as
+     * sent. Only if it never turns up does it show "Not sent".
+     */
+    private suspend fun confirmOrFail(local: Msg, err: String?) {
+        kotlinx.coroutines.withTimeoutOrNull(60_000) { while (!hub.engine.isConnected) delay(500) }
+        repeat(4) {
+            if (confirmed(local)) return
+            loadMessages(local.convId)
+            delay(5_000)
+        }
+        if (confirmed(local)) return
+        logNote("A send timed out and never showed up on the phone")
+        msgs[local.convId]?.let { list -> msgs[local.convId] = list.map { if (it.tmpId == local.tmpId && it.id.isEmpty()) it.copy(error = friendlySendError(err)) else it } }
     }
 
     /** Network blips (a dropped or timed-out connection) that are worth simply trying again. */
@@ -896,6 +941,22 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     }
 
     fun retry(m: Msg) {
+        // If an earlier try may have gone through, check with the phone first so tapping retry never sends it twice.
+        if (!demo && tmpAlias.containsValue(m.tmpId)) {
+            msgs[m.convId]?.let { list -> msgs[m.convId] = list.map { if (it.key == m.key) it.copy(error = "", status = "OUTGOING_SENDING") else it } }
+            scope.launch {
+                kotlinx.coroutines.withTimeoutOrNull(20_000) { while (!hub.engine.isConnected) delay(400) }
+                loadMessages(m.convId)
+                delay(3_000)
+                if (confirmed(m)) return@launch
+                resend(m)
+            }
+            return
+        }
+        resend(m)
+    }
+
+    private fun resend(m: Msg) {
         val list = msgs[m.convId] ?: return
         val fresh = m.copy(error = "", status = "LOCAL", tmpId = "local-" + UUID.randomUUID(), ts = System.currentTimeMillis())
         sentAt[fresh.tmpId] = fresh.ts
