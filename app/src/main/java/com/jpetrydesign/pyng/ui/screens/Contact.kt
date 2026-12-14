@@ -168,7 +168,7 @@ fun ContactScreen(nav: Nav, convId: String) {
                         val acts = buildList<Triple<String, String, () -> Unit>> {
                             if (!c.group && !c.business) add(Triple("Call", Icons.phone) { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + c.number.filter { it.isDigit() || it == '+' }))) } })
                             add(Triple("Search", Icons.search) { nav.back(); nav.go(Route.Thread(convId, search = true)) })
-                            add(Triple(if (p.isMuted(convId)) "Unmute" else "Mute", if (p.isMuted(convId)) Icons.bell else Icons.bellOff) { repo.setMuted(convId, !p.isMuted(convId)) })
+                            add(Triple(if (p.isMuted(convId)) "Unmute" else "Mute", if (p.isMuted(convId)) Icons.bell else Icons.bellOff) { if (p.isMuted(convId)) repo.setMuted(convId, false) else com.jpetrydesign.pyng.ui.screens.MuteFor.ids = listOf(convId) })
                             add(Triple(if (p.isPinned(convId)) "Unpin" else "Pin", Icons.pinned) { repo.togglePin(convId) })
                         }
                         acts.forEachIndexed { i, (label, icon, go) ->
@@ -231,9 +231,22 @@ fun ContactScreen(nav: Nav, convId: String) {
                                         T(person.display, size = 15.sp, weight = FontWeight.Medium)
                                         if (person.name.isNotBlank() && person.formatted.isNotBlank()) T(person.formatted, size = 12.5.sp, color = t.soft)
                                     }
+                                    // Not in your contacts yet: add them from here.
+                                    if (person.contactId.isBlank() && person.name.isBlank()) {
+                                        Box(Modifier.size(36.dp).clip(CircleShape).clickable {
+                                            runCatching { ctx.startActivity(Intent(ContactsContract.Intents.Insert.ACTION).setType(ContactsContract.RawContacts.CONTENT_TYPE).putExtra(ContactsContract.Intents.Insert.PHONE, person.number)) }
+                                        }, contentAlignment = Alignment.Center) { Ico(Icons.contact, t.p, 18.dp) }
+                                        Spacer(Modifier.width(4.dp))
+                                    }
                                     Ico(Icons.message, t.p, 18.dp)
                                 }
                             }
+                            Hairline()
+                            // Google Messages doesn't let a linked app add or remove people in a group, so this
+                            // starts a new one with the same people, ready for changes.
+                            ListRow("New group with these people", "Add or take anyone off, then start it", icon = Icons.plus, onClick = {
+                                nav.go(Route.NewChat(true, c.others))
+                            }, trailing = null)
                             Spacer(Modifier.height(6.dp))
                         }
                     }

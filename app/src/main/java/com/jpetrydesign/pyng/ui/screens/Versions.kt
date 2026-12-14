@@ -36,6 +36,27 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9.5", "Dec 14, 2026",
+        highlights = listOf(
+            Highlight("A camera of your own", "Tap the shutter for a photo, hold it for a clip up to 30 seconds. Flash, flip and zoom are right there, and shots go out at full quality. The button on the left opens your phone's camera instead, and what you shoot there comes back with you.", "camera"),
+            Highlight("Find your groups", "Type someone's name in a new conversation and every group they're in shows up. Add a second person and only the groups with both of them stay.", "groupname"),
+        ),
+        added = listOf(
+            "Pyng's own camera: tap for a photo, hold for video up to 30 seconds, with flash, flip and zoom\nCamera shots always send at full quality. The phone camera button opens Samsung Camera (or your phone's) and brings back what you shoot",
+            "Groups show up when you search: a name finds every group that person is in, and several people find only the groups with all of them\nWorks in New conversation and in Search, where you can type names like \"Jared, Rob\"",
+            "If the group you're about to make already exists, Pyng offers to open it instead",
+            "New status styles: Checks (one light check sent, one dark check delivered, two checks read) and Text (just the words)",
+            "Pinch to resize text has its own switch under Chat → Text",
+            "Mark all as read, from your profile menu or by tapping \"unread messages\" under Messages",
+            "Mute for 1 hour, 8 hours, until tomorrow morning, or always\nNotifications come back on their own when the time is up",
+            "A group's page has \"New group with these people\", ready to add or take anyone off, and a quick Add to contacts for numbers you haven't saved",
+        ),
+        fixed = listOf(
+            "Tapping the message box closes the photos and options tray as the keyboard comes up, so the two are never open together",
+            "The save button beside a photo pops away once it's saved, so a photo without one is already on your phone",
+        ),
+    ),
+    Release(
         "0.9.9.4", "Dec 6, 2026",
         highlights = emptyList(),
         added = emptyList(),

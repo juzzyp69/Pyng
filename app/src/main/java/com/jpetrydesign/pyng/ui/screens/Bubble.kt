@@ -123,6 +123,8 @@ data class RowCtx(
     /** The status always shown under your newest message (text, icon, read), and their face for the Face style. */
     val autoStatus: Triple<String, String, Boolean>? = null,
     val statusFace: Who? = null,
+    /** Icon and text, Face, Checks (ticks only) or Text (words only). */
+    val statusMode: String = "Icon and text",
     /** Why it didn't send, when there's a clearer reason than "Not sent". */
     val failLabel: String? = null,
     /** "Sent as SMS" and the like, for texts that went out (or came in) without RCS in an RCS chat. */
@@ -272,7 +274,7 @@ fun MessageRow(m: Msg, x: RowCtx, a: RowActs) {
                                 ReactionPill(txt, t, Modifier.align(if (me) Alignment.BottomStart else Alignment.BottomEnd).padding(horizontal = 8.dp).offset(y = 2.dp), a.onReactions)
                             }
                         }
-                        if (!me && a.onSave != null && !x.selecting && m.media.any { (it.isImage || it.isVideo) && !Stickers.isSticker(it) }) {
+                        if (!me && a.onSave != null && !x.selecting && !Saves.isGone(androidx.compose.ui.platform.LocalContext.current, m.key) && m.media.any { (it.isImage || it.isVideo) && !Stickers.isSticker(it) }) {
                             Spacer(Modifier.width(8.dp))
                             // Centered beside the photo (nudged up past the reactions when there are some).
                             SaveDot(t, m.key, a.onSave, Modifier.align(Alignment.CenterVertically).padding(bottom = if (m.reactions.isNotEmpty()) 16.dp else 0.dp))
@@ -285,7 +287,7 @@ fun MessageRow(m: Msg, x: RowCtx, a: RowActs) {
                             T(x.failLabel ?: "Not sent · Tap to retry", size = 11.5.sp, weight = FontWeight.SemiBold, color = t.danger)
                         }
                     } else if (x.info == null) {
-                        StatusLine(x.autoStatus, x.statusFace, t)
+                        StatusLine(x.autoStatus, x.statusFace, t, x.statusMode)
                     }
                     if (me && m.pending) SlowSend(m, t)
                     if (x.kindTag != null) {
@@ -827,7 +829,7 @@ private class ScreenGradNode(var top: Color, var bottom: Color) :
  * the check turns into two and takes the chat's color when it's read, and it springs in under each new message.
  */
 @Composable
-private fun StatusLine(st: Triple<String, String, Boolean>?, face: Who?, t: Tok) {
+private fun StatusLine(st: Triple<String, String, Boolean>?, face: Who?, t: Tok, mode: String = "Icon and text") {
     var last by remember { mutableStateOf(st) }
     if (st != null) last = st
     androidx.compose.animation.AnimatedVisibility(
@@ -848,12 +850,24 @@ private fun StatusLine(st: Triple<String, String, Boolean>?, face: Who?, t: Tok)
             modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 5.dp),
         ) { v ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (face != null && v.third) { WhoAvatar(face, 15.dp, 6.sp); Spacer(Modifier.width(5.dp)) }
-                else {
-                    val icon = when { v.third -> Icons.read; v.first.startsWith("Sending") -> Icons.clock; else -> Icons.check }
-                    Ico(icon, ink, 14.dp, 2.1f); Spacer(Modifier.width(4.dp))
+                when (mode) {
+                    // Ticks only: one light check sent, one dark check delivered, two dark checks read.
+                    "Checks" -> {
+                        val sending = v.first.startsWith("Sending")
+                        val delivered = v.third || v.first.startsWith("Delivered")
+                        val tick by androidx.compose.animation.animateColorAsState(if (delivered) t.ink.copy(alpha = 0.85f) else t.ink.copy(alpha = 0.32f), tween(350), label = "tick")
+                        Ico(if (sending) Icons.clock else if (v.third) Icons.read else Icons.check, if (sending) t.soft else tick, 16.dp, 2.2f)
+                    }
+                    "Text" -> T(v.first, size = 10.5.sp, weight = if (v.third) FontWeight.SemiBold else FontWeight.Medium, color = ink)
+                    else -> {
+                        if (face != null && v.third) { WhoAvatar(face, 15.dp, 6.sp); Spacer(Modifier.width(5.dp)) }
+                        else {
+                            val icon = when { v.third -> Icons.read; v.first.startsWith("Sending") -> Icons.clock; else -> Icons.check }
+                            Ico(icon, ink, 14.dp, 2.1f); Spacer(Modifier.width(4.dp))
+                        }
+                        T(v.first, size = 10.5.sp, weight = if (v.third) FontWeight.SemiBold else FontWeight.Medium, color = ink)
+                    }
                 }
-                T(v.first, size = 10.5.sp, weight = if (v.third) FontWeight.SemiBold else FontWeight.Medium, color = ink)
             }
         }
     }
@@ -907,8 +921,41 @@ private fun SaveDot(t: Tok, key: String, onSave: () -> Unit, modifier: Modifier 
         if (done) 1f else target, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 140f), label = "saveFill",
     )
     val working = Saves.progress.containsKey(key) && !done
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Once it's saved: the check holds a beat, then the dot pops and bursts into little drops, and it's gone
+    // for good. No dot beside a photo means it's already on your phone.
+    val pop = remember(key) { Animatable(0f) }
+    val burst = remember(key) { Animatable(0f) }
+    LaunchedEffect(done) {
+        if (!done) return@LaunchedEffect
+        delay(700)
+        pop.animateTo(1f, androidx.compose.animation.core.tween(140, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        kotlinx.coroutines.coroutineScope {
+            launch { burst.animateTo(1f, androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
+            launch { pop.animateTo(2f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutLinearInEasing)) }
+        }
+        Saves.markGone(ctx, key)
+    }
     Box(
-        modifier.size(36.dp).clip(CircleShape).background(t.surface)
+        modifier.size(36.dp)
+            .drawBehind {
+                val b = burst.value
+                if (b <= 0f || b >= 1f) return@drawBehind
+                val c = center
+                for (i in 0 until 8) {
+                    val a = i * (Math.PI * 2 / 8) + 0.3
+                    val r = size.minDimension * (0.45f + 0.75f * b)
+                    drawCircle(t.p.copy(alpha = (1f - b) * 0.9f), radius = size.minDimension * 0.075f * (1.2f - b * 0.6f),
+                        center = androidx.compose.ui.geometry.Offset(c.x + (kotlin.math.cos(a) * r).toFloat(), c.y + (kotlin.math.sin(a) * r).toFloat()))
+                }
+            }
+            .graphicsLayer {
+                // Swells a little, then shrinks to nothing.
+                val v = pop.value
+                val sc = if (v <= 1f) 1f + 0.22f * v else 1.22f * (2f - v)
+                scaleX = sc; scaleY = sc; alpha = if (v <= 1f) 1f else (2f - v)
+            }
+            .clip(CircleShape).background(t.surface)
             .drawBehind {
                 // Nothing at all until there's something to show.
                 if (fill <= 0.001f) return@drawBehind

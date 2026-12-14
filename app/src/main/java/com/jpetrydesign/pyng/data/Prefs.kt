@@ -86,7 +86,7 @@ data class Scheduled(val id: String, val convId: String, val text: String, val a
 
 val DEFAULT_TOGGLES = mapOf(
     "smart" to true, "micBtn" to true, "maskWords" to false, "typing" to true, "receipts" to true, "previews" to true, "enterSend" to false,
-    "translate" to true, "notif" to true, "sounds" to false, "vibrate" to true, "reactNotif" to true, "mentionsOnly" to false,
+    "translate" to true, "pinchText" to true, "notif" to true, "sounds" to false, "vibrate" to true, "reactNotif" to true, "mentionsOnly" to false,
     "quick" to true, "counter" to true, "spam" to true, "otpChip" to true, "otpAuto" to true, "bioLock" to false, "hideSwitcher" to false,
     "reduceBlur" to false, "reduceMotion" to false, "boldText" to false, "highContrast" to false, "effects" to true,
     "alwaysOn" to false, "hideGmAlerts" to false, "smsLinks" to false,
@@ -171,7 +171,10 @@ data class AppPrefs(
     fun on(key: String) = toggles[key] ?: DEFAULT_TOGGLES[key] ?: false
     fun opt(key: String) = opts[key] ?: DEFAULT_OPTS[key].orEmpty()
     fun isPinned(id: String) = id in pinned
-    fun isMuted(id: String) = id in muted
+    /** Muted, and not past the time it was muted until (if it was muted for a while rather than always). */
+    fun isMuted(id: String) = id in muted && (opts["muteUntil:$id"]?.toLongOrNull()?.let { it > System.currentTimeMillis() } ?: true)
+    /** When a timed mute ends, or 0 for always. */
+    fun muteUntil(id: String) = opts["muteUntil:$id"]?.toLongOrNull() ?: 0L
     fun isStarred(id: String) = starred.any { it.msgId == id }
 }
 

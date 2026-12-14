@@ -182,7 +182,7 @@ object Notifier {
         // A new code goes straight to the clipboard if you turned that on, so the keyboard can offer it.
         val otp = if (!m.fromMe) com.jpetrydesign.pyng.ui.screens.detect(m.text).code else null
         if (otp != null && p.on("otpAuto")) copyCode(ctx, otp)
-        if (!p.on("notif") || conv.id in p.muted || !canPost(ctx)) return
+        if (!p.on("notif") || p.isMuted(conv.id) || !canPost(ctx)) return
         // Texts with a word you blocked go to Spam quietly; chats in Trash wait there too.
         if (!m.fromMe && repo.hasBlockedWord(m.text)) return
         val hush = quietNow(p) && !(p.on("quietFavs") && p.isPinned(conv.id))

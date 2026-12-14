@@ -436,7 +436,7 @@ fun StyleTiles(k: String, pickWall: () -> Unit) {
                 "reactStyle" -> { cols = 3; pvH = 84.dp; tiles = listOf("Faces" to "Big emoji, small photo", "Cards" to "Grouped by emoji", "Tabs" to "A list with tabs").map { (n, sub) ->
                     Tile(n, sub, p.opt("reactStyle").ifBlank { "Faces" } == n, { repo.prefs.setOpt("reactStyle", n) }) { ReactMini(n, t) }
                 } }
-                "statusStyle" -> { cols = 3; pvH = 72.dp; tiles = listOf("Icon and text" to "Check, then Read", "Face" to "Their photo", "Off" to "Tap to see").map { (n, sub) ->
+                "statusStyle" -> { cols = 3; pvH = 72.dp; tiles = listOf("Icon and text" to "Check, then Read", "Face" to "Their photo", "Checks" to "Ticks only", "Text" to "Words only", "Off" to "Tap to see").map { (n, sub) ->
                     Tile(n, sub, p.opt("statusStyle") == n, { repo.prefs.setOpt("statusStyle", n) }) { StatusSample(n, t) }
                 } }
                 "photoGroups" -> { cols = 2; pvH = 92.dp; tiles = listOf("Peek" to "Next photo peeks in", "Stack" to "Swipe to fan out", "Rail" to "Thumbnails beside", "Deck" to "Flick through").map { (n, sub) ->
@@ -481,6 +481,25 @@ fun StyleTiles(k: String, pickWall: () -> Unit) {
                         }
                     }
                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            // Under the sizes: pinch in a chat to fine-tune the text, or turn that off.
+            if (k == "textSize") {
+                val pinch = p.on("pinchText")
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(22.dp)).background(t.surface)
+                        .clickable {
+                            repo.prefs.toggle("pinchText")
+                            if (pinch) repo.prefs.setOpt("chatZoom", "1.00")
+                        }.padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        T("Pinch to resize text", size = 15.sp, weight = FontWeight.SemiBold)
+                        T("Pinch in a chat to make messages bigger or smaller", size = 12.sp, color = t.soft, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    com.jpetrydesign.pyng.ui.kit.Toggle(pinch)
                 }
             }
             // Soft and Duotone come in colors: a row of swatches under the grid.
@@ -988,6 +1007,15 @@ fun StatusSample(style: String, t: Tok, compact: Boolean = false) {
                 Box(Modifier.size(if (compact) 10.dp else 15.dp).clip(CircleShape).background(t.p.copy(alpha = 0.45f)))
                 Spacer(Modifier.width(4.dp)); T("Read", size = fs, weight = FontWeight.Medium, color = t.soft)
             }
+            "Checks" -> {
+                if (compact) Ico(Icons.read, t.ink.copy(alpha = 0.85f), 12.dp, 2.2f)
+                else {
+                    Ico(Icons.check, t.ink.copy(alpha = 0.32f), 15.dp, 2.2f); Spacer(Modifier.width(6.dp))
+                    Ico(Icons.check, t.ink.copy(alpha = 0.85f), 15.dp, 2.2f); Spacer(Modifier.width(6.dp))
+                    Ico(Icons.read, t.ink.copy(alpha = 0.85f), 15.dp, 2.2f)
+                }
+            }
+            "Text" -> T(if (compact) "Read" else "Read 3:02 PM", size = fs, weight = FontWeight.SemiBold, color = t.p)
             else -> {
                 Ico(Icons.read, t.p, if (compact) 10.dp else 14.dp, 2.1f); Spacer(Modifier.width(3.dp))
                 T(if (compact) "Read" else "Read 3:02 PM", size = fs, weight = FontWeight.SemiBold, color = t.p)

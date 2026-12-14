@@ -57,6 +57,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jpetrydesign.pyng.data.Contact
+import com.jpetrydesign.pyng.data.Conv
+import com.jpetrydesign.pyng.data.Person
 import com.jpetrydesign.pyng.ui.Nav
 import com.jpetrydesign.pyng.ui.Route
 import com.jpetrydesign.pyng.ui.kit.Avatar
@@ -107,7 +109,12 @@ fun SearchScreen(nav: Nav) {
     BackHandler { nav.back() }
     val query = q.trim().lowercase()
     val convs = repo.convs.values.filter { it.status != "deleted" }
-    val people = if (query.isEmpty()) emptyList() else convs.filter { c -> c.title.lowercase().contains(query) || c.others.any { it.number.contains(query) || it.formatted.contains(query) } }
+    // Names split by commas, "&" or "and" all have to be in the chat: "jared, rob" finds only groups with both.
+    val terms = query.split(Regex("\\s*(,|&|\\band\\b)\\s*")).map { it.trim() }.filter { it.isNotEmpty() }
+    val people = if (query.isEmpty()) emptyList() else convs.filter { c ->
+        if (terms.size > 1) c.group && terms.all { term -> c.others.any { it.matches(term) } }
+        else c.title.lowercase().contains(query) || c.others.any { it.matches(query) }
+    }.sortedWith(compareBy<Conv>({ if (it.group) 1 else 0 }).thenByDescending { it.ts })
     val hits = if (query.length < 2) emptyList() else repo.msgs.flatMap { (cid, list) -> list.filter { it.text.lowercase().contains(query) }.map { cid to it } }.sortedByDescending { it.second.ts }
     val previews = if (query.length < 2) emptyList() else convs.filter { it.preview.lowercase().contains(query) && hits.none { h -> h.first == it.id } }
     val media = repo.msgs.flatMap { (cid, list) -> list.filter { m -> m.media.any { it.isImage || it.isVideo } }.map { cid to it } }.sortedByDescending { it.second.ts }
@@ -183,7 +190,7 @@ fun SearchScreen(nav: Nav) {
                             }
                         } else {
                             if (people.isNotEmpty()) item { SectionTitle("Conversations") }
-                            itemsIndexed(people, key = { _, it -> "p" + it.id }) { i, c -> Box(Modifier.arrive(i, firstShow.add("p" + c.id + query))) { ResultRow(c.id, c.number.ifEmpty { c.preview }, null) { nav.openChat(c.id) } } }
+                            itemsIndexed(people, key = { _, it -> "p" + it.id }) { i, c -> Box(Modifier.arrive(i, firstShow.add("p" + c.id + query))) { ResultRow(c.id, if (c.group) membersLine(c) else c.number.ifEmpty { c.preview }, if (c.group) listTime(c.ts) else null) { nav.openChat(c.id) } } }
                             if (hits.isNotEmpty() || previews.isNotEmpty()) item { SectionTitle("Messages") }
                             items(hits.take(60), key = { "m" + it.second.key }) { (cid, m) -> ResultRow(cid, m.text, listTime(m.ts), query) { nav.openChat(cid, m.id) } }
                             items(previews, key = { "pv" + it.id }) { c -> ResultRow(c.id, c.preview, listTime(c.ts), query) { nav.openChat(c.id) } }
@@ -194,6 +201,22 @@ fun SearchScreen(nav: Nav) {
             }
         }
     }
+}
+
+/** The last 10 digits of a number, so +1 (720) 555-0100 and 7205550100 count as the same person. */
+private fun numKey(n: String) = n.filter(Char::isDigit).takeLast(10)
+
+/** Whether this person goes by a name, or has a number, matching what was typed. */
+private fun Person.matches(q: String): Boolean {
+    val d = q.filter(Char::isDigit)
+    return name.lowercase().contains(q) || first.lowercase().contains(q) || (d.length >= 3 && number.filter(Char::isDigit).contains(d))
+}
+
+/** "Andy, Rob, Jared and you · 4 people" */
+private fun membersLine(c: Conv): String {
+    val names = c.others.map { it.short }
+    val shown = if (names.size > 4) names.take(4).joinToString() + " +" + (names.size - 4) else names.joinToString()
+    return "$shown and you · ${c.others.size + 1} people"
 }
 
 @Composable
@@ -244,7 +267,7 @@ private fun ResultRow(cid: String, sub: String, meta: String?, hl: String? = nul
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun NewChatScreen(nav: Nav, group: Boolean) {
+fun NewChatScreen(nav: Nav, group: Boolean, prefill: List<Person> = emptyList()) {
     val repo = LocalRepo.current
     val t = LocalTok.current
     val scope = rememberCoroutineScope()
@@ -256,6 +279,10 @@ fun NewChatScreen(nav: Nav, group: Boolean) {
     var working by remember { mutableStateOf(false) }
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { repo.loadContacts() }
+    // Started from a group: everyone in it is already in the To field, ready to add or take people off.
+    LaunchedEffect(Unit) {
+        if (prefill.isNotEmpty() && picked.isEmpty()) picked.addAll(prefill.map { Contact(it.id, it.contactId, it.name.ifBlank { it.formatted.ifBlank { it.number } }, it.number, it.formatted, it.color) })
+    }
     LaunchedEffect(naming) { if (!naming) runCatching { fr.requestFocus() } }
     // Screenshot hooks: two people already picked, or straight to the name step.
     val demo = remember { repo.demoOpen?.takeIf { it.startsWith("group") }.also { if (it != null) repo.demoOpen = null } }
@@ -271,6 +298,18 @@ fun NewChatScreen(nav: Nav, group: Boolean) {
     // Real names first; entries that are only a number go to the end, the way the phone's own list does.
     val distinctContacts = contacts.distinctBy { it.name + it.number.takeLast(7) }.sortedBy { if (it.name.firstOrNull()?.isLetter() == true) 0 else 1 }
     val typedNumber = digits.filter(Char::isDigit).length >= 3 && distinctContacts.none { it.number.filter(Char::isDigit).endsWith(digits.filter(Char::isDigit).takeLast(7)) }
+
+    // Group chats you're already in with everyone picked, plus whoever matches what's typed.
+    // Adding a second person narrows the list to groups with both of them.
+    val pickedKeys = picked.map { numKey(it.number) }.filter { it.isNotEmpty() }
+    val groups = if (pickedKeys.isEmpty() && query.isEmpty()) emptyList() else repo.convs.values.filter { c ->
+        c.group && c.status != "deleted" &&
+            pickedKeys.all { k -> c.others.any { numKey(it.number) == k } } &&
+            (query.isEmpty() || c.name.lowercase().contains(query) || c.others.any { numKey(it.number) !in pickedKeys && it.matches(query) })
+    }.sortedByDescending { it.ts }
+    // The exact group you're about to make, if you already have it.
+    val sameGroup = if (pickedKeys.size < 2) null else groups.firstOrNull { c -> c.others.size == pickedKeys.size && c.others.all { numKey(it.number) in pickedKeys } }
+        ?: repo.convs.values.firstOrNull { c -> c.group && c.status != "deleted" && pickedKeys.size >= 2 && c.others.size == pickedKeys.size && c.others.all { numKey(it.number) in pickedKeys } }
 
     fun toggle(c: Contact) { if (picked.any { it.number == c.number }) picked.removeAll { it.number == c.number } else picked.add(c); q = "" }
     fun addTyped() { if (typedNumber) { picked.add(Contact("", "", q.trim(), digits, q.trim(), "")); q = "" } }
@@ -296,7 +335,7 @@ fun NewChatScreen(nav: Nav, group: Boolean) {
     }
 
     if (naming) {
-        GroupDetails(picked, name, { name = it }, photo, { photo = it }, working, onBack = { naming = false }) {
+        GroupDetails(picked, name, { name = it }, photo, { photo = it }, working, onBack = { naming = false }, existing = sameGroup, onOpen = { c -> nav.back(); nav.openChat(c.id) }) {
             open(picked.map { it.number }, name.trim())
         }
         return
@@ -359,6 +398,12 @@ fun NewChatScreen(nav: Nav, group: Boolean) {
                         Column { T("Add $q", size = 15.sp, weight = FontWeight.SemiBold); T("Number", size = 13.sp, color = t.soft) }
                     }
                 }
+                if (groups.isNotEmpty()) {
+                    item("gTitle") { T("Groups", size = 12.5.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp)) }
+                    items(groups, key = { "g" + it.id }) { c ->
+                        ResultRow(c.id, membersLine(c), listTime(c.ts)) { nav.back(); nav.openChat(c.id) }
+                    }
+                }
                 item { T(if (repo.contacts.isEmpty()) (if (repo.contactsLoaded) "No contacts found. Type a number above to text it." else "Loading contacts…") else if (query.isEmpty()) "All contacts" else "Contacts", size = 12.5.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp)) }
                 items(distinctContacts, key = { it.id + it.number }) { c ->
                     LaunchedEffect(c.id) { if (repo.prefs.state.showPhotos == "Show" && !c.id.startsWith("dev:")) repo.ensureAvatars(listOf(c.id)) }
@@ -397,7 +442,7 @@ fun NewChatScreen(nav: Nav, group: Boolean) {
 @Composable
 private fun GroupDetails(
     members: List<Contact>, name: String, onName: (String) -> Unit, photo: String?, onPhoto: (String?) -> Unit,
-    working: Boolean, onBack: () -> Unit, onCreate: () -> Unit,
+    working: Boolean, onBack: () -> Unit, existing: Conv? = null, onOpen: (Conv) -> Unit = {}, onCreate: () -> Unit,
 ) {
     val repo = LocalRepo.current
     val t = LocalTok.current
@@ -434,6 +479,22 @@ private fun GroupDetails(
                 SearchField(name, onName, "Optional", prefix = "Name")
                 Spacer(Modifier.height(10.dp))
                 T("Everyone sees the name. The photo is just for you.", size = 13.sp, color = t.soft, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
+                // Already have this exact group? Open it instead of starting a second one.
+                if (existing != null) {
+                    Spacer(Modifier.height(22.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.tone).clickable { onOpen(existing) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WhoAvatar(whoOf(existing), 40.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            T("You already have this group", size = 14.5.sp, weight = FontWeight.SemiBold, maxLines = 1)
+                            T(existing.title, size = 12.5.sp, color = t.soft, maxLines = 1)
+                        }
+                        T("Open", size = 14.sp, weight = FontWeight.SemiBold, color = t.p, modifier = Modifier.padding(horizontal = 6.dp))
+                    }
+                }
             }
         }
         PillButton(

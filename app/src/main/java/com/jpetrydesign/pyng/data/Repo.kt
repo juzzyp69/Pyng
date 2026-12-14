@@ -176,6 +176,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
                 typing.entries.filter { it.value < now }.map { it.key }.forEach { typing.remove(it) }
             }
         }
+        scope.launch { while (true) { runCatching { endMutes() }; delay(30_000) } }
     }
 
     // ---------- events ----------
@@ -197,7 +198,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
                     if (activeChat == m.convId && foreground) markRead(m.convId)
                     else if (foreground && c != null) {
                         val p = prefs.state
-                        if (p.on("notif") && c.id !in p.muted && p.alerts[c.id]?.on != false) _banners.tryEmit(c to m)
+                        if (p.on("notif") && !p.isMuted(c.id) && p.alerts[c.id]?.on != false) _banners.tryEmit(c to m)
                     } else c?.let { onIncoming?.invoke(it, m) }
                 }
             }
@@ -1076,6 +1077,16 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     /** True when [text] has one of your blocked words in it. */
     fun hasBlockedWord(text: String): Boolean = prefs.state.blockedWords.any { w -> w.isNotBlank() && text.contains(w.trim(), ignoreCase = true) }
 
+    /** Every unread chat in your inbox, read at once. Undo marks them unread again. */
+    fun markAllRead() {
+        val ids = convs.values.filter { it.status == "active" && (it.unread || it.id in prefs.state.markedUnread) }.map { it.id }
+        if (ids.isEmpty()) { toast("You're all caught up"); return }
+        ids.forEach { markRead(it) }
+        toast(if (ids.size == 1) "1 chat marked as read" else "${ids.size} chats marked as read") {
+            prefs.edit { it.copy(markedUnread = it.markedUnread + ids) }
+        }
+    }
+
     fun markRead(convId: String) {
         val c = convs[convId]
         if (convId in prefs.state.markedUnread) prefs.edit { it.copy(markedUnread = it.markedUnread - convId) }
@@ -1120,9 +1131,22 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         scope.launch { hub.io { it.setArchived(convId, on) }.onFailure { e -> toast("Couldn't update Google Messages: ${e.message}") } }
     }
 
-    fun setMuted(convId: String, on: Boolean) {
-        prefs.edit { it.copy(muted = if (on) it.muted + convId else it.muted - convId) }
+    /** Mutes a chat ([until] = when it ends, 0 for always) or unmutes it, in Google Messages too. */
+    fun setMuted(convId: String, on: Boolean, until: Long = 0L) {
+        prefs.edit {
+            it.copy(
+                muted = if (on) it.muted + convId else it.muted - convId,
+                opts = if (on && until > 0) it.opts + ("muteUntil:$convId" to until.toString()) else it.opts - "muteUntil:$convId",
+            )
+        }
         scope.launch { hub.io { it.setMuted(convId, on) } }
+    }
+
+    /** Chats whose timed mute is up get their notifications back, here and in Google Messages. */
+    private fun endMutes() {
+        val now = System.currentTimeMillis()
+        val p = prefs.state
+        p.muted.filter { id -> p.muteUntil(id).let { it in 1..now } }.forEach { setMuted(it, false) }
     }
 
     fun togglePin(convId: String): Boolean {
@@ -1160,8 +1184,8 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
 
     // ---------- files ----------
 
-    /** Copies a picked item into app storage, shrinking big photos per the quality setting. */
-    suspend fun importUri(uri: Uri): Pending? = withContext(Dispatchers.IO) {
+    /** Copies a picked item into app storage, shrinking big photos per the quality setting (unless [full], for camera shots). */
+    suspend fun importUri(uri: Uri, full: Boolean = false): Pending? = withContext(Dispatchers.IO) {
         runCatching {
             val cr = app.contentResolver
             var mime = cr.getType(uri) ?: "application/octet-stream"
@@ -1175,7 +1199,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
             val out = File(dir, UUID.randomUUID().toString() + "-" + name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
             cr.openInputStream(uri)!!.use { input -> FileOutputStream(out).use { input.copyTo(it) } }
             val q = prefs.state.opt("quality")
-            if ((mime == "image/jpeg" || mime == "image/png" || mime == "image/heic" || mime == "image/webp") && q != "Original") {
+            if ((mime == "image/jpeg" || mime == "image/png" || mime == "image/heic" || mime == "image/webp") && q != "Original" && !full) {
                 val max = if (q == "Data saver") 1280 else 2304
                 shrink(out, max, if (q == "Data saver") 72 else 86)?.let { shrunk ->
                     out.delete()

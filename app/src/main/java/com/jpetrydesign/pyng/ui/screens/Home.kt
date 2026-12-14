@@ -269,7 +269,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
         else (if (layout == "List") pins.map { it.c } else emptyList()) + active.filter { it.id !in pinnedIds && inCat(it, "primary") }.sortedByDescending { it.ts }
     val archCount = all.count { it.status == "archived" }
     val spamCount = all.count { it.status == "spam" || it.status == "blocked" } + spamLocal.size
-    val newCount = active.count { unreadOf(it) && it.id !in p.muted }
+    val newCount = active.count { unreadOf(it) && !p.isMuted(it.id) }
 
     // Hold = menu. Only once the finger moves does the chat lift and follow it (like the home screen).
     val dragScope = rememberCoroutineScope()
@@ -586,7 +586,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         LaunchedEffect(Unit) { kotlinx.coroutines.delay(6500); greet = false }
                         val urgent = (repo.loading && all.isEmpty()) || status == "relink" || status == "phone_not_responding" || status == "reconnecting" || status == "connecting" || cat != "primary"
                         val unreadMsgs = remember(newCount, repo.msgs.size) {
-                            active.filter { unreadOf(it) && it.id !in p.muted }.sumOf { c ->
+                            active.filter { unreadOf(it) && !p.isMuted(it.id) }.sumOf { c ->
                                 repo.msgs[c.id]?.filter { it.visible && !it.isSys }?.takeLastWhile { !it.fromMe }?.size?.coerceAtLeast(1) ?: 1
                             }
                         }
@@ -597,7 +597,12 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         ) {
                         Column {
                         Spacer(Modifier.height(3.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = if (status == "relink") Modifier.clickable { nav.go(Route.Setup()) } else Modifier) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = when {
+                            status == "relink" -> Modifier.clickable { nav.go(Route.Setup()) }
+                            // Tap "12 unread messages" to read them all.
+                            !urgent && unreadMsgs > 0 -> Modifier.clip(RoundedCornerShape(10.dp)).clickable { repo.markAllRead() }
+                            else -> Modifier
+                        }) {
                             Box(Modifier.size(7.dp).clip(CircleShape).background(t.dot))
                             Spacer(Modifier.width(8.dp))
                             T(
@@ -794,7 +799,7 @@ fun swipeAct(repo: com.jpetrydesign.pyng.data.Repo, c: Conv, action: String) {
         "Archive" -> { repo.setArchived(c.id, true); repo.toast("Chat archived") { repo.setArchived(c.id, false) } }
         "Delete" -> repo.confirm("Delete this conversation?", "It goes to Trash for 30 days, then it's deleted from Google Messages too.") { repo.deleteConversation(c.id) }
         "Pin" -> if (repo.togglePin(c.id)) repo.toast(if (p.isPinned(c.id)) "Unpinned" else "Pinned to top")
-        "Mute" -> { val on = !p.isMuted(c.id); repo.setMuted(c.id, on); repo.toast(if (on) "Muted" else "Notifications on") }
+        "Mute" -> { if (p.isMuted(c.id)) { repo.setMuted(c.id, false); repo.toast("Notifications on") } else MuteFor.ids = listOf(c.id) }
         "Read/Unread" -> { val was = c.unread || c.id in p.markedUnread; repo.toggleUnread(c.id); repo.toast(if (was) "Marked as read" else "Marked as unread") }
     }
 }
@@ -835,7 +840,7 @@ fun ConvRow(
     val p = repo.prefs.state
     val ctx = LocalContext.current
     val who = whoOf(c)
-    val muted = c.id in p.muted
+    val muted = p.isMuted(c.id)
     val hot = unread && !muted
     val bold = p.on("boldText")
     val draft = p.drafts[c.id]?.takeIf { it.isNotBlank() }
@@ -1673,7 +1678,7 @@ private fun PeekBody(cur: Conv, repo: com.jpetrydesign.pyng.data.Repo, t: com.jp
                 }
                 big(if (pinned) "Unpin" else "Pin", Icons.pinned) { if (repo.togglePin(cur.id)) repo.toast(if (pinned) "Unpinned" else "Pinned to top") }
                 big(if (unread) "Mark read" else "Unread", if (unread) Icons.read else Icons.unread) { repo.toggleUnread(cur.id) }
-                big(if (muted) "Unmute" else "Mute", if (muted) Icons.bell else Icons.bellOff) { repo.setMuted(cur.id, !muted); repo.toast(if (!muted) "Muted" else "Notifications on") }
+                big(if (muted) "Unmute" else "Mute", if (muted) Icons.bell else Icons.bellOff) { if (muted) { repo.setMuted(cur.id, false); repo.toast("Notifications on") } else MuteFor.ids = listOf(cur.id) }
                 big(if (archived) "Unarchive" else "Archive", Icons.archive) {
                     repo.setArchived(cur.id, !archived)
                     repo.toast(if (!archived) "Chat archived" else "Moved back to your inbox", if (!archived) ({ repo.setArchived(cur.id, false) }) else null)
@@ -1948,7 +1953,9 @@ private fun ProfileCard(anchor: androidx.compose.ui.geometry.Rect, nav: Nav, tra
                     }
                 }
                 Hairline()
-                val rows = listOf(
+                val anyUnread = repo.convs.values.any { it.status == "active" && (it.unread || it.id in p.markedUnread) }
+                val rows = listOfNotNull(
+                    if (anyUnread) Triple(Icons.read, "Mark all as read") { repo.markAllRead() } else null,
                     Triple(Icons.star, "Starred") { nav.go(Route.Lists("starred")) },
                     Triple(Icons.archive, "Archived") { nav.go(Route.Lists("archived")) },
                     Triple(Icons.clock, "Scheduled") { nav.go(Route.Lists("scheduled")) },
@@ -2105,6 +2112,48 @@ private fun MoveToCategorySheet(c: Conv?, onDismiss: () -> Unit) {
     }
 }
 
+/** Which chats the mute sheet is for. */
+object MuteFor { var ids by mutableStateOf<List<String>>(emptyList()) }
+
+/** How long to mute: an hour, eight hours, until tomorrow morning, or always. */
+fun muteTimes(now: java.util.Calendar = java.util.Calendar.getInstance()): List<Pair<String, Long>> {
+    val morning = (now.clone() as java.util.Calendar).apply {
+        add(java.util.Calendar.DAY_OF_YEAR, 1); set(java.util.Calendar.HOUR_OF_DAY, 8); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0)
+    }.timeInMillis
+    return listOf("1 hour" to now.timeInMillis + 3_600_000L, "8 hours" to now.timeInMillis + 8 * 3_600_000L, "Until tomorrow, 8 AM" to morning, "Always" to 0L)
+}
+
+/** Mute one chat or several, for a while or for good. Shown over everything, from Home or a contact page. */
+@Composable
+fun MuteSheet() {
+    val repo = LocalRepo.current
+    val t = LocalTok.current
+    val ids = MuteFor.ids
+    var shown by remember { mutableStateOf<List<String>>(emptyList()) }
+    if (ids.isNotEmpty()) shown = ids
+    com.jpetrydesign.pyng.ui.kit.Sheet(ids.isNotEmpty(), { MuteFor.ids = emptyList() }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 6.dp)) {
+            val name = if (shown.size == 1) repo.convs[shown[0]]?.shortTitle.orEmpty() else "${shown.size} chats"
+            T("Mute $name", size = 20.sp, weight = FontWeight.SemiBold, maxLines = 1)
+            T("No sound or alerts. Texts still come in.", size = 13.5.sp, color = t.soft, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            com.jpetrydesign.pyng.ui.kit.Card {
+                muteTimes().forEachIndexed { i, (label, until) ->
+                    if (i > 0) Hairline()
+                    com.jpetrydesign.pyng.ui.kit.ListRow(label, null, icon = if (until == 0L) Icons.bellOff else Icons.clock, onClick = {
+                        val list = shown
+                        list.forEach { repo.setMuted(it, true, until) }
+                        repo.toast(when { until == 0L -> "Muted"; label.startsWith("Until") -> "Muted until tomorrow morning"; else -> "Muted for $label" }) {
+                            list.forEach { repo.setMuted(it, false) }
+                        }
+                        MuteFor.ids = emptyList()
+                    }, trailing = null)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
 /** Which chat the snooze sheet is for. */
 object SnoozeFor { var conv by mutableStateOf<Conv?>(null) }
 
@@ -2210,8 +2259,7 @@ private fun SelectBar(modifier: Modifier, rows: List<Conv>) {
                 repo.toast("Archived ${list.size}") { list.forEach { repo.setArchived(it, false) } }; done()
             }
             act("Mute", Icons.bellOff) {
-                picked.forEach { repo.setMuted(it.id, true) }
-                repo.toast("Muted ${picked.size}"); done()
+                MuteFor.ids = picked.map { it.id }; done()
             }
             act("Delete", Icons.trash, danger = true) {
                 val list = picked.map { it.id }

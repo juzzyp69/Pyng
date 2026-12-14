@@ -68,6 +68,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -221,8 +225,44 @@ fun Composer(
         runCatching { camera.launch(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)) }
             .onFailure { android.widget.Toast.makeText(ctx, "Couldn't open the camera", android.widget.Toast.LENGTH_SHORT).show() }
     }
-    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) openCamera()
+    // Pyng's own camera, over everything. Shots come straight into the message at full quality.
+    var camOpen by remember { mutableStateOf(false) }
+    var phoneCamAt by remember { mutableStateOf(0L) }
+    // Back from the phone's camera app: pick up whatever was just shot there.
+    val phoneCam = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val since = phoneCamAt
+        scope.launch {
+            // With full photo access the new shots are found on their own; otherwise you pick them.
+            val full = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_MEDIA_IMAGES) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            val uris = if (full) repo.newestShots(ctx, since) else emptyList()
+            if (uris.isEmpty()) {
+                if (!full) runCatching { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
+                return@launch
+            }
+            busy = true
+            val first = attachments.size
+            uris.forEach { u -> repo.importUri(u, full = true)?.let { attachments.add(it) } }
+            busy = false; panel = null
+            if (attachments.size > first) onReview(first)
+        }
+    }
+    val openPhoneCamera: () -> Unit = {
+        phoneCamAt = System.currentTimeMillis()
+        runCatching { phoneCam.launch(phoneCameraIntent()) }.onFailure { openCamera() }
+    }
+    DisposableEffect(camOpen) {
+        val wasOpen = camOpen
+        if (camOpen) com.jpetrydesign.pyng.ui.Floating.content = {
+            CameraScreen(
+                onShot = { shot -> val first = attachments.size; attachments.add(shot); camOpen = false; panel = null; onReview(first) },
+                onPhoneCamera = { camOpen = false; openPhoneCamera() },
+                onClose = { camOpen = false },
+            )
+        }
+        onDispose { if (wasOpen) com.jpetrydesign.pyng.ui.Floating.content = null }
+    }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res[android.Manifest.permission.CAMERA] == true || androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) { kb?.hide(); camOpen = true }
         else android.widget.Toast.makeText(ctx, "Allow the camera in Settings to take photos from Pyng", android.widget.Toast.LENGTH_LONG).show()
     }
     val pickContact = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
@@ -381,6 +421,14 @@ fun Composer(
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (p.on("enterSend")) ImeAction.Send else ImeAction.Default),
                                 onKeyboardAction = if (p.on("enterSend")) androidx.compose.foundation.text.input.KeyboardActionHandler { if (field.text.isNotBlank()) onSend(field.text.toString()) } else null,
                                 modifier = Modifier.fillMaxWidth().animateContentSize().onGloballyPositioned { fx?.text = it }
+                                    // Typing and the tray never share the screen: tapping into the box closes the tray as the keyboard comes up.
+                                    .onFocusChanged { if (it.isFocused && panel != null) panel = null }
+                                    .pointerInput(Unit) {
+                                        awaitEachGesture {
+                                            awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                            if (panel != null) panel = null
+                                        }
+                                    }
                                     .contentReceiver(pasted),
                             )
                         }
@@ -446,8 +494,10 @@ fun Composer(
                         when (what) {
                             "Gallery" -> pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                             "Camera" -> {
-                                if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) openCamera()
-                                else askCamera.launch(android.Manifest.permission.CAMERA)
+                                // The camera, plus the mic for clips; ask only for what isn't allowed yet.
+                                val missing = listOf(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)
+                                    .filter { androidx.core.content.ContextCompat.checkSelfPermission(ctx, it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+                                if (missing.isEmpty()) { kb?.hide(); camOpen = true } else askCamera.launch(missing.toTypedArray())
                             }
                             "GIFs" -> panel = "gifs"
                             "Stickers" -> panel = "stickers"

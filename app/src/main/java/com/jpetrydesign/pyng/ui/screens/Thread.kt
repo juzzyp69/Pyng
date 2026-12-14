@@ -415,7 +415,8 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
 
     // Pinch the chat to make bubbles bigger or smaller; it sticks for every chat.
     var zoom by remember { mutableStateOf(p.opt("chatZoom").toFloatOrNull() ?: 1f) }
-    val fontSize = 16f * zoom
+    val pinch = p.on("pinchText")
+    val fontSize = 16f * (if (pinch) zoom else 1f)
     val shape = when (p.bubble) { "Soft" -> 14.dp to 4.dp; "Pill" -> 22.dp to 22.dp; else -> 20.dp to 6.dp }
     val wall = p.looks[convId]?.wall?.ifEmpty { null } ?: p.defWall
     val selecting = selected.isNotEmpty()
@@ -483,7 +484,8 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                     state = list,
                     reverseLayout = true,
                     modifier = Modifier.fillMaxSize().glassSource(haze)
-                        .pointerInput(Unit) {
+                        .pointerInput(pinch) {
+                            if (!pinch) return@pointerInput
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
                                 var changed = false
@@ -580,6 +582,7 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                                         bundle = bundle,
                                         autoStatus = if (statusStyle != "Off" && inf == null && last.key == newestMine && !m.failed) infoFor(m, conv, true) else null,
                                         statusFace = if (statusStyle == "Face" && conv != null && !conv.group) conv.others.firstOrNull()?.let { whoOf(it) } else null,
+                                        statusMode = statusStyle,
                                         failLabel = if (!m.failed) null else if (m.status == "OUTGOING_FAILED_TOO_LARGE" || (bundle?.map { it.second } ?: m.media).any { it.size > MAX_RCS_BYTES })
                                             "Not sent · too large to send" else infoFor(m, conv, false).first + " · Tap to retry",
                                         kindTag = if (conv?.rcs == true && (m.isSms || m.isMms)) (if (m.fromMe) "Sent as " else "Received as ") + (if (m.isMms) "MMS" else "SMS") else null,

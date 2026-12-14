@@ -247,6 +247,9 @@ private fun HeroArt(art: String, t: Tok) {
         "links" -> LinksArt(t)
         "live" -> LiveArt(t)
         "groupname" -> GroupNameArt(t)
+        "camera" -> Box(Modifier.size(96.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(62.dp).clip(CircleShape).background(t.fill), contentAlignment = Alignment.Center) { Ico(Icons.camera, t.onFill, 28.dp, 2f) }
+        }
         else -> Box(Modifier.size(84.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) { Ico(Icons.spark, t.p, 38.dp, 1.8f) }
     }
 }

@@ -82,7 +82,8 @@ sealed interface Route {
     data class Setup(val step: Int = 0) : Route
     data object Home : Route
     data object Search : Route
-    data class NewChat(val group: Boolean = false) : Route
+    /** [prefill]: people already in the To field, e.g. a group's members when making a new group from it. */
+    data class NewChat(val group: Boolean = false, val prefill: List<com.jpetrydesign.pyng.data.Person> = emptyList()) : Route
     data object Share : Route
     data class Thread(val id: String, val highlight: String? = null, val search: Boolean = false) : Route
     data class Contact(val id: String) : Route
@@ -257,6 +258,7 @@ fun PyngRoot(repo: Repo, nav: Nav) {
                 }
                 com.jpetrydesign.pyng.ui.screens.RowMenu(peek.conv, onDismiss = { peek.conv = null }, onEditPins = peek.onEditPins)
                 ToastHost(toast, onUndo = { toast?.undo?.invoke(); toast = null }, Modifier.align(Alignment.BottomCenter))
+                com.jpetrydesign.pyng.ui.screens.MuteSheet()
                 com.jpetrydesign.pyng.ui.kit.AskDialog(repo.ask) { repo.ask = null }
                 com.jpetrydesign.pyng.ui.screens.PhotoCropper(repo.crop) { repo.crop = null }
                 if (nav.strip) com.jpetrydesign.pyng.ui.screens.AppColorPage { nav.closeStrip() }
@@ -409,7 +411,7 @@ private fun Screen(r: Route, nav: Nav, wide: Boolean) {
         is Route.Setup -> SetupScreen(r.step, onDone = { nav.replace(Route.Home) }, onLog = { nav.go(Route.Log) })
         Route.Home -> HomeScreen(nav, wide)
         Route.Search -> SearchScreen(nav)
-        is Route.NewChat -> NewChatScreen(nav, r.group)
+        is Route.NewChat -> NewChatScreen(nav, r.group, r.prefill)
         Route.Share -> ShareScreen(nav)
         is Route.Thread -> ThreadScreen(nav, r.id, r.highlight, r.search, wide)
         is Route.Contact -> ContactScreen(nav, r.id)

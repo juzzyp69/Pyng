@@ -185,6 +185,22 @@ object WebLinks {
 object Saves {
     val progress = androidx.compose.runtime.mutableStateMapOf<String, Float>()
     val done = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    /** Photos already saved, whose dot has popped away; remembered so it stays gone. */
+    private val gone = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    private var loaded = false
+    private fun load(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        ctx.getSharedPreferences("saved_media", Context.MODE_PRIVATE).getStringSet("keys", emptySet())?.forEach { gone[it] = true }
+    }
+    fun isGone(ctx: Context, key: String): Boolean { load(ctx); return gone[key] == true }
+    fun markGone(ctx: Context, key: String) {
+        load(ctx); gone[key] = true
+        val sp = ctx.getSharedPreferences("saved_media", Context.MODE_PRIVATE)
+        // Keep the newest few thousand so it never grows without end.
+        val all = (sp.getStringSet("keys", emptySet()).orEmpty() + key).toList().takeLast(4000).toSet()
+        sp.edit().putStringSet("keys", all).apply()
+    }
 }
 
 /** Saves a message's photos and videos (or a whole photo group), tracking real progress under [key]. */
