@@ -36,6 +36,19 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9.6", "Dec 15, 2026",
+        highlights = listOf(
+            Highlight("Your phone's camera", "Camera opens Samsung Camera (or your phone's own), with Night mode, every lens and all its processing. Swipe back and everything you shot is in your message, at full quality.", "camera"),
+        ),
+        added = listOf(
+            "Camera opens your phone's camera app, then brings back every photo and video you took\nWith full photo access they come back on their own; otherwise the photo picker opens so you can choose them",
+        ),
+        fixed = listOf(
+            "Picking chats looks right: a picked chat's photo turns into a check, the others wear an empty ring on the photo's corner, and the whole row lights up\nThe check no longer sits on top of the message preview, and tapping anywhere on a row picks it",
+            "Deleting several chats shows one message, with one Undo for all of them",
+        ),
+    ),
+    Release(
         "0.9.9.5", "Dec 14, 2026",
         highlights = listOf(
             Highlight("A camera of your own", "Tap the shutter for a photo, hold it for a clip up to 30 seconds. Flash, flip and zoom are right there, and shots go out at full quality. The button on the left opens your phone's camera instead, and what you shoot there comes back with you.", "camera"),

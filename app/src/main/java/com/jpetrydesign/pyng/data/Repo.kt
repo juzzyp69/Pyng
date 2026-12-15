@@ -1164,11 +1164,15 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         if (isUnread) markRead(convId) else prefs.edit { it.copy(markedUnread = it.markedUnread + convId) }
     }
 
-    fun deleteConversation(convId: String) {
-        val c = convs[convId] ?: return
-        val item = TrashItem("conv", convId, convId, c.title, c.preview, System.currentTimeMillis(), c.ts, c.fromMe)
-        prefs.edit { p -> p.copy(pinned = p.pinned - convId, trash = p.trash.filter { !(it.kind == "conv" && it.id == convId) } + item) }
-        toast("Chat moved to Trash") { restore(listOf(item)) }
+    fun deleteConversation(convId: String) = deleteConversations(listOf(convId))
+
+    /** Several chats to Trash at once, with one message and one Undo for all of them. */
+    fun deleteConversations(ids: List<String>) {
+        val items = ids.mapNotNull { id -> convs[id]?.let { c -> TrashItem("conv", id, id, c.title, c.preview, System.currentTimeMillis(), c.ts, c.fromMe) } }
+        if (items.isEmpty()) return
+        val gone = items.map { it.id }.toSet()
+        prefs.edit { p -> p.copy(pinned = p.pinned - gone, trash = p.trash.filter { !(it.kind == "conv" && it.id in gone) } + items) }
+        toast(if (items.size == 1) "Chat moved to Trash" else "${items.size} chats moved to Trash") { restore(items) }
     }
 
     fun setBlocked(convId: String, on: Boolean, report: Boolean = false) {

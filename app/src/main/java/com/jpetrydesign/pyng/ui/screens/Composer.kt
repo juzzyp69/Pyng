@@ -225,8 +225,7 @@ fun Composer(
         runCatching { camera.launch(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)) }
             .onFailure { android.widget.Toast.makeText(ctx, "Couldn't open the camera", android.widget.Toast.LENGTH_SHORT).show() }
     }
-    // Pyng's own camera, over everything. Shots come straight into the message at full quality.
-    var camOpen by remember { mutableStateOf(false) }
+    // Camera opens the phone's own camera app (Samsung Camera and the like) with all its modes and processing.
     var phoneCamAt by remember { mutableStateOf(0L) }
     // Back from the phone's camera app: pick up whatever was just shot there.
     val phoneCam = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -250,21 +249,8 @@ fun Composer(
         phoneCamAt = System.currentTimeMillis()
         runCatching { phoneCam.launch(phoneCameraIntent()) }.onFailure { openCamera() }
     }
-    DisposableEffect(camOpen) {
-        val wasOpen = camOpen
-        if (camOpen) com.jpetrydesign.pyng.ui.Floating.content = {
-            CameraScreen(
-                onShot = { shot -> val first = attachments.size; attachments.add(shot); camOpen = false; panel = null; onReview(first) },
-                onPhoneCamera = { camOpen = false; openPhoneCamera() },
-                onClose = { camOpen = false },
-            )
-        }
-        onDispose { if (wasOpen) com.jpetrydesign.pyng.ui.Floating.content = null }
-    }
-    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res[android.Manifest.permission.CAMERA] == true || androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) { kb?.hide(); camOpen = true }
-        else android.widget.Toast.makeText(ctx, "Allow the camera in Settings to take photos from Pyng", android.widget.Toast.LENGTH_LONG).show()
-    }
+    // Full access to photos and videos lets the shots come back on their own; either way the camera opens.
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { openPhoneCamera() }
     val pickContact = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
         if (uri != null) scope.launch {
             vcardFor(ctx, uri, repo.newFile("vcf"))?.let { (f, name) -> attachments.add(Pending(f.path, "text/vcard", "$name.vcf")) }
@@ -494,10 +480,11 @@ fun Composer(
                         when (what) {
                             "Gallery" -> pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                             "Camera" -> {
-                                // The camera, plus the mic for clips; ask only for what isn't allowed yet.
-                                val missing = listOf(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)
-                                    .filter { androidx.core.content.ContextCompat.checkSelfPermission(ctx, it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
-                                if (missing.isEmpty()) { kb?.hide(); camOpen = true } else askCamera.launch(missing.toTypedArray())
+                                kb?.hide()
+                                val media = listOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
+                                val missing = media.filter { androidx.core.content.ContextCompat.checkSelfPermission(ctx, it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+                                if (missing.isEmpty() || repo.prefs.state.opts["askedMediaForCam"] == "1") openPhoneCamera()
+                                else { repo.prefs.setOpt("askedMediaForCam", "1"); askCamera.launch(missing.toTypedArray()) }
                             }
                             "GIFs" -> panel = "gifs"
                             "Stickers" -> panel = "stickers"

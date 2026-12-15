@@ -21,6 +21,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -531,26 +533,12 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             Selecting.ids = Selecting.ids + c.id
                         }),
+                        picked = if (Selecting.ids.isNotEmpty()) c.id in Selecting.ids else null,
+                        onToggle = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            Selecting.ids = if (c.id in Selecting.ids) Selecting.ids - c.id else Selecting.ids + c.id
+                        },
                     )
-                    // Selecting: a tap picks or unpicks the chat instead of opening it.
-                    if (Selecting.ids.isNotEmpty()) {
-                        val on = c.id in Selecting.ids
-                        val k by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 520f), label = "pick")
-                        Box(
-                            Modifier.matchParentSize().padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp))
-                                .background(t.p.copy(alpha = 0.10f * k))
-                                .clickable { Selecting.ids = if (on) Selecting.ids - c.id else Selecting.ids + c.id },
-                        ) {
-                            // On the photo's corner, clear of the time and unread count.
-                            Box(
-                                Modifier.align(Alignment.CenterStart).padding(start = 50.dp).offset(y = 17.dp).size(24.dp)
-                                    .graphicsLayer { val sc = 0.85f + 0.15f * k; scaleX = sc; scaleY = sc }
-                                    .clip(CircleShape).background(if (on) t.fill else t.bg.copy(alpha = 0.9f))
-                                    .border(2.dp, if (on) t.fill else t.soft.copy(alpha = 0.6f), CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) { if (on) Ico(Icons.check, t.onFill, 15.dp, 2.6f) }
-                        }
-                    }
                     }
                 }
                 // Older chats load as you reach the bottom of the list.
@@ -834,6 +822,9 @@ fun ConvRow(
     onOpenFrom: ((com.jpetrydesign.pyng.ui.Morph) -> Unit)? = null,
     /** Tapping the photo picks the chat, to act on several at once. */
     onPick: (() -> Unit)? = null,
+    /** While picking chats: whether this one is picked (null when not picking). A tap anywhere then toggles it. */
+    picked: Boolean? = null,
+    onToggle: () -> Unit = {},
 ) {
     val repo = LocalRepo.current
     val t = LocalTok.current
@@ -867,6 +858,9 @@ fun ConvRow(
     }.replace(Regex("\\s*\\n\\s*"), " ")
     val action = if (dx.value > 0) p.opt("swipeR") else p.opt("swipe")
     val cfg = swipeCfg(action, c, p.isPinned(c.id), p.isMuted(c.id), unread, t)
+    val pickingNow by rememberUpdatedState(picked != null)
+    val toggleNow by rememberUpdatedState(onToggle)
+    val pickBg by animateColorAsState(if (picked == true) t.tone else Color.Transparent, tween(200), label = "pickBg")
 
     val rowCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val liftNow by androidx.compose.runtime.rememberUpdatedState(onLift)
@@ -909,9 +903,10 @@ fun ConvRow(
             Column(
                 Modifier.fillMaxWidth().offset { IntOffset(dx.value.roundToInt(), 0) }
                     .clip(RoundedCornerShape(22.dp))
-                    .background(if (dx.value != 0f) t.bg else if (selected) t.tone else Color.Transparent)
+                    .background(if (dx.value != 0f) t.bg else if (selected) t.tone else pickBg)
                     .pointerInput(c.id) {
                         detectTapGestures(onTap = { at ->
+                            if (pickingNow) { toggleNow(); return@detectTapGestures }
                             // The photo (and a little around it) picks the chat; the rest of the row opens it.
                             val pick = pickNow
                             if (pick != null && at.x < (inset + av + 8.dp).toPx()) { pick(); return@detectTapGestures }
@@ -926,6 +921,7 @@ fun ConvRow(
                                 ))
                             } else openNow()
                         }, onLongPress = { at ->
+                            if (pickingNow) { toggleNow(); return@detectTapGestures }
                             val h = home?.home; val rc = rowCoords[0]; val lift = liftNow
                             if (lift != null && h != null && rc != null) runCatching {
                                 val b = h.localBoundingBoxOf(rc)
@@ -968,7 +964,24 @@ fun ConvRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // Hidden while its copy is flying into (or back out of) the chat, so it's only ever seen once.
-                    Box(Modifier.graphicsLayer { alpha = if (com.jpetrydesign.pyng.ui.FlyingAvatar.key == c.id) 0f else 1f }) { WhoAvatar(who, av, 17.sp) }
+                    Box(Modifier.graphicsLayer { alpha = if (com.jpetrydesign.pyng.ui.FlyingAvatar.key == c.id) 0f else 1f }) {
+                        // Picking: the photo turns over to a check when picked; unpicked ones wear an empty ring on its corner.
+                        val flip by animateFloatAsState(if (picked == true) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = 520f), label = "pickFlip")
+                        Box(Modifier.graphicsLayer { val sc = 1f - 0.12f * kotlin.math.sin(flip * Math.PI.toFloat()); scaleX = sc; scaleY = sc }) {
+                            WhoAvatar(who, av, 17.sp)
+                            if (flip > 0.01f) Box(
+                                Modifier.size(av).graphicsLayer { alpha = flip.coerceIn(0f, 1f); val sc = 0.6f + 0.4f * flip; scaleX = sc; scaleY = sc }
+                                    .clip(CircleShape).background(t.fill),
+                                contentAlignment = Alignment.Center,
+                            ) { Ico(Icons.check, t.onFill, av * 0.42f, 2.6f) }
+                        }
+                        val ring by animateFloatAsState(if (picked == false) 1f else 0f, tween(180), label = "pickRing")
+                        if (ring > 0.01f) Box(
+                            Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = 3.dp).size(22.dp)
+                                .graphicsLayer { alpha = ring; scaleX = 0.6f + 0.4f * ring; scaleY = 0.6f + 0.4f * ring }
+                                .clip(CircleShape).background(t.bg).padding(2.5.dp).border(2.dp, t.soft.copy(alpha = 0.7f), CircleShape),
+                        )
+                    }
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2264,7 +2277,7 @@ private fun SelectBar(modifier: Modifier, rows: List<Conv>) {
             act("Delete", Icons.trash, danger = true) {
                 val list = picked.map { it.id }
                 repo.confirm("Delete ${list.size} conversation" + (if (list.size > 1) "s?" else "?"), "They go to Trash for 30 days, then they're deleted from Google Messages too.") {
-                    list.forEach { repo.deleteConversation(it) }; done()
+                    repo.deleteConversations(list); done()
                 }
             }
         }
