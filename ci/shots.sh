@@ -81,6 +81,7 @@ WAIT=6 shot 00a2-contact --es route contact:c1
 WAIT=6 shot 00a3-status-styles --es route appearance --es open studio:chat:statusStyle --es mode Light --es theme Blue
 WAIT=6 shot 00a3-text-pinch --es route appearance --es open studio:chat:textSize
 WAIT=6 shot 00a3-group-contact --es route contact:c3
+WAIT=10 shot 00a3-viewer --es route thread:c9 --es open viewer
 WAIT=6 shot 00a0-chat-theme --es route theme:c1 --es mode Light --es theme d:Merlot
 WAIT=6 shot 00a0-contact --es route contact:c1
 WAIT=6 shot 00a0-section-notifications --es route section:notifications

@@ -146,6 +146,7 @@ fun PhotoViewer(
         val list = lastItems
         if (list.isEmpty()) return@AnimatedVisibility
         LightSystemBars()
+        HideStatusBar()
         val n = list.size
         val single = n == 1
         val startIdx = remember(key) { list.indexOfFirst { it.first.key == key.first && it.second.id == key.second }.coerceAtLeast(0) }
@@ -276,9 +277,9 @@ fun PhotoViewer(
                                 val p = (page - pager.currentPage) - pager.currentPageOffsetFraction
                                 if (single) 0f else min(abs(p), 1f) * 0.4f
                             }
-                            if (pr.isVideo) VideoPage(pr, current = isCur, ctl = vc, rounded = !single, dismissY = if (isCur) dismiss.value else 0f, onTap = { chrome = !chrome }, onDrag = drag, onDragEnd = dragEnd, dim = dim)
+                            if (pr.isVideo) VideoPage(pr, current = isCur, ctl = vc, rounded = true, single = single, dismissY = if (isCur) dismiss.value else 0f, onTap = { chrome = !chrome }, onDrag = drag, onDragEnd = dragEnd, dim = dim)
                             else ZoomPage(
-                                pr, current = isCur, rounded = !single,
+                                pr, current = isCur, rounded = true, single = single,
                                 dismissY = if (isCur) dismiss.value else 0f,
                                 onZoomed = { z -> if (isCur) zoomed = z },
                                 onTap = { chrome = !chrome },
@@ -291,8 +292,12 @@ fun PhotoViewer(
             // The photos in flight, between the stack in the chat and their places in the viewer.
             if (spot != null && phase != "view" && viewSize.width > 0f) {
                 val dens = LocalDensity.current.density
-                val W = viewSize.width; val H = viewSize.height
-                val inset = if (single) 0f else W * 0.07f
+                // Where the pages sit: inside the same room the photos leave around themselves.
+                val vp = viewerPad(single)
+                val padT = vp.calculateTopPadding().value * dens; val padB = vp.calculateBottomPadding().value * dens
+                val padS = vp.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr).value * dens
+                val W = viewSize.width; val H = viewSize.height - padT - padB
+                val inset = (if (single) 0f else W * 0.07f) + padS
                 val pageW = W - 2 * inset
                 val cur0 = pager.currentPage
                 val curKey = photoKey(list[cur0].first, list[cur0].second)
@@ -324,7 +329,7 @@ fun PhotoViewer(
                     val esc = if (off == 0) 1f else 0.82f
                     ew *= esc; eh *= esc
                     val ecx = W / 2f + (if (off == 0) 0f else kotlin.math.sign(off.toFloat()) * W * 0.56f)
-                    val eL = ecx - ew / 2f; val eT = H / 2f - eh / 2f
+                    val eL = ecx - ew / 2f; val eT = padT + H / 2f - eh / 2f
                     val gone = abs(off) > 1
                     val delay = (if (phase == "back") 0.05f else 0.07f) * depth
                     Box(
@@ -363,7 +368,7 @@ fun PhotoViewer(
                 else fadeOut(tween(150)) + scaleOut(tween(200), targetScale = if (liquid) 0.5f else 0.94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, to))
             // Top: one frosted pill with close, who sent it and when.
             androidx.compose.animation.AnimatedVisibility(
-                showChrome, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = 8.dp, start = 14.dp, end = 14.dp),
+                showChrome, modifier = Modifier.align(Alignment.TopStart).padding(top = viewerPad(true).calculateTopPadding() - 2.dp, start = 14.dp, end = 14.dp),
                 enter = appear(0f), exit = vanish(0f),
             ) {
               Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -567,6 +572,33 @@ private fun Thumbs(list: List<Pair<Msg, MediaRef>>, current: Int, onPick: (Int) 
 
 /** Light status and navigation bar icons while the dark viewer is open. */
 @Composable
+/**
+ * The clock and icons step away while a photo is open, so they never sit on top of it (a screenshot's own
+ * clock, say). Swipe down from the top edge to peek at them.
+ */
+@Composable
+internal fun HideStatusBar() {
+    val ctx = LocalContext.current
+    DisposableEffect(Unit) {
+        val act = generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()
+        val c = act?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, w.decorView) }
+        c?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        c?.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        onDispose { c?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars()) }
+    }
+}
+
+/** Room around a photo or video: clear of where the clock sits and of the gesture bar, a little in from the sides. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun viewerPad(single: Boolean): PaddingValues {
+    val d = LocalDensity.current
+    val top = androidx.compose.foundation.layout.WindowInsets.statusBarsIgnoringVisibility.getTop(d)
+    val bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(d)
+    return with(d) { PaddingValues(start = if (single) 10.dp else 0.dp, end = if (single) 10.dp else 0.dp, top = top.toDp() + 10.dp, bottom = bottom.toDp() + 10.dp) }
+}
+
+@Composable
 internal fun LightSystemBars() {
     DisposableEffect(Unit) {
         com.jpetrydesign.pyng.ui.BarIcons.light = true
@@ -579,7 +611,7 @@ private fun viewerDate(ts: Long): String =
 
 /** One photo: pinch or double-tap to zoom, drag while zoomed to look around, drag down to close. */
 @Composable
-private fun ZoomPage(ref: MediaRef, current: Boolean, rounded: Boolean = true, dismissY: Float, onZoomed: (Boolean) -> Unit, onTap: () -> Unit, onDrag: (Float) -> Unit, onDragEnd: () -> Unit, dim: Float = 0f) {
+private fun ZoomPage(ref: MediaRef, current: Boolean, rounded: Boolean = true, single: Boolean = false, dismissY: Float, onZoomed: (Boolean) -> Unit, onTap: () -> Unit, onDrag: (Float) -> Unit, onDragEnd: () -> Unit, dim: Float = 0f) {
     val repo = LocalRepo.current
     val t = LocalTok.current
     val full = ref.localPath.ifEmpty { repo.media[ref.id].orEmpty() }
@@ -589,6 +621,7 @@ private fun ZoomPage(ref: MediaRef, current: Boolean, rounded: Boolean = true, d
     var offset by remember { mutableStateOf(Offset.Zero) }
     LaunchedEffect(current) { if (!current) { scale = 1f; offset = Offset.Zero } }
     LaunchedEffect(scale > 1.01f) { onZoomed(scale > 1.01f) }
+    val pad = viewerPad(single)
     Box(
         Modifier.fillMaxSize()
             .pointerInput(ref.id) {
@@ -646,14 +679,16 @@ private fun ZoomPage(ref: MediaRef, current: Boolean, rounded: Boolean = true, d
                 translationY = dismissY
                 val s = 1f - min(0.14f, abs(dismissY) / 2600f)
                 scaleX = s; scaleY = s
-            },
+            }
+            // Large, but not edge to edge: a little room top and bottom, so nothing hides under the clock.
+            .padding(pad),
         contentAlignment = Alignment.Center,
     ) {
         val show = full.ifEmpty { thumb }
         // The picture's real shape (from Google, or from the file once it loads), so it fits between the bars.
         var loaded by remember(show) { mutableFloatStateOf(0f) }
         val ratio = if (loaded > 0f) loaded else if (ref.w > 0 && ref.h > 0) ref.w.toFloat() / ref.h else 0f
-        // One photo fills the screen edge to edge; in a set, each is a card so its neighbors read as cards too.
+        // Each photo is a card with soft corners, a single one as much as one in a set.
         val shape = RoundedCornerShape(if (scale > 1.01f || !rounded) 0.dp else 18.dp)
         val imgMod = (if (ratio > 0f) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
             .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }
@@ -676,7 +711,7 @@ private fun ZoomPage(ref: MediaRef, current: Boolean, rounded: Boolean = true, d
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun VideoPage(ref: MediaRef, current: Boolean, ctl: VideoCtl, rounded: Boolean, dismissY: Float, onTap: () -> Unit, onDrag: (Float) -> Unit, onDragEnd: () -> Unit, dim: Float = 0f) {
+private fun VideoPage(ref: MediaRef, current: Boolean, ctl: VideoCtl, rounded: Boolean, single: Boolean = false, dismissY: Float, onTap: () -> Unit, onDrag: (Float) -> Unit, onDragEnd: () -> Unit, dim: Float = 0f) {
     val repo = LocalRepo.current
     val ctx = LocalContext.current
     val full = ref.localPath.ifEmpty { repo.media[ref.id].orEmpty() }
@@ -726,6 +761,7 @@ private fun VideoPage(ref: MediaRef, current: Boolean, ctl: VideoCtl, rounded: B
     }
     LaunchedEffect(ctl.muted, player) { player?.volume = if (ctl.muted) 0f else 1f }
     KeepAwake(playing && player != null)
+    val pad = viewerPad(single)
     Box(
         Modifier.fillMaxSize()
             .pointerInput(ref.id) { detectTapGestures(onTap = { onTap() }) }
@@ -736,7 +772,8 @@ private fun VideoPage(ref: MediaRef, current: Boolean, ctl: VideoCtl, rounded: B
                 translationY = dismissY
                 val s = 1f - min(0.14f, abs(dismissY) / 2600f)
                 scaleX = s; scaleY = s
-            },
+            }
+            .padding(pad),
         contentAlignment = Alignment.Center,
     ) {
         // The whole video, never cropped: as wide or as tall as the screen allows at its own shape.

@@ -46,6 +46,7 @@ val RELEASES = listOf(
         fixed = listOf(
             "Picking chats looks right: a picked chat's photo turns into a check, the others wear an empty ring on the photo's corner, and the whole row lights up\nThe check no longer sits on top of the message preview, and tapping anywhere on a row picks it",
             "Deleting several chats shows one message, with one Undo for all of them",
+            "Photos open a touch smaller, with soft corners and room around them, and the clock steps away while you look\nScreenshots no longer have the phone's clock sitting on top of their own. Swipe down from the top to see it",
         ),
     ),
     Release(
