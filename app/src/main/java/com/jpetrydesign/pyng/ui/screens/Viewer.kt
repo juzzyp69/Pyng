@@ -36,6 +36,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -570,8 +573,6 @@ private fun Thumbs(list: List<Pair<Msg, MediaRef>>, current: Int, onPick: (Int) 
     }
 }
 
-/** Light status and navigation bar icons while the dark viewer is open. */
-@Composable
 /**
  * The clock and icons step away while a photo is open, so they never sit on top of it (a screenshot's own
  * clock, say). Swipe down from the top edge to peek at them.
@@ -593,11 +594,12 @@ internal fun HideStatusBar() {
 @Composable
 private fun viewerPad(single: Boolean): PaddingValues {
     val d = LocalDensity.current
-    val top = androidx.compose.foundation.layout.WindowInsets.statusBarsIgnoringVisibility.getTop(d)
-    val bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(d)
+    val top = WindowInsets.statusBarsIgnoringVisibility.getTop(d)
+    val bottom = WindowInsets.navigationBars.getBottom(d)
     return with(d) { PaddingValues(start = if (single) 10.dp else 0.dp, end = if (single) 10.dp else 0.dp, top = top.toDp() + 10.dp, bottom = bottom.toDp() + 10.dp) }
 }
 
+/** Light status and navigation bar icons while the dark viewer is open. */
 @Composable
 internal fun LightSystemBars() {
     DisposableEffect(Unit) {
