@@ -602,7 +602,7 @@ fun Modifier.swipeDir(key: Any?, sign: Int, onDrag: (Float) -> Unit, onEnd: () -
  * color, so it reads as a soft tint instead of black or white.
  */
 /** The quiet card color every resting surface uses: a step up from the page, solid, in the theme's own tint. */
-val Tok.plate: Color get() = if (dark) androidx.compose.ui.graphics.lerp(bg, Color.White, 0.065f) else androidx.compose.ui.graphics.lerp(bg, Color.White, 0.78f)
+val Tok.plate: Color get() = if (dark) androidx.compose.ui.graphics.lerp(bg, Color.White, 0.085f) else androidx.compose.ui.graphics.lerp(bg, Color.White, 0.78f)
 
 /** Inside a [Card], dividers become small gaps of the page showing through, so rows read as stacked plates. */
 val LocalInCard = androidx.compose.runtime.staticCompositionLocalOf { false }
