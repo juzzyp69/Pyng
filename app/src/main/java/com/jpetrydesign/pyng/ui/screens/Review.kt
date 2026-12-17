@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.media.MediaMetadataRetriever
@@ -301,7 +303,7 @@ fun ReviewScreen(attachments: SnapshotStateList<Pending>, start: Int, onClose: (
     val acc = com.jpetrydesign.pyng.ui.theme.LocalTok.current.pal.let { it.plusD ?: it.pd }
     val accInk = com.jpetrydesign.pyng.ui.theme.inkOn(acc)
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(shown, enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = 420f)) { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+        AnimatedVisibility(shown, enter = slideInVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
             val hz = remember { dev.chrisbanes.haze.HazeState() }
             val item = items.getOrNull(cur)
             if (item == null) { LaunchedEffect(Unit) { close() }; return@AnimatedVisibility }
@@ -357,11 +359,11 @@ fun ReviewScreen(attachments: SnapshotStateList<Pending>, start: Int, onClose: (
                                             else -> 0
                                         }
                                         scope.launch {
-                                            if (dir == 0) { slide.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f), v); return@launch }
-                                            slide.animateTo(-dir * w, spring(dampingRatio = 1f, stiffness = 700f), v)
+                                            if (dir == 0) { slide.animateTo(0f, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), v); return@launch }
+                                            slide.animateTo(-dir * w, spring(dampingRatio = Springs.SnapD, stiffness = Springs.SnapS), v)
                                             cur += dir
                                             slide.snapTo(dir * w * 0.35f)
-                                            slide.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 420f))
+                                            slide.animateTo(0f, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS))
                                         }
                                     },
                                     onDragCancel = { scope.launch { slide.animateTo(0f) } },
@@ -400,7 +402,7 @@ fun ReviewScreen(attachments: SnapshotStateList<Pending>, start: Int, onClose: (
                             .padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        AnimatedVisibility(tool != null, enter = androidx.compose.animation.expandVertically(spring(dampingRatio = 0.82f, stiffness = 380f)) + fadeIn(), exit = androidx.compose.animation.shrinkVertically() + fadeOut()) {
+                        AnimatedVisibility(tool != null, enter = androidx.compose.animation.expandVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) + fadeIn(), exit = androidx.compose.animation.shrinkVertically() + fadeOut()) {
                             Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                                 when (tool) {
                                     "Crop" -> CropControls(item)
@@ -415,7 +417,7 @@ fun ReviewScreen(attachments: SnapshotStateList<Pending>, start: Int, onClose: (
                                 items.forEachIndexed { i, x ->
                                     val on = i == cur
                                     val shape = RoundedCornerShape(13.dp)
-                                    val sc by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.9f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "thumb")
+                                    val sc by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.9f, spring(dampingRatio = Springs.SnapD, stiffness = Springs.SnapS), label = "thumb")
                                     Box(
                                         Modifier.size(46.dp).graphicsLayer { scaleX = sc; scaleY = sc; alpha = if (on) 1f else 0.88f }
                                             .border(if (on) 2.5.dp else 1.dp, if (on) Color.White else Color.White.copy(alpha = 0.18f), shape).clip(shape)

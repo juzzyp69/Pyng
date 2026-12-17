@@ -38,7 +38,7 @@ val RELEASES = listOf(
     Release(
         "0.9.9.6", "Dec 15, 2026",
         highlights = listOf(
-            Highlight("Your phone's camera", "Camera opens Samsung Camera (or your phone's own), with Night mode, every lens and all its processing. Swipe back and everything you shot is in your message, at full quality.", "camera"),
+            Highlight("Your phone's camera", "Camera opens Samsung Camera (or your phone's own), with Night mode, every lens and all its processing. Swipe back and everything you shot is in your message, at full quality.", "icon", covers = listOf(0)),
         ),
         added = listOf(
             "Camera opens your phone's camera app, then brings back every photo and video you took\nWith full photo access they come back on their own; otherwise the photo picker opens so you can choose them",
@@ -47,13 +47,21 @@ val RELEASES = listOf(
             "Picking chats looks right: a picked chat's photo turns into a check, the others wear an empty ring on the photo's corner, and the whole row lights up\nThe check no longer sits on top of the message preview, and tapping anywhere on a row picks it",
             "Deleting several chats shows one message, with one Undo for all of them",
             "Photos open a touch smaller, with soft corners and room around them, and the clock steps away while you look\nScreenshots no longer have the phone's clock sitting on top of their own. Swipe down from the top to see it",
+            "Smart replies arrive before their close button, so the × is never there on its own, and they read as buttons on a light chat",
+            "Archived, Spam and Snoozed share one quiet line under your chats, and the swipe tip shows only your first two visits",
+            "Settings opens with one slim row for Archived, Starred, Scheduled and Trash, with a count only when there's something in it",
+            "Holding a message puts Reply, Copy, Forward and Star up top as icons, with Delete on its own at the bottom",
+            "Wallpapers show two little bubbles on each tile and stand out more in dark mode",
+            "Setup opens with Pyng's own icon and a tighter list of what it does",
+            "What's New no longer lists a highlight twice",
+            "Smoother motion everywhere: every animation now moves on one of four shared springs, so the app feels like one piece\nOpening a chat, each name, bubble and date arrives together; closing one, the words leave first; the search pour has a soft edge; the photo viewer's landing is quicker; small effects are shorter",
         ),
     ),
     Release(
         "0.9.9.5", "Dec 14, 2026",
         highlights = listOf(
-            Highlight("A camera of your own", "Tap the shutter for a photo, hold it for a clip up to 30 seconds. Flash, flip and zoom are right there, and shots go out at full quality. The button on the left opens your phone's camera instead, and what you shoot there comes back with you.", "camera"),
-            Highlight("Find your groups", "Type someone's name in a new conversation and every group they're in shows up. Add a second person and only the groups with both of them stay.", "groupname"),
+            Highlight("A camera of your own", "Tap the shutter for a photo, hold it for a clip up to 30 seconds. Flash, flip and zoom are right there, and shots go out at full quality. The button on the left opens your phone's camera instead, and what you shoot there comes back with you.", "camera", covers = listOf(0)),
+            Highlight("Find your groups", "Type someone's name in a new conversation and every group they're in shows up. Add a second person and only the groups with both of them stay.", "groupname", covers = listOf(1)),
         ),
         added = listOf(
             "Pyng's own camera: tap for a photo, hold for video up to 30 seconds, with flash, flip and zoom\nCamera shots always send at full quality. The phone camera button opens Samsung Camera (or your phone's) and brings back what you shoot",

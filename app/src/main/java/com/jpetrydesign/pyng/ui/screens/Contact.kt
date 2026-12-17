@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import com.jpetrydesign.pyng.ui.kit.glassSource
 import com.jpetrydesign.pyng.ui.kit.pane
 import android.content.Intent
@@ -478,7 +480,7 @@ fun ChatThemeScreen(nav: Nav, convId: String) {
                             T("Same as the app", size = 15.5.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             com.jpetrydesign.pyng.ui.kit.Toggle(matchApp)
                         }
-                        androidx.compose.animation.AnimatedVisibility(!matchApp, enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 360f)) + androidx.compose.animation.fadeIn(),
+                        androidx.compose.animation.AnimatedVisibility(!matchApp, enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) + androidx.compose.animation.fadeIn(),
                             exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
                             Column(
                                 Modifier.fillMaxWidth().background(panel, RoundedCornerShape(30.dp)).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 18.dp),
@@ -586,6 +588,11 @@ fun WallTile(name: String, wall: String?, on: Boolean, t: com.jpetrydesign.pyng.
         ) {
             if (wall != null) Wallpaper(wall, t)
             else Box(Modifier.fillMaxSize().background(t.surface))
+            // Two tiny bubbles on every wallpaper, so each tile reads as a chat and they tell apart at a glance.
+            if (wall != null && !add) Column(Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+                Box(Modifier.size(30.dp, 9.dp).clip(RoundedCornerShape(5.dp)).background(t.inBg))
+                Box(Modifier.align(Alignment.End).size(26.dp, 9.dp).clip(RoundedCornerShape(5.dp)).background(t.outBg))
+            }
             if (add) Box(Modifier.size(36.dp).clip(CircleShape).background(if (t.dark) Color(0xFF2A2D36) else Color.White), contentAlignment = Alignment.Center) { Ico(Icons.gallery, t.p, 17.dp) }
         }
         Spacer(Modifier.height(5.dp))

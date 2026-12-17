@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import com.jpetrydesign.pyng.ui.kit.pane
 import android.Manifest
 import android.annotation.SuppressLint
@@ -140,13 +142,17 @@ fun SetupScreen(startStep: Int, onDone: () -> Unit, onLog: () -> Unit) {
         AnimatedContent(
             targetState = step,
             transitionSpec = {
-                (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 320f)) { it / 6 } + fadeIn(tween(260))) togetherWith
+                (slideInHorizontally(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) { it / 6 } + fadeIn(tween(260))) togetherWith
                     (slideOutHorizontally(tween(200)) { -it / 8 } + fadeOut(tween(160)))
             },
             label = "setup",
         ) { s ->
             when (s) {
-                0 -> SetupPage(Icons.message, "Messages, your way", "Texts, chat features and group chats, in one app you make yours.", "Get started", { step = 1 }) {
+                0 -> SetupPage(
+                    Icons.message, "Messages, your way", "Texts, chat features and group chats, in one app you make yours.", "Get started", { step = 1 },
+                    // The first thing anyone sees is Pyng's own two-bubble icon, not a generic glyph.
+                    hero = { val pp = repo.prefs.state; AppIconPreview(AppIcons.key(pp.appIcon, AppIcons.colorFor(pp, pp.appIcon)), 96.dp) },
+                ) {
                     Feature(0, Icons.pinned, "Your people, front and center", "Pin up to 8 favorites at the top")
                     Feature(1, Icons.palette, "Make it yours", "Colors, duotones and gradients")
                     Feature(2, Icons.shield, "Private and secure", "Messages stay between your phone and Google Messages")
@@ -219,6 +225,7 @@ private fun SetupPage(
     onSecondary: () -> Unit = {},
     tertiary: String? = null,
     onTertiary: () -> Unit = {},
+    hero: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val t = LocalTok.current
@@ -228,7 +235,7 @@ private fun SetupPage(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(64.dp))
-            Box(Modifier.enter(0, pop = true)) { IconTile(icon) }
+            Box(Modifier.enter(0, pop = true)) { if (hero != null) hero() else IconTile(icon) }
             Spacer(Modifier.height(30.dp))
             T(title, size = 30.sp, weight = FontWeight.Bold, align = TextAlign.Center, letterSpacing = (-0.8).sp, lineHeight = 35.sp, modifier = Modifier.enter(1))
             Spacer(Modifier.height(12.dp))
@@ -248,12 +255,15 @@ private fun SetupPage(
 @Composable
 private fun Feature(i: Int, icon: String, title: String, sub: String) {
     val t = LocalTok.current
-    Column(Modifier.fillMaxWidth().padding(bottom = 22.dp).enter(3 + i), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) { Ico(icon, t.p, 19.dp) }
-        Spacer(Modifier.height(10.dp))
-        T(title, size = 16.sp, weight = FontWeight.SemiBold, align = TextAlign.Center)
-        Spacer(Modifier.height(4.dp))
-        T(sub, size = 13.5.sp, color = t.soft, align = TextAlign.Center, lineHeight = 19.sp)
+    // A tight list, icon then words, read in one glance.
+    Row(Modifier.fillMaxWidth().padding(bottom = 18.dp).enter(3 + i), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(t.tone), contentAlignment = Alignment.Center) { Ico(icon, t.p, 20.dp) }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            T(title, size = 16.sp, weight = FontWeight.SemiBold)
+            Spacer(Modifier.height(2.dp))
+            T(sub, size = 13.5.sp, color = t.soft, lineHeight = 19.sp)
+        }
     }
 }
 

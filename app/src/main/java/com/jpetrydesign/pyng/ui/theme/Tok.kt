@@ -290,13 +290,13 @@ fun wallBrushes(name: String, t: Tok): List<Brush> {
     val d = t.dark
     return when (name) {
         "Mist" -> listOf(
-            RadialSpec(t.s.a(if (d) 0x33 else 0x4D), 1f, 0f, 0.9f),
-            RadialSpec(t.p.a(if (d) 0x26 else 0x1F), 0f, 1f, 0.8f),
+            RadialSpec(t.s.a(if (d) 0x4D else 0x4D), 1f, 0f, 0.9f),
+            RadialSpec(t.p.a(if (d) 0x3A else 0x1F), 0f, 1f, 0.8f),
         ).map { it.brush() }
-        "Dusk" -> listOf(Brush.linearGradient(listOf(t.p.a(if (d) 0x33 else 0x29), t.s.a(if (d) 0x1A else 0x3D))))
+        "Dusk" -> listOf(Brush.linearGradient(listOf(t.p.a(if (d) 0x4A else 0x29), t.s.a(if (d) 0x2E else 0x3D))))
         "Aurora" -> listOf(
-            RadialSpec(t.s.a(if (d) 0x40 else 0x59), 0.15f, 0.2f, 0.7f),
-            RadialSpec(t.p.a(if (d) 0x40 else 0x33), 0.9f, 0.75f, 0.6f),
+            RadialSpec(t.s.a(if (d) 0x58 else 0x59), 0.15f, 0.2f, 0.7f),
+            RadialSpec(t.p.a(if (d) 0x55 else 0x33), 0.9f, 0.75f, 0.6f),
         ).map { it.brush() }
         "GlowLiquid" -> listOf(
             RadialSpec(t.s.a(if (d) 0x2E else 0x55), 1f, 0f, 0.9f),

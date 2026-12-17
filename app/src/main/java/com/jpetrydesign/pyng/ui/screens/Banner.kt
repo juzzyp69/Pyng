@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -92,7 +94,7 @@ fun InAppBanner(item: Pair<Conv, Msg>?, onOpen: (String) -> Unit, onClose: () ->
     LaunchedEffect(item, replying, holding) { if (item != null && !replying && !holding) { delay(6000); onClose() } }
     AnimatedVisibility(
         item != null,
-        enter = slideInVertically(spring(dampingRatio = 0.72f, stiffness = 420f)) { -it } + fadeIn(tween(150)),
+        enter = slideInVertically(spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) { -it } + fadeIn(tween(150)),
         exit = slideOutVertically(tween(220)) { -it } + fadeOut(tween(180)),
     ) {
         val (c, m) = last ?: return@AnimatedVisibility
@@ -118,12 +120,12 @@ fun InAppBanner(item: Pair<Conv, Msg>?, onOpen: (String) -> Unit, onClose: () ->
                                     // Flung or dragged far enough sideways: off it goes, carrying the flick's speed.
                                     kotlin.math.abs(dx.value) > wpx * 0.28f || (kotlin.math.abs(v.x) > 1000f && kotlin.math.abs(v.x) > kotlin.math.abs(v.y)) -> {
                                         val side = kotlin.math.sign(if (dx.value != 0f) dx.value else v.x)
-                                        dx.animateTo(side * wpx * 1.3f, spring(dampingRatio = 1f, stiffness = 600f), v.x); onClose()
+                                        dx.animateTo(side * wpx * 1.3f, spring(dampingRatio = Springs.SnapD, stiffness = Springs.SnapS), v.x); onClose()
                                     }
                                     dy.value < -40f || v.y < -800f -> onClose()
                                     else -> {
-                                        launch { dy.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 500f)) }
-                                        dx.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 500f))
+                                        launch { dy.animateTo(0f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) }
+                                        dx.animateTo(0f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS))
                                     }
                                 }
                                 holding = false

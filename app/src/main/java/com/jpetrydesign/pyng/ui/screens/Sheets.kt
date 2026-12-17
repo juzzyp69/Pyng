@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -56,6 +58,7 @@ import com.jpetrydesign.pyng.data.Conv
 import com.jpetrydesign.pyng.data.Msg
 import com.jpetrydesign.pyng.ui.kit.Avatar
 import com.jpetrydesign.pyng.ui.kit.EmojiData
+import com.jpetrydesign.pyng.ui.kit.Hairline
 import com.jpetrydesign.pyng.ui.kit.Ico
 import com.jpetrydesign.pyng.ui.kit.Icons
 import com.jpetrydesign.pyng.ui.kit.LocalRepo
@@ -151,7 +154,7 @@ fun MessageMenu(
                     }
                 }
             }
-            if (motion) k.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 420f)) else k.snapTo(1f)
+            if (motion) k.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) else k.snapTo(1f)
         } else if (liquid && budded) {
             // The bar and menu fade, then drain back into the message while the dim lifts.
             val g = geo
@@ -287,9 +290,9 @@ fun MessageMenu(
                 })
             }
             if (p.on("readAloud") && cur.text.isNotEmpty()) add(Act("Read aloud", Icons.volume) { Speaker.say(ctx, cur.text) })
-            add(Act("Delete", Icons.trash, danger = true) { onDelete(cur) })
             add(Act("Select more", Icons.select) { onSelect(cur) })
             add(Act("Info", Icons.details) { onDetails(cur) })
+            add(Act("Delete", Icons.trash, danger = true) { onDelete(cur) })
         }
         val canRemind = conv != null && cur.id.isNotEmpty()
         val remindChoices: @Composable (Dp) -> Unit = { start ->
@@ -341,14 +344,43 @@ fun MessageMenu(
                                 trailing?.invoke()
                             }
                         }
-                        // Remind me sits after Star and opens up into three times right here.
-                        val starAt = acts.indexOfFirst { it.icon == Icons.star }
-                        acts.forEachIndexed { j, a ->
+                        // The four you reach for most sit up top as icons; the rest are a short list, Delete last on its own.
+                        val order = listOf(Icons.reply, Icons.copy, Icons.forward, Icons.star)
+                        val quick = order.mapNotNull { ic -> acts.firstOrNull { it.icon == ic && !it.danger } }
+                        val rest = acts.filter { it !in quick && !it.danger }
+                        val danger = acts.filter { it.danger }
+                        if (quick.size >= 3) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
+                                quick.forEachIndexed { qi, a ->
+                                    Column(
+                                        Modifier.enter(qi).weight(1f).clip(RoundedCornerShape(16.dp)).clickable { a.go(); close() }.padding(vertical = 9.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Ico(a.icon, t.ink, 20.dp)
+                                        Spacer(Modifier.height(5.dp))
+                                        T(a.label.substringBefore(" "), size = 11.sp, weight = FontWeight.Medium, color = t.soft, maxLines = 1)
+                                    }
+                                }
+                            }
+                            Hairline()
+                        }
+                        val list = if (quick.size >= 3) rest else acts.filter { !it.danger }
+                        val starAt = list.indexOfFirst { it.icon == Icons.star }
+                        // Remind me opens up into three times right here (after Star, or first when Star is up top).
+                        if (starAt < 0 && canRemind) {
+                            row(Act("Remind me", Icons.bell) {}, { Ico(if (reminding) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", t.soft, 16.dp, 2.2f) }) { reminding = !reminding }
+                            remindChoices(51.dp)
+                        }
+                        list.forEachIndexed { j, a ->
                             row(a) { a.go(); close() }
                             if (j == starAt && canRemind) {
                                 row(Act("Remind me", Icons.bell) {}, { Ico(if (reminding) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", t.soft, 16.dp, 2.2f) }) { reminding = !reminding }
                                 remindChoices(51.dp)
                             }
+                        }
+                        if (danger.isNotEmpty()) {
+                            Hairline()
+                            danger.forEach { a -> row(a) { a.go(); close() } }
                         }
                     }
                 }

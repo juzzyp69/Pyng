@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -172,8 +174,8 @@ internal fun draftOf(mode: String, lk: AppLook): Draft {
 private fun Tok.mockHead() = if (dark) lerp(bg, Color.White, 0.07f) else lerp(bg, Color.White, 0.7f)
 private fun Tok.mockSheet() = if (dark) lerp(bg, Color.White, 0.05f) else Color.White
 
-private val Bounce = spring<Dp>(dampingRatio = 0.68f, stiffness = 300f)
-private val BounceF = spring<Float>(dampingRatio = 0.68f, stiffness = 300f)
+private val Bounce = spring<Dp>(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)
+private val BounceF = spring<Float>(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)
 
 /**
  * App appearance: a live preview on two small phones, Light / Dark / System, your color (or two, blended
@@ -221,7 +223,7 @@ fun AppColorPage(onClose: () -> Unit) {
 
     // Sliding in and out from the side, like any other page.
     val slide = remember { Animatable(1f) }
-    LaunchedEffect(Unit) { slide.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 380f)) }
+    LaunchedEffect(Unit) { slide.animateTo(0f, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) }
     var leaving by remember { mutableStateOf(false) }
     fun close() { if (leaving) return; leaving = true; asking = false; scope.launch { slide.animateTo(1f, tween(240)); onClose() } }
     fun save() {
@@ -297,7 +299,7 @@ fun AppColorPage(onClose: () -> Unit) {
                         }
                     }
                     // Under System: light and dark can each get their own color.
-                    AnimatedVisibility(dl.mode == "Match system", enter = androidx.compose.animation.expandVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) + fadeIn(), exit = androidx.compose.animation.shrinkVertically() + fadeOut()) {
+                    AnimatedVisibility(dl.mode == "Match system", enter = androidx.compose.animation.expandVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) + fadeIn(), exit = androidx.compose.animation.shrinkVertically() + fadeOut()) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable {
@@ -358,7 +360,7 @@ fun AppColorPage(onClose: () -> Unit) {
                         .clickable { if (!saving) { if (dirty) save() else close() } }.padding(horizontal = padH),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AnimatedVisibility(saving, enter = expandHorizontally(spring(dampingRatio = 0.6f, stiffness = 380f)) + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                    AnimatedVisibility(saving, enter = expandHorizontally(spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
                         Row { Ico(Icons.check, onAcc, 18.dp, 2.8f); Spacer(Modifier.width(6.dp)) }
                     }
                     T(if (saving) "Saved" else "Done", size = 16.sp, weight = FontWeight.SemiBold, color = onAcc)
@@ -547,7 +549,7 @@ internal fun HueBar(cur: Hsv, live: Boolean, onLive: (Boolean) -> Unit, onChange
 private fun Knob(c: Color, live: Boolean, x: Float, y: Float) {
     val density = LocalDensity.current
     val k = with(density) { 30.dp.toPx() }
-    val s by animateFloatAsState(if (live) 1.18f else 1f, spring(dampingRatio = 0.55f, stiffness = 420f), label = "knob")
+    val s by animateFloatAsState(if (live) 1.18f else 1f, spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS), label = "knob")
     Box(
         Modifier.offset { IntOffset((x - k / 2).toInt(), (y - k / 2).toInt()) }.size(30.dp)
             .graphicsLayer { scaleX = s; scaleY = s }.shadow(5.dp, CircleShape).clip(CircleShape).background(Color.White).padding(3.5.dp).clip(CircleShape).background(c),
@@ -558,7 +560,7 @@ private fun Knob(c: Color, live: Boolean, x: Float, y: Float) {
 @Composable
 private fun HexBubble(on: Boolean, c: Color, x: Float, y: Float) {
     val density = LocalDensity.current
-    val sc by animateFloatAsState(if (on) 1f else 0.4f, spring(dampingRatio = 0.6f, stiffness = 420f), label = "bubS")
+    val sc by animateFloatAsState(if (on) 1f else 0.4f, spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS), label = "bubS")
     val al by animateFloatAsState(if (on) 1f else 0f, tween(160), label = "bubA")
     if (al <= 0.01f) return
     val lift = with(density) { 22.dp.toPx() }
@@ -771,7 +773,7 @@ fun HomeMock(L: Tok, modifier: Modifier = Modifier, rows: Int = 5, pins: Int = 3
 @Composable
 internal fun PopDialog(bg: Color, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { a.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 420f)) }
+    LaunchedEffect(Unit) { a.animateTo(1f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) }
     Box(Modifier.fillMaxSize().zIndex(8f).background(Color.Black.copy(alpha = 0.34f * a.value.coerceIn(0f, 1f)))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
         .imePadding().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {

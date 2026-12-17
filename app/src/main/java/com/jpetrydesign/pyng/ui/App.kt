@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import com.jpetrydesign.pyng.ui.kit.glassSource
 import com.jpetrydesign.pyng.data.lookFor
 
@@ -241,7 +243,7 @@ fun PyngRoot(repo: Repo, nav: Nav) {
                 val peekBlur by androidx.compose.animation.core.animateDpAsState(if (peeking) 30.dp else 0.dp, tween(260), label = "peekBlur")
                 val peekSink by androidx.compose.animation.core.animateFloatAsState(
                     if (peeking) 0.94f else 1f,
-                    if (motion) androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f) else tween(0), label = "peekSink",
+                    if (motion) androidx.compose.animation.core.spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS) else tween(0), label = "peekSink",
                 )
                 Box(
                     Modifier.fillMaxSize()
@@ -277,15 +279,15 @@ private fun transition(forward: Boolean, mo: com.jpetrydesign.pyng.ui.kit.Mo): C
     // Minimal: a quick fade. Simple: a short, gentle slide. The liquid styles each settle their own way.
     if (mo == com.jpetrydesign.pyng.ui.kit.Mo.Minimal) return fadeIn(tween(120)) togetherWith fadeOut(tween(90))
     val sp = when (mo) {
-        com.jpetrydesign.pyng.ui.kit.Mo.Simple -> spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 1f, stiffness = 520f)
-        com.jpetrydesign.pyng.ui.kit.Mo.Pour -> spring(dampingRatio = 0.9f, stiffness = 300f)
-        com.jpetrydesign.pyng.ui.kit.Mo.Drop -> spring(dampingRatio = 0.76f, stiffness = 420f)
-        else -> spring(dampingRatio = 0.86f, stiffness = 380f)
+        com.jpetrydesign.pyng.ui.kit.Mo.Simple -> spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)
+        com.jpetrydesign.pyng.ui.kit.Mo.Pour -> spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)
+        com.jpetrydesign.pyng.ui.kit.Mo.Drop -> spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)
+        else -> spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)
     }
     // Both screens move on the same curve so the slide reads as one smooth motion: the new one comes in a
     // short way and fades up quickly; the old one drifts back a little and fades under it.
     val far = if (mo == com.jpetrydesign.pyng.ui.kit.Mo.Simple) 12 else 6
-    val outSp = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 1f, stiffness = 420f)
+    val outSp = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)
     return if (forward) (slideInHorizontally(sp) { it / far } + fadeIn(tween(160))) togetherWith
         (slideOutHorizontally(outSp) { -it / 12 } + fadeOut(tween(200)))
     else (slideInHorizontally(sp) { -it / 12 } + fadeIn(tween(160))) togetherWith
@@ -338,7 +340,7 @@ private fun Pane(nav: Nav, modifier: Modifier, wide: Boolean) {
             nav.back()
         } catch (c: kotlinx.coroutines.CancellationException) {
             val from = backP
-            backScope.launch { androidx.compose.animation.core.animate(from, 0f, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) { v, _ -> backP = v } }
+            backScope.launch { androidx.compose.animation.core.animate(from, 0f, animationSpec = androidx.compose.animation.core.spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) { v, _ -> backP = v } }
         }
     }
     LaunchedEffect(nav.top) { if (nav.forward) leavingP = 0f }

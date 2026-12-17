@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import androidx.compose.animation.core.Animatable
@@ -170,7 +172,7 @@ fun MessageRow(m: Msg, x: RowCtx, a: RowActs) {
     LaunchedEffect(Unit) {
         if (enterA.value < 1f) {
             if (!x.isNew && x.enterDelay > 0) delay(x.enterDelay.toLong())
-            enterA.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 320f))
+            enterA.animateTo(1f, spring(dampingRatio = Springs.GlideD, stiffness = 600f))
         }
     }
     val shape = bubbleShape(me, x.prevSame, x.nextSame, x.shape.first, x.shape.second)
@@ -179,22 +181,23 @@ fun MessageRow(m: Msg, x: RowCtx, a: RowActs) {
     // Pressing a bubble shrinks it a touch; holding hands it to the menu with a buzz.
     val press = remember { Animatable(1f) }
 
-    Column(Modifier.fillMaxWidth()) {
+    // The name, the bubble and its reactions arrive together as one piece.
+    Column(Modifier.fillMaxWidth().graphicsLayer {
+        val k = enterA.value
+        alpha = k.coerceIn(0f, 1f)
+        if (k < 1f) {
+            translationX = (if (me) 80f else -80f) * (1f - k) * density.density / 2.6f
+            val s = 0.94f + 0.06f * k; scaleX = s; scaleY = s
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (me) 1f else 0f, 1f)
+        }
+    }) {
         if (x.senderName != null) {
             T(x.senderName, size = 12.sp, weight = FontWeight.SemiBold, color = x.nameColor ?: t.soft, modifier = Modifier.padding(start = if (x.group) 46.dp else 14.dp, top = 14.dp))
         }
         Box(
             // Tight within a run from one person, more room when the sender changes.
             Modifier.fillMaxWidth().padding(top = if (x.senderName != null) 4.dp else if (x.prevSame) 3.dp else 12.dp)
-                .graphicsLayer {
-                    val k = enterA.value
-                    alpha = k.coerceIn(0f, 1f) * (if (m.status == "OUTGOING_SCHEDULED") 0.7f else 1f)
-                    if (k < 1f) {
-                        translationX = (if (me) 80f else -80f) * (1f - k) * density.density / 2.6f
-                        val s = 0.9f + 0.1f * k; scaleX = s; scaleY = s
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (me) 1f else 0f, 1f)
-                    }
-                }
+                .graphicsLayer { alpha = if (m.status == "OUTGOING_SCHEDULED") 0.7f else 1f }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = a.onSide),
         ) {
             // Reply arrow that appears while swiping a bubble.
@@ -250,7 +253,7 @@ fun MessageRow(m: Msg, x: RowCtx, a: RowActs) {
                                                 val held = scope.launch { delay(90); press.animateTo(0.96f, tween(260)) }
                                                 tryAwaitRelease()
                                                 held.cancel()
-                                                scope.launch { press.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 600f)) }
+                                                scope.launch { press.animateTo(1f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) }
                                             },
                                             onTap = { a.onTap() },
                                             onDoubleTap = if (x.selecting) null else ({ a.onDouble() }),
@@ -261,7 +264,7 @@ fun MessageRow(m: Msg, x: RowCtx, a: RowActs) {
                                         onDrag = { d -> scope.launch { swipe.snapTo((swipe.value + d * 0.8f).coerceIn(0f, maxPx)) } },
                                         onEnd = {
                                             if (swipe.value > trigger) a.onReply()
-                                            scope.launch { swipe.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 500f)) }
+                                            scope.launch { swipe.animateTo(0f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) }
                                         },
                                     ),
                             ) {
@@ -355,7 +358,7 @@ private fun Modifier.fadeUp(): Modifier {
 @Composable
 private fun ReactionPill(text: String, t: Tok, modifier: Modifier, onClick: (() -> Unit)? = null) {
     val k = remember { Animatable(0f) }
-    LaunchedEffect(text) { k.snapTo(0f); k.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f)) }
+    LaunchedEffect(text) { k.snapTo(0f); k.animateTo(1f, spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS)) }
     Box(
         modifier.graphicsLayer { scaleX = k.value; scaleY = k.value }
             .shadow(4.dp, RoundedCornerShape(13.dp), clip = false, ambientColor = t.shadow, spotColor = t.shadow)
@@ -368,7 +371,7 @@ private fun ReactionPill(text: String, t: Tok, modifier: Modifier, onClick: (() 
 @Composable
 private fun BurstEmoji(e: String, modifier: Modifier) {
     val k = remember { Animatable(0f) }
-    LaunchedEffect(e) { k.animateTo(1f, tween(850)) }
+    LaunchedEffect(e) { k.animateTo(1f, tween(450, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
     val v = k.value
     Box(modifier.graphicsLayer {
         val s = if (v < 0.3f) 0.2f + v / 0.3f * 1.1f else 1.3f - (v - 0.3f) / 0.7f * 0.3f
@@ -834,8 +837,8 @@ private fun StatusLine(st: Triple<String, String, Boolean>?, face: Who?, t: Tok,
     if (st != null) last = st
     androidx.compose.animation.AnimatedVisibility(
         st != null,
-        enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.expandVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) +
-            androidx.compose.animation.scaleIn(spring(dampingRatio = 0.55f, stiffness = 520f), initialScale = 0.8f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
+        enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.expandVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) +
+            androidx.compose.animation.scaleIn(spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS), initialScale = 0.8f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
         exit = androidx.compose.animation.fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(220)),
     ) {
         val s = last ?: return@AnimatedVisibility
@@ -843,7 +846,7 @@ private fun StatusLine(st: Triple<String, String, Boolean>?, face: Who?, t: Tok,
         androidx.compose.animation.AnimatedContent(
             targetState = s,
             transitionSpec = {
-                (androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.7f, stiffness = 500f)) { it } + androidx.compose.animation.fadeIn(tween(180))) togetherWith
+                (androidx.compose.animation.slideInVertically(spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) { it } + androidx.compose.animation.fadeIn(tween(180))) togetherWith
                     (androidx.compose.animation.slideOutVertically(tween(180)) { -it } + androidx.compose.animation.fadeOut(tween(140)))
             },
             label = "status",
@@ -918,7 +921,7 @@ private fun SaveDot(t: Tok, key: String, onSave: () -> Unit, modifier: Modifier 
     val target = Saves.progress[key] ?: 0f
     val done = Saves.done[key] == true
     val fill by androidx.compose.animation.core.animateFloatAsState(
-        if (done) 1f else target, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 140f), label = "saveFill",
+        if (done) 1f else target, androidx.compose.animation.core.spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), label = "saveFill",
     )
     val working = Saves.progress.containsKey(key) && !done
     val ctx = androidx.compose.ui.platform.LocalContext.current

@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -304,7 +306,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
         dragScope.launch {
             ghostPos.snapTo(dragPointer + grab)
             ghostAlpha.snapTo(1f)
-            launch { ghostScale.snapTo(1f); ghostScale.animateTo(1.12f, spring(dampingRatio = 0.6f, stiffness = 500f)) }
+            launch { ghostScale.snapTo(1f); ghostScale.animateTo(1.12f, spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS)) }
             launch { ghostAlpha.animateTo(0.94f, tween(140)) }
         }
     }
@@ -369,8 +371,8 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                 launch { ghostScale.animateTo(0.6f, tween(200)) }
                 ghostAlpha.animateTo(0f, tween(200))
             } else {
-                launch { ghostScale.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 420f)) }
-                ghostPos.animateTo(dest, spring(dampingRatio = 0.82f, stiffness = 380f))
+                launch { ghostScale.animateTo(1f, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) }
+                ghostPos.animateTo(dest, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS))
             }
             ghostId = null
         }
@@ -521,7 +523,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                 if (unknownIds.isNotEmpty() && !editPins) item("unknown") { Box(onSheet) { UnknownCard(unknownIds.size) { unknownSheet = true } } }
                 items(rows, key = { "r:" + it.id }, contentType = { "row" }) { c ->
                     val i = rows.indexOf(c)
-                    Box((if (glide) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = 0.9f, stiffness = 380f)) else Modifier).then(onSheet)) { ConvRow(
+                    Box((if (glide) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) else Modifier).then(onSheet)) { ConvRow(
                         c = c, index = i, pinMark = layout == "List" && c.id in pinnedIds, count = countOf(c), unread = unreadOf(c),
                         typing = typingOf(c), selected = wide && (nav.top as? Route.Thread)?.id == c.id,
                         onOpen = { nav.openChat(c.id) }, onMenu = { menuFor = c },
@@ -548,13 +550,20 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         androidx.compose.material3.CircularProgressIndicator(color = t.soft, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                     }
                 }
-                if (snoozedNow.isNotEmpty() && cat == "primary") item("snoozed") { Box(onSheet) { FolderRow(Icons.clock, "Snoozed · ${snoozedNow.size}") { nav.go(Route.Lists("snoozed")) } } }
-                if (archCount > 0) item("arch") { Box(onSheet) { FolderRow(Icons.archive, "Archived · $archCount") { nav.go(Route.Lists("archived")) } } }
-                if (spamCount > 0) item("spam") { Box(onSheet) { FolderRow(Icons.shield, "Spam & blocked · $spamCount") { nav.go(Route.Lists("spam")) } } }
+                // Snoozed, Archived and Spam share one quiet line under the chats instead of a row each.
+                val folders = listOfNotNull(
+                    if (snoozedNow.isNotEmpty() && cat == "primary") Triple(Icons.clock, "Snoozed ${snoozedNow.size}", "snoozed") else null,
+                    if (archCount > 0) Triple(Icons.archive, "Archived $archCount", "archived") else null,
+                    if (spamCount > 0) Triple(Icons.shield, "Spam $spamCount", "spam") else null,
+                )
+                if (folders.isNotEmpty()) item("folders") { Box(onSheet) { FolderLine(folders) { nav.go(Route.Lists(it)) } } }
                 item("hint") { Box(if (sheetMode) onSheet.heightIn(min = 400.dp) else Modifier.fillMaxWidth()) {
+                    // The swipe tip shows the first two times Home opens, then it's gone for good.
+                    val tipRuns = remember { repo.prefs.state.opts["swipeTipRuns"]?.toIntOrNull() ?: 0 }
+                    LaunchedEffect(Unit) { if (tipRuns < 2) repo.prefs.setOpt("swipeTipRuns", (tipRuns + 1).toString()) }
                     val v = mapOf("Read/Unread" to "mark read", "Archive" to "archive", "Delete" to "delete", "Pin" to "pin", "Mute" to "mute")
                     val parts = listOfNotNull(v[p.opt("swipeR")]?.let { "swipe right to $it" }, v[p.opt("swipe")]?.let { "swipe left to $it" })
-                    if (parts.isNotEmpty() && rows.isNotEmpty()) T(
+                    if (tipRuns < 2 && parts.isNotEmpty() && rows.isNotEmpty()) T(
                         parts.joinToString(", ").replaceFirstChar { it.uppercase() }, size = 11.5.sp, color = t.faint, align = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     )
@@ -580,8 +589,8 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         }
                         androidx.compose.animation.AnimatedVisibility(
                             greet || urgent,
-                            enter = androidx.compose.animation.expandVertically(spring(dampingRatio = 0.86f, stiffness = 380f), expandFrom = Alignment.Top) + fadeIn(tween(220)),
-                            exit = androidx.compose.animation.shrinkVertically(spring(dampingRatio = 0.92f, stiffness = 260f), shrinkTowards = Alignment.Top) + fadeOut(tween(200)),
+                            enter = androidx.compose.animation.expandVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), expandFrom = Alignment.Top) + fadeIn(tween(220)),
+                            exit = androidx.compose.animation.shrinkVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), shrinkTowards = Alignment.Top) + fadeOut(tween(200)),
                         ) {
                         Column {
                         Spacer(Modifier.height(3.dp))
@@ -654,7 +663,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
             // Selecting chats: a frosted bar with what you can do to all of them.
             val picking = Selecting.ids.isNotEmpty()
             androidx.activity.compose.BackHandler(enabled = picking) { Selecting.ids = emptySet() }
-            val pickK by animateFloatAsState(if (picking) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 420f), label = "pickBar")
+            val pickK by animateFloatAsState(if (picking) 1f else 0f, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), label = "pickBar")
             if (pickK > 0.01f) SelectBar(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 22.dp)
                     .graphicsLayer { alpha = pickK.coerceIn(0f, 1f); translationY = (1f - pickK) * 120.dp.toPx() },
@@ -683,10 +692,10 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { Moments.worthADot(ctx0, repo) }.getOrDefault(false) }
                     }
                     if (dot) {
-                        // A few soft pulses when it appears, then it rests (nothing animating forever on Home).
+                        // One soft pulse when it appears, then it rests (nothing animating forever on Home).
                         val g = remember { Animatable(1f) }
                         val pulse = com.jpetrydesign.pyng.ui.kit.LocalMotion.current
-                        LaunchedEffect(Unit) { if (pulse) repeat(3) { g.animateTo(0.55f, tween(700)); g.animateTo(1f, tween(700)) } }
+                        LaunchedEffect(Unit) { if (pulse) { g.animateTo(0.5f, tween(450)); g.animateTo(1f, tween(450)) } }
                         Box(
                             Modifier.align(Alignment.TopEnd).padding(top = 11.dp, end = 11.dp).size(11.dp)
                                 .graphicsLayer { alpha = g.value }
@@ -725,7 +734,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
         androidx.compose.animation.AnimatedVisibility(
             hint != null,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 34.dp),
-            enter = fadeIn(tween(150)) + androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { it / 2 },
+            enter = fadeIn(tween(150)) + androidx.compose.animation.slideInVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) { it / 2 },
             exit = fadeOut(tween(150)),
         ) {
             var lastHint by remember { mutableStateOf("") }
@@ -747,7 +756,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
         androidx.compose.animation.AnimatedVisibility(
             editPins && hint == null,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 30.dp),
-            enter = fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { it / 2 },
+            enter = fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) { it / 2 },
             exit = fadeOut(tween(140)),
         ) {
             androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
@@ -792,13 +801,21 @@ fun swipeAct(repo: com.jpetrydesign.pyng.data.Repo, c: Conv, action: String) {
     }
 }
 
+/** Snoozed, Archived and Spam as small pills on one line, centered under the chats. */
 @Composable
-private fun FolderRow(icon: String, label: String, onClick: () -> Unit) {
+private fun FolderLine(items: List<Triple<String, String, String>>, onOpen: (String) -> Unit) {
     val t = LocalTok.current
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(t.neutral), contentAlignment = Alignment.Center) { Ico(icon, t.neutralInk, 18.dp) }
-        Spacer(Modifier.width(14.dp))
-        T(label, size = 14.5.sp, weight = FontWeight.Medium, color = t.soft)
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        items.forEach { (icon, label, route) ->
+            Row(
+                Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(t.neutral.copy(alpha = 0.7f)).clickable { onOpen(route) }.padding(horizontal = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Ico(icon, t.soft, 15.dp)
+                Spacer(Modifier.width(7.dp))
+                T(label, size = 13.sp, weight = FontWeight.Medium, color = t.soft)
+            }
+        }
     }
 }
 
@@ -948,7 +965,7 @@ fun ConvRow(
                                         onSwipe(dir)
                                         kotlinx.coroutines.delay(160)
                                     }
-                                    dx.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 420f))
+                                    dx.animateTo(0f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS))
                                 }
                             },
                             onDragCancel = { scope.launch { dx.animateTo(0f) } },
@@ -966,7 +983,7 @@ fun ConvRow(
                     // Hidden while its copy is flying into (or back out of) the chat, so it's only ever seen once.
                     Box(Modifier.graphicsLayer { alpha = if (com.jpetrydesign.pyng.ui.FlyingAvatar.key == c.id) 0f else 1f }) {
                         // Picking: the photo turns over to a check when picked; unpicked ones wear an empty ring on its corner.
-                        val flip by animateFloatAsState(if (picked == true) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = 520f), label = "pickFlip")
+                        val flip by animateFloatAsState(if (picked == true) 1f else 0f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS), label = "pickFlip")
                         Box(Modifier.graphicsLayer { val sc = 1f - 0.12f * kotlin.math.sin(flip * Math.PI.toFloat()); scaleX = sc; scaleY = sc }) {
                             WhoAvatar(who, av, 17.sp)
                             if (flip > 0.01f) Box(
@@ -1150,7 +1167,7 @@ private fun PinItem(pin: Pin, index: Int, ctl: PinCtl, modifier: Modifier = Modi
                         if (prev != null && System.currentTimeMillis() < dh.animUntil && (prev - pos).getDistance() > 2f) {
                             scope.launch {
                                 shift.snapTo(shift.value + (prev - pos))
-                                shift.animateTo(Offset.Zero, spring(dampingRatio = 0.78f, stiffness = 420f))
+                                shift.animateTo(Offset.Zero, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS))
                             }
                         }
                     }
@@ -1513,8 +1530,8 @@ private class Jelly(motion: Boolean) {
     val x = Animatable(if (motion) 0f else 1f)
     val y = Animatable(if (motion) 0f else 1f)
     suspend fun play() = kotlinx.coroutines.coroutineScope {
-        launch { x.animateTo(1f, spring(dampingRatio = 0.52f, stiffness = 420f)) }
-        launch { y.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 300f)) }
+        launch { x.animateTo(1f, spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS)) }
+        launch { y.animateTo(1f, spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS)) }
     }
 }
 
@@ -1593,7 +1610,7 @@ private fun PeekBody(cur: Conv, repo: com.jpetrydesign.pyng.data.Repo, t: com.jp
                             val away = kotlin.math.sign(drag.value) * size.height * 0.6f
                             scope.launch { drag.animateTo(away, androidx.compose.animation.core.tween(200)) }
                             dismissNow()
-                        } else scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 520f)) }
+                        } else scope.launch { drag.animateTo(0f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) }
                     }
                 }
             }
@@ -1933,7 +1950,7 @@ private fun ProfileCard(anchor: androidx.compose.ui.geometry.Rect, nav: Nav, tra
     val density = androidx.compose.ui.platform.LocalDensity.current
     androidx.activity.compose.BackHandler(onBack = onClose)
     val pop = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 520f)) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) }
     val shape = RoundedCornerShape(26.dp)
     Box(Modifier.fillMaxSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onClose)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -2017,8 +2034,8 @@ private fun CategoryBar(items: List<Pair<String, String>>, cur: String, unread: 
         if (!placed) { left.snapTo(x); right.snapTo(x + w); placed = true; return@LaunchedEffect }
         // The edge in the direction of travel moves first; the other catches up, so the pill stretches a little.
         val goingRight = x > left.value
-        val fast = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.78f, stiffness = 900f)
-        val slow = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.82f, stiffness = 420f)
+        val fast = androidx.compose.animation.core.spring<Float>(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)
+        val slow = androidx.compose.animation.core.spring<Float>(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)
         launch { left.animateTo(x, if (goingRight) slow else fast) }
         launch { right.animateTo(x + w, if (goingRight) fast else slow) }
         // Keep the picked one in view.

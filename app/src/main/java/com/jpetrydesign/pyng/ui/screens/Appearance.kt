@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import com.jpetrydesign.pyng.ui.kit.glassSource
 import com.jpetrydesign.pyng.ui.kit.pane
 import com.jpetrydesign.pyng.ui.kit.frost
@@ -152,8 +154,8 @@ fun AppearanceScreen(nav: Nav) {
                 // How strong and how blurry the frost is, across the whole app.
                 androidx.compose.animation.AnimatedVisibility(
                     !solid && styleOpen,
-                    enter = androidx.compose.animation.expandVertically(spring(dampingRatio = 0.8f, stiffness = 340f), expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
-                    exit = androidx.compose.animation.shrinkVertically(spring(dampingRatio = 1f, stiffness = 420f), shrinkTowards = Alignment.Top) + fadeOut(tween(140)),
+                    enter = androidx.compose.animation.expandVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
+                    exit = androidx.compose.animation.shrinkVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), shrinkTowards = Alignment.Top) + fadeOut(tween(140)),
                 ) {
                     Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
                         @Composable fun slider(label: String, key: String, def: Int, max: Int, unit: String) {
@@ -172,7 +174,7 @@ fun AppearanceScreen(nav: Nav) {
                     }
                 }
                 androidx.compose.animation.AnimatedVisibility(!solid, enter = fadeIn() + androidx.compose.animation.expandVertically(), exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
-                    val turn by androidx.compose.animation.core.animateFloatAsState(if (styleOpen) 180f else 0f, spring(dampingRatio = 0.62f, stiffness = 320f), label = "arrow")
+                    val turn by androidx.compose.animation.core.animateFloatAsState(if (styleOpen) 180f else 0f, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), label = "arrow")
                     Box(
                         Modifier.fillMaxWidth().height(44.dp).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { styleOpen = !styleOpen },
                         contentAlignment = Alignment.Center,
@@ -621,7 +623,7 @@ object AppIcons {
 }
 
 @Composable
-private fun AppIconPreview(key: String, size: Dp = 58.dp) {
+internal fun AppIconPreview(key: String, size: Dp = 58.dp) {
     // The real launcher artwork, drawn the way a round icon mask shows it.
     val ctx = LocalContext.current
     val res = ctx.resources
@@ -767,7 +769,7 @@ private fun StyleStudio(kind: String?, onClose: () -> Unit) {
     }
     AnimatedVisibility(
         kind != null, modifier = Modifier.zIndex(12f),
-        enter = slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 380f)) { it } + fadeIn(tween(160)),
+        enter = slideInHorizontally(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) { it } + fadeIn(tween(160)),
         exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(180)),
     ) {
         val k = last ?: return@AnimatedVisibility

@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -130,21 +132,23 @@ fun SettingsScreen(nav: Nav) {
             Triple(Icons.clock, "Scheduled", p.scheduled.size) to "scheduled",
             Triple(Icons.trash, "Trash", p.trash.size) to "trash",
         )
-        // Four across when there's room; two by two in a narrow pane (the Fold's side-by-side view, small cover screens).
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cols = if (maxWidth < 380.dp) 2 else 4
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                tiles.chunked(cols).forEachIndexed { r, row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEachIndexed { c, (x, kind) ->
-                            Column(Modifier.weight(1f).enter(1 + r * cols + c, pop = true).clip(RoundedCornerShape(22.dp)).background(t.surface).press(0.95f) { nav.go(Route.Lists(kind)) }.padding(14.dp)) {
-                                Ico(x.first, t.p, 19.dp)
-                                Spacer(Modifier.height(10.dp))
-                                T("${x.third}", size = 20.sp, weight = FontWeight.SemiBold, maxLines = 1)
-                                T(x.second, size = 12.5.sp, color = t.soft, maxLines = 1)
-                            }
-                        }
+        // One slim row of four: icon, name, and a count only when there's something in it.
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.surface).padding(vertical = 6.dp)) {
+            tiles.forEachIndexed { i, (x, kind) ->
+                Column(
+                    Modifier.weight(1f).enter(1 + i, pop = true).clip(RoundedCornerShape(18.dp)).press(0.95f) { nav.go(Route.Lists(kind)) }.padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box {
+                        Ico(x.first, t.p, 20.dp)
+                        if (x.third > 0) Box(
+                            Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-8).dp).height(17.dp).widthIn(min = 17.dp)
+                                .clip(RoundedCornerShape(9.dp)).background(t.tone).padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { T(if (x.third > 99) "99+" else "${x.third}", size = 10.5.sp, weight = FontWeight.SemiBold, color = t.p, maxLines = 1) }
                     }
+                    Spacer(Modifier.height(7.dp))
+                    T(x.second, size = 12.sp, color = t.soft, maxLines = 1)
                 }
             }
         }

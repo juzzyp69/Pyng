@@ -60,7 +60,8 @@ import com.jpetrydesign.pyng.ui.theme.Tok
 import kotlinx.coroutines.delay
 
 /** A feature big enough for its own card at the top of What's new. [art] picks the picture on the card. */
-data class Highlight(val title: String, val body: String, val art: String)
+/** A featured card. [covers]: which "added" lines it already tells, so they aren't listed again below it. */
+data class Highlight(val title: String, val body: String, val art: String, val covers: List<Int> = emptyList())
 
 /**
  * After an update: the biggest changes as cards you can swipe through (they move on by themselves until
@@ -79,7 +80,8 @@ fun WhatsNewSheet(r: Release?, onAll: () -> Unit, onDone: () -> Unit) {
             cur.added.take(3).map { Highlight(it.substringBefore('\n'), it.substringAfter('\n', ""), "icon") }
         }
         val heads = cards.map { it.title.lowercase() }.toSet()
-        val rest = cur.added.filter { it.substringBefore('\n').lowercase() !in heads }
+        val covered = cards.flatMap { it.covers }.toSet()
+        val rest = cur.added.filterIndexed { i, it -> i !in covered && it.substringBefore('\n').lowercase() !in heads }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 6.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

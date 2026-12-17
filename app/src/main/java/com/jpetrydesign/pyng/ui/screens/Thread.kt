@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import com.jpetrydesign.pyng.ui.kit.glassSource
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -502,7 +504,7 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                         }
                         .swipeDir(convId, -1,
                             onDrag = { d -> tsShift = (tsShift + d * 0.7f).coerceIn(-with(density) { (if (joined) 116.dp else 76.dp).toPx() }, 0f) },
-                            onEnd = { scope.launch { val a = Animatable(tsShift); a.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 420f)) { tsShift = value } } },
+                            onEnd = { scope.launch { val a = Animatable(tsShift); a.animateTo(0f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) { tsShift = value } } },
                         ),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPad, bottom = with(density) { bottomH.toDp() } + 12.dp),
                 ) {
@@ -546,8 +548,9 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                         val newerGap = newer != null && (newer.ts - last.ts > 60 * 60_000L || dayOf(newer.ts) != dayOf(last.ts))
                         val nextSame = !newerGap && same(newer, last)
                         // Older messages glide up to make room instead of jumping.
-                        Column(if (motion) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = 0.9f, stiffness = 380f)) else Modifier) {
-                            if (gap && m.ts > 0) T(stamp(m.ts), size = 12.sp, weight = FontWeight.Medium, color = t.soft, modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp), align = androidx.compose.ui.text.style.TextAlign.Center)
+                        Column(if (motion) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) else Modifier) {
+                            // The date line fades in with the first message under it, never ahead of it.
+                            if (gap && m.ts > 0) T(stamp(m.ts), size = 12.sp, weight = FontWeight.Medium, color = t.soft, modifier = Modifier.fillMaxWidth().introFade(if (motion && i < 6 && m.key in introKeys && m.key !in introPlayed) 40 + i * 30 else -1).padding(top = 22.dp, bottom = 8.dp), align = androidx.compose.ui.text.style.TextAlign.Center)
                             if (m.isSys) {
                                 Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
                                     T(m.text.ifEmpty { sysText(m.status) }, size = 12.sp, weight = FontWeight.Medium, color = t.soft, align = androidx.compose.ui.text.style.TextAlign.Center,
@@ -576,7 +579,7 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
                                         quote = quote, senderName = if (conv?.group == true && !m.fromMe && !prevSame) (sender?.short ?: m.senderFirst.ifBlank { m.sender }) else null,
                                         senderWho = sender?.let { whoOf(it) }, starred = p.isStarred(m.key), chips = if (m.fromMe) emptyList() else chips,
                                         showPreview = p.on("previews") && spamWhy == null, tsShift = tsShift, timeLabel = clock(m.ts) + if (joined) " · " + repo.joins.last4(m.convId) else "",
-                                        enterDelay = if (i < 10 && m.key in introKeys && introPlayed.add(m.key)) (80 + i * 45) else -1,
+                                        enterDelay = if (i < 6 && m.key in introKeys && introPlayed.add(m.key)) (40 + i * 30) else -1,
                                         isNew = m.ts > openedAt && !sendFx.arrived(m), burst = burst?.takeIf { b -> b.first == m.key || bundle?.any { it.first.key == b.first } == true }?.second, myId = myId,
                                         nameColor = if (conv?.group == true && !m.fromMe) groupNameColor(t, conv.others.indexOfFirst { it.id == m.participantId }) else null,
                                         bundle = bundle,
@@ -923,7 +926,7 @@ private fun ThreadHeader(t: Tok, c: Conv?, typing: Boolean, wide: Boolean, onBac
                         val d = drag; drag = 0f
                         val v = vt.calculateVelocity().x
                         val go = kotlin.math.abs(d) >= reach || (kotlin.math.abs(v) > 1200f && kotlin.math.abs(d) > reach * 0.4f && kotlin.math.sign(v) == kotlin.math.sign(d))
-                        hScope.launch { shownA.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f), v) }
+                        hScope.launch { shownA.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS), v) }
                         if (go) swipeNow(d < 0)
                     },
                     onDragCancel = { drag = 0f; hScope.launch { shownA.animateTo(0f) } },
@@ -1143,7 +1146,7 @@ private class FxPart(val emoji: String?, val x: Float, val delay: Float, val dur
 private fun UndoSendPill(t: Tok, visible: Boolean, onUndo: () -> Unit) {
     androidx.compose.animation.AnimatedVisibility(
         visible,
-        enter = androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.85f),
+        enter = androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.scaleIn(spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS), initialScale = 0.85f),
         exit = androidx.compose.animation.fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.9f),
         modifier = Modifier.fillMaxWidth(),
     ) {

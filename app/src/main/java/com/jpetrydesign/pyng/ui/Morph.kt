@@ -29,6 +29,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.toSize
@@ -159,7 +162,8 @@ fun AnimatedVisibilityScope.MorphScreen(m: Morph, grow: Boolean, shrink: Boolean
             fly.snapTo(1f); flying = true; slot.hidden = true
             scope.launch { fly.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 320f)) }
         }
-        scope.launch { shown.animateTo(0f, tween(130)) }
+        // The words go first, quickly, so they never sit over the list the shape is draining back into.
+        scope.launch { shown.animateTo(0f, tween(90)) }
         withTimeoutOrNull(900) {
             kotlinx.coroutines.coroutineScope {
                 edges.forEachIndexed { i, e -> launch { e.animateTo(0f, edgeSpring(mo, i, back = true)) } }
@@ -199,9 +203,15 @@ fun AnimatedVisibilityScope.MorphScreen(m: Morph, grow: Boolean, shrink: Boolean
     Box(Modifier.fillMaxSize().onGloballyPositioned { c -> val r = c.boundsInRoot(); if (box != r) box = r }) {
         if (gone) return@Box
         // The liquid itself: the screen's own background, spreading over what's underneath.
+        // A soft shadow rides its edge, so it reads as a sheet pouring over the screen, not a hard cut through it.
+        val edgeShadow = remember(t.dark) { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
         if (growing) Canvas(Modifier.fillMaxSize()) {
             val s = shapeNow(size.width, size.height)
-            drawRoundRect(t.bg, Offset(s.l, s.t), Size((s.r - s.l).coerceAtLeast(0f), (s.b - s.t).coerceAtLeast(0f)), androidx.compose.ui.geometry.CornerRadius(s.radius))
+            val open = edges.minOf { it.value }.coerceIn(0f, 1f)
+            edgeShadow.color = t.bg.toArgb()
+            edgeShadow.setShadowLayer(24f * density.density, 0f, 6f * density.density,
+                androidx.compose.ui.graphics.Color.Black.copy(alpha = (if (t.dark) 0.45f else 0.16f) * (1f - open)).toArgb())
+            drawIntoCanvas { c -> c.nativeCanvas.drawRoundRect(s.l, s.t, s.r.coerceAtLeast(s.l), s.b.coerceAtLeast(s.t), s.radius, s.radius, edgeShadow) }
         }
         val d = density.density
         Box(

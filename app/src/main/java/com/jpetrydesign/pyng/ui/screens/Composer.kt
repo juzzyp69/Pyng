@@ -2,6 +2,8 @@
 
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ContentUris
@@ -295,15 +297,19 @@ fun Composer(
             AnimatedVisibility(smart && !smartClosed && panel == null && !recording, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 val replies = if (lastIncoming.trim().endsWith("?")) listOf("Yes!", "Let me check", "Not sure 🤔") else listOf("Sounds good!", "Haha yes", "On it 👍")
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                    // Close button sits right beside the first suggestion.
+                    // Close button sits right beside the first suggestion, and arrives last so it's never there alone.
+                    // In light mode the chips carry the incoming-bubble grey, so they read as buttons on a white chat.
+                    val chipFill = if (t.dark) Color.Transparent else t.inBg.copy(alpha = 0.92f)
                     Box(
-                        Modifier.budIn(0).size(36.dp).edge(CircleShape, elevation = 3.dp).frost(CircleShape, t.glassStrong, 14.dp)
-                            .press(0.9f) { smartClosed = true },
+                        Modifier.budIn(replies.size).size(36.dp).edge(CircleShape, elevation = 3.dp).frost(CircleShape, t.glassStrong, 14.dp)
+                            .background(chipFill, CircleShape).press(0.9f) { smartClosed = true },
                         contentAlignment = Alignment.Center,
                     ) { Ico(Icons.close, t.soft, 15.dp, 2.2f) }
                     replies.forEachIndexed { i, r ->
                         Box(
-                            Modifier.budIn(i + 1).height(36.dp).edge(RoundedCornerShape(18.dp), elevation = 3.dp).frost(RoundedCornerShape(18.dp), t.glassStrong, 14.dp)
+                            Modifier.budIn(i).height(36.dp).edge(RoundedCornerShape(18.dp), elevation = 3.dp).frost(RoundedCornerShape(18.dp), t.glassStrong, 14.dp)
+                                .background(chipFill, RoundedCornerShape(18.dp))
+                                .border(1.dp, t.edgeLine, RoundedCornerShape(18.dp))
                                 .press(0.94f) { onSend(r) }.padding(horizontal = 15.dp),
                             contentAlignment = Alignment.Center,
                         ) { T(r, size = 13.5.sp, weight = FontWeight.Medium) }
@@ -384,7 +390,7 @@ fun Composer(
                         Modifier.weight(1f).heightIn(min = 48.dp).onGloballyPositioned { fx?.field = it }.clip(RoundedCornerShape(24.dp)).background(t.field).padding(start = 4.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
-                        val rot by animateFloatAsState(if (panel != null && panel != "expr") 45f else 0f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "plus")
+                        val rot by animateFloatAsState(if (panel != null && panel != "expr") 45f else 0f, spring(dampingRatio = Springs.SnapD, stiffness = Springs.SnapS), label = "plus")
                         Box(Modifier.size(40.dp).clip(CircleShape).clickable { panel = if (panel != null && panel != "expr") null else "plus"; if (panel != null) kb?.hide() }, contentAlignment = Alignment.Center) {
                             Box(Modifier.size(22.dp).border(1.7.dp, t.ink, CircleShape).graphicsLayer { rotationZ = rot }, contentAlignment = Alignment.Center) { Ico(Icons.plus, t.ink, 13.dp, 3f) }
                         }
@@ -442,7 +448,7 @@ fun Composer(
                         contentAlignment = Alignment.Center,
                     ) {
                         androidx.compose.animation.AnimatedContent(mode, label = "sendIcon", transitionSpec = {
-                            (fadeIn(tween(220, delayMillis = 60)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.55f, stiffness = 600f), initialScale = 0.4f)) togetherWith
+                            (fadeIn(tween(220, delayMillis = 60)) + androidx.compose.animation.scaleIn(spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS), initialScale = 0.4f)) togetherWith
                                 (fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(140), targetScale = 0.4f))
                         }) { md -> Ico(if (md == 1) Icons.mic else Icons.send, if (md == 2) t.faint else t.plusInk, 21.dp, 2f) }
                     }
@@ -464,7 +470,7 @@ fun Composer(
 
         AnimatedVisibility(
             panel != null,
-            enter = slideInVertically(if (motion) spring(dampingRatio = 0.72f, stiffness = 360f) else tween(0)) { it } + fadeIn(tween(160)),
+            enter = slideInVertically(if (motion) spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS) else tween(0)) { it } + fadeIn(tween(160)),
             exit = slideOutVertically(tween(if (motion) 220 else 0)) { it } + fadeOut(tween(160)),
         ) {
             var last by remember { mutableStateOf(panel ?: "plus") }

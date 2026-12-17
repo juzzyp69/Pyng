@@ -93,7 +93,7 @@ fun Modifier.shimmerOnce(key: String, tint: Color = Color.White): Modifier = thi
     val motion = LocalMotion.current
     val run = remember(key) { motion && shimmered.add(key) }
     val p = remember(key) { Animatable(if (run) 0f else 1f) }
-    LaunchedEffect(key) { if (run) { delay(350); p.animateTo(1f, tween(900, easing = Settle)) } }
+    LaunchedEffect(key) { if (run) p.animateTo(1f, tween(450, easing = Settle)) }
     this.drawWithContent {
         drawContent()
         val k = p.value
@@ -138,3 +138,23 @@ fun Modifier.arrive(index: Int, play: Boolean): Modifier = this.then(Modifier.ru
         }
     }
 })
+
+/** Fades in after [delayMs] (with the message it belongs to); -1 means it's simply there. */
+@androidx.compose.runtime.Composable
+fun Modifier.introFade(delayMs: Int): Modifier = this.then(Modifier.run {
+    val a = remember { Animatable(if (delayMs >= 0) 0f else 1f) }
+    LaunchedEffect(Unit) { if (a.value < 1f) { delay(delayMs.toLong()); a.animateTo(1f, tween(220, easing = Settle)) } }
+    this.graphicsLayer { alpha = a.value }
+})
+
+/**
+ * The four springs everything in Pyng moves on, so the whole app feels like one hand made it.
+ * Snap: presses and toggles. Glide: pages and sheets. Settle: cards and stacks landing.
+ * Jelly: only sends and reactions. Tune one here and the whole app follows.
+ */
+object Springs {
+    const val SnapD = 0.9f; const val SnapS = 700f
+    const val GlideD = 0.86f; const val GlideS = 420f
+    const val SettleD = 0.75f; const val SettleS = 380f
+    const val JellyD = 0.6f; const val JellyS = 500f
+}

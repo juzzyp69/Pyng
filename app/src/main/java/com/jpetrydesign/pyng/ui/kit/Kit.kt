@@ -252,7 +252,7 @@ fun Modifier.press(scaleTo: Float = 0.95f, onClick: (() -> Unit)? = null): Modif
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val motion = LocalMotion.current
-    val k by animateFloatAsState(if (pressed && motion) scaleTo else 1f, spring(dampingRatio = 0.55f, stiffness = 700f), label = "press")
+    val k by animateFloatAsState(if (pressed && motion) scaleTo else 1f, spring(dampingRatio = Springs.SnapD, stiffness = Springs.SnapS), label = "press")
     var m = this.scale(k)
     if (onClick != null) m = m.clickable(interactionSource = src, indication = null, onClick = onClick)
     m
@@ -461,10 +461,10 @@ fun Seg(options: List<String>, selected: String, onPick: (String) -> Unit, modif
             when {
                 mo == Mo.Minimal -> { lead.snapTo(to); tail.snapTo(to) }
                 mo.liquid -> {
-                    launch { lead.animateTo(to, spring(dampingRatio = 0.73f, stiffness = 640f)) }
+                    launch { lead.animateTo(to, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) }
                     tail.animateTo(to, spring(dampingRatio = if (mo == Mo.Pour) 0.75f else 0.85f, stiffness = 250f))
                 }
-                else -> { launch { lead.animateTo(to, spring(dampingRatio = 1f, stiffness = 500f)) }; tail.animateTo(to, spring(dampingRatio = 1f, stiffness = 500f)) }
+                else -> { launch { lead.animateTo(to, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) }; tail.animateTo(to, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) }
             }
         }
         if (idx >= 0) {
@@ -723,9 +723,9 @@ fun Sheet(visible: Boolean, onDismiss: () -> Unit, maxHeightFraction: Float = 0.
             enter = when (mo) {
                 Mo.Minimal -> fadeIn(tween(120))
                 Mo.Simple -> slideInVertically(tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it } + fadeIn(tween(120))
-                Mo.Pour -> slideInVertically(spring(dampingRatio = 0.86f, stiffness = 300f)) { it } + fadeIn(tween(120))
-                Mo.Drop -> slideInVertically(spring(dampingRatio = 0.66f, stiffness = 420f)) { it } + fadeIn(tween(120))
-                else -> slideInVertically(spring(dampingRatio = 0.74f, stiffness = 400f)) { it } + fadeIn(tween(120))
+                Mo.Pour -> slideInVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) { it } + fadeIn(tween(120))
+                Mo.Drop -> slideInVertically(spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) { it } + fadeIn(tween(120))
+                else -> slideInVertically(spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) { it } + fadeIn(tween(120))
             },
             exit = if (!motion) fadeOut(tween(90)) else slideOutVertically(tween(220)) { it } + fadeOut(tween(200)),
         ) {
@@ -736,7 +736,7 @@ fun Sheet(visible: Boolean, onDismiss: () -> Unit, maxHeightFraction: Float = 0.
             var sheetH by remember { mutableFloatStateOf(1f) }
             val settle = { v: Float ->
                 if (drag.value > sheetH / 3f || v > 1400f) onDismiss()
-                else scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f), v) }
+                else scope.launch { drag.animateTo(0f, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), v) }
             }
             val nested = remember {
                 object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
@@ -830,7 +830,7 @@ fun ToastHost(toast: com.jpetrydesign.pyng.data.Toast?, onUndo: () -> Unit, modi
     val t = LocalTok.current
     AnimatedVisibility(
         toast != null, modifier = modifier,
-        enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 420f)) { it } + fadeIn(),
+        enter = slideInVertically(spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) { it } + fadeIn(),
         exit = slideOutVertically(tween(200)) { it } + fadeOut(),
     ) {
         var last by remember { mutableStateOf(toast) }
@@ -877,7 +877,7 @@ fun AskDialog(ask: com.jpetrydesign.pyng.data.Repo.Ask?, onClose: () -> Unit) {
         }
         AnimatedVisibility(
             ask != null, modifier = Modifier.align(Alignment.Center),
-            enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = 520f), initialScale = 0.92f),
+            enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), initialScale = 0.92f),
             exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.96f),
         ) {
             val a = last ?: return@AnimatedVisibility

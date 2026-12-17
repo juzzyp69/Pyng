@@ -1,5 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.Springs
+
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -174,7 +176,7 @@ fun PhotoViewer(
         LaunchedEffect(key) {
             if (spot == null) return@LaunchedEffect
             PhotoFlight.out = spot.group
-            fly.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 280f))
+            fly.animateTo(1f, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS))
             phase = "view"
         }
         fun close() {
@@ -182,7 +184,7 @@ fun PhotoViewer(
             if (spot != null && phase == "view" && curKey in spot.order) {
                 phase = "back"
                 scope.launch {
-                    fly.animateTo(0f, spring(dampingRatio = 0.92f, stiffness = 380f))
+                    fly.animateTo(0f, spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS))
                     PhotoFlight.landTop = spot.group to curKey
                     PhotoFlight.out = null
                     onClose()
@@ -192,7 +194,7 @@ fun PhotoViewer(
         SideEffect { closer = { close() } }
         // The set rises in with a little spring when it opens (unless it flew out of a stack).
         val rise = remember { Animatable(if (spot != null) 1f else 0f) }
-        LaunchedEffect(Unit) { rise.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 300f)) }
+        LaunchedEffect(Unit) { rise.animateTo(1f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) }
         val bgK = if (spot != null) fly.value.coerceIn(0f, 1f) else 1f
         val showChrome = showChrome0 && phase == "view"
         // Each time a photo lands in the middle it gives a small squish.
@@ -201,7 +203,7 @@ fun PhotoViewer(
         LaunchedEffect(pager.settledPage) {
             if (!settledOnce) { settledOnce = true; return@LaunchedEffect }
             reacting = false
-            squish.snapTo(0f); squish.animateTo(1f, tween(520, easing = androidx.compose.animation.core.LinearEasing))
+            squish.snapTo(0f); squish.animateTo(1f, tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
         }
         // Video controls for whichever video is in the middle, so the floating player can drive it.
         val vc = remember { VideoCtl() }
@@ -253,7 +255,7 @@ fun PhotoViewer(
                         val drag: (Float) -> Unit = { dy -> scope.launch { dismiss.snapTo(dismiss.value + dy) } }
                         val dragEnd: () -> Unit = {
                             if (abs(dismiss.value) > closeAt) close()
-                            else scope.launch { dismiss.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = 500f)) }
+                            else scope.launch { dismiss.animateTo(0f, spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS)) }
                         }
                         Box(
                             Modifier.fillMaxSize().zIndex(if (isCur) 2f else 1f).graphicsLayer {
@@ -366,7 +368,7 @@ fun PhotoViewer(
             // Controls float over the picture and drain away when you tap; tap again and they bud back.
             val liquid = mo.liquid
             fun appear(from: Float) = if (mo == com.jpetrydesign.pyng.ui.kit.Mo.Minimal) fadeIn(tween(120))
-                else fadeIn(tween(160)) + scaleIn(if (liquid) spring(dampingRatio = 0.55f, stiffness = 420f) else tween(220), initialScale = if (liquid) 0.55f else 0.92f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, from))
+                else fadeIn(tween(160)) + scaleIn(if (liquid) spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS) else tween(220), initialScale = if (liquid) 0.55f else 0.92f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, from))
             fun vanish(to: Float) = if (mo == com.jpetrydesign.pyng.ui.kit.Mo.Minimal) fadeOut(tween(90))
                 else fadeOut(tween(150)) + scaleOut(tween(200), targetScale = if (liquid) 0.5f else 0.94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, to))
             // Top: one frosted pill with close, who sent it and when.
@@ -430,7 +432,7 @@ fun PhotoViewer(
                         CircleButton(Icons.volume, if (vc.muted) "Sound on" else "Mute", { vc.muted = !vc.muted }, size = 40.dp, iconSize = 18.dp, tint = if (vc.muted) VSoft else VInk)
                     }
                     androidx.compose.animation.AnimatedContent(reacting, label = "acts",
-                        transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 500f), initialScale = 0.9f)) togetherWith fadeOut(tween(120)) }) { r ->
+                        transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = Springs.SettleD, stiffness = Springs.SettleS), initialScale = 0.9f)) togetherWith fadeOut(tween(120)) }) { r ->
                         if (r) Row(Modifier.fillMaxWidth().height(54.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                             repo.prefs.state.quickReacts.forEach { e ->
                                 Box(
@@ -525,9 +527,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.BoxWithConstraintsSco
 private fun squishAt(q: Float): Pair<Float, Float> {
     fun l(a: Float, b: Float, f: Float) = a + (b - a) * f
     return when {
-        q < 0.3f -> { val f = q / 0.3f; l(1f, 1.035f, f) to l(1f, 0.975f, f) }
-        q < 0.62f -> { val f = (q - 0.3f) / 0.32f; l(1.035f, 0.99f, f) to l(0.975f, 1.012f, f) }
-        else -> { val f = (q - 0.62f) / 0.38f; l(0.99f, 1f, f) to l(1.012f, 1f, f) }
+        // A quick, small settle (2%): enough to feel the photo land, short enough to never read as lag.
+        q < 0.35f -> { val f = q / 0.35f; l(1f, 1.02f, f) to l(1f, 0.985f, f) }
+        else -> { val f = (q - 0.35f) / 0.65f; l(1.02f, 1f, f) to l(0.985f, 1f, f) }
     }
 }
 
@@ -555,7 +557,7 @@ private fun Thumbs(list: List<Pair<Msg, MediaRef>>, current: Int, onPick: (Int) 
         items(list.size) { i ->
             val r = list[i].second
             val on = i == current
-            val sc by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.9f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "thumb")
+            val sc by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.9f, spring(dampingRatio = Springs.SnapD, stiffness = Springs.SnapS), label = "thumb")
             val pth = repo.media[r.thumbId].orEmpty().ifEmpty { r.previewPath }.ifEmpty { r.localPath.ifEmpty { repo.media[r.id].orEmpty() } }
             val shape = RoundedCornerShape(13.dp)
             Box(
