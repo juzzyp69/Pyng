@@ -2,7 +2,8 @@ package com.jpetrydesign.pyng.ui.screens
 
 import android.content.Intent
 import android.provider.CalendarContract
-import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Event as BdayEvent
+import android.provider.ContactsContract.Data as BdayData
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -354,10 +355,11 @@ private fun holidays(year: Int): List<Pair<Long, String>> {
 /** Birthdays in your contacts within the next [days] days, as (day, name). Needs contacts access. */
 private fun birthdaysAhead(ctx: android.content.Context, today: Long, days: Int): List<Pair<Long, String>> {
     if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return emptyList()
-    val E = ContactsContract.CommonDataKinds.Event
-    val D = ContactsContract.Data
     return runCatching {
-        ctx.contentResolver.query(D.CONTENT_URI, arrayOf(E.START_DATE, D.DISPLAY_NAME, D.CONTACT_ID), "${D.MIMETYPE}=? AND ${E.TYPE}=?", arrayOf(E.CONTENT_ITEM_TYPE, E.TYPE_BIRTHDAY.toString()), null)?.use { c ->
+        ctx.contentResolver.query(
+            BdayData.CONTENT_URI, arrayOf(BdayEvent.START_DATE, BdayData.DISPLAY_NAME, BdayData.CONTACT_ID),
+            "${BdayData.MIMETYPE}=? AND ${BdayEvent.TYPE}=?", arrayOf(BdayEvent.CONTENT_ITEM_TYPE, BdayEvent.TYPE_BIRTHDAY.toString()), null,
+        )?.use { c ->
             buildList {
                 val year = Calendar.getInstance().get(Calendar.YEAR)
                 while (c.moveToNext()) {
