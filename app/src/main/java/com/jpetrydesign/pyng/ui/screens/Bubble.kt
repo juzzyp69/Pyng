@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -991,5 +992,5 @@ private fun Modifier.drawOn(read: Boolean): Modifier {
         if (read && !was[0] && motion) { p.snapTo(0f); p.animateTo(1f, tween(360, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
         was[0] = read
     }
-    return this.drawWithContent { if (p.value >= 1f) drawContent() else androidx.compose.ui.graphics.drawscope.clipRect(right = size.width * p.value) { this@drawWithContent.drawContent() } }
+    return this.drawWithContent { if (p.value >= 1f) drawContent() else clipRect(right = size.width * p.value) { this@drawWithContent.drawContent() } }
 }
