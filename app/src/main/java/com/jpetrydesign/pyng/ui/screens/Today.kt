@@ -395,8 +395,8 @@ private fun comingUp(ctx: android.content.Context, repo: Repo, now: Long): List<
             d.date?.let { w ->
                 val at = resolveWhen(w, m.ts) ?: return@let
                 if (at < now - 2 * 3600_000L || at > horizon) return@let
-                val title = m.text.trim().replace(Regex("\\s+"), " ").let { if (it.length > 42) it.take(40).trimEnd() + "…" else it }
-                if (seen.add(cid + "|" + at)) out += Upcoming(dayStart(at), at, title, "$who · " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(at)), "plan", cid)
+                val title = if (c.group) "Plans with ${c.name}" else "Plans with ${c.name.substringBefore(' ')}"
+                if (seen.add(cid + "|" + at)) out += Upcoming(dayStart(at), at, title, SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(at)) + " · from your texts", "plan", cid)
             }
             if (d.track != null && m.ts > now - 3 * 86_400_000L && seen.add("pkg|" + d.track)) out += Upcoming(today, null, "Package on the way", "Tracking from ${if (m.fromMe) "your texts" else who}", "pkg", cid)
         }
