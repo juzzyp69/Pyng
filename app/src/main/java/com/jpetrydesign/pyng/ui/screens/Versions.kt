@@ -36,6 +36,18 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9.7", "Dec 17, 2026",
+        highlights = listOf(
+            Highlight("One look, everywhere", "Settings and every other page now sit on the same calm ground as your chats, with quiet solid cards. Frosted glass is kept for what floats over something, like the top bar and sheets.", "icon"),
+        ),
+        added = listOf(),
+        fixed = listOf(
+            "Every page uses Home's flat background instead of a colored glow",
+            "Cards are solid and quiet, without the shine or outline, and rows inside them are split by small gaps instead of lines",
+            "Settings rows have plain line icons and lighter labels, and page titles match Home's big title",
+        ),
+    ),
+    Release(
         "0.9.9.6", "Dec 15, 2026",
         highlights = listOf(
             Highlight("Your phone's camera", "Camera opens Samsung Camera (or your phone's own), with Night mode, every lens and all its processing. Swipe back and everything you shot is in your message, at full quality.", "icon", covers = listOf(0)),

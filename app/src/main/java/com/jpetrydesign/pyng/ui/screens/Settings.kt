@@ -1,6 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
 import com.jpetrydesign.pyng.ui.kit.pane
+import com.jpetrydesign.pyng.ui.kit.plate
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -122,7 +123,7 @@ fun SettingsScreen(nav: Nav) {
         var q by remember { mutableStateOf("") }
         val sShape = RoundedCornerShape(24.dp)
         Row(
-            Modifier.enter(0).fillMaxWidth().height(48.dp).clip(sShape).background(t.field).padding(horizontal = 16.dp),
+            Modifier.enter(0).fillMaxWidth().height(48.dp).clip(sShape).background(t.plate).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Ico(Icons.search, t.soft, 18.dp)
@@ -167,7 +168,7 @@ fun SettingsScreen(nav: Nav) {
             Triple(Icons.trash, "Trash", p.trash.size) to "trash",
         )
         // One slim row of four: icon, name, and a count only when there's something in it.
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.surface).padding(vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.plate).padding(vertical = 6.dp)) {
             tiles.forEachIndexed { i, (x, kind) ->
                 Column(
                     Modifier.weight(1f).enter(1 + i, pop = true).clip(RoundedCornerShape(18.dp)).press(0.95f) { nav.go(Route.Lists(kind)) }.padding(vertical = 10.dp),

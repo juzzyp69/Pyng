@@ -229,10 +229,11 @@ fun Modifier.pane(shape: Shape): Modifier = this.then(Modifier.run {
     val t = LocalTok.current
     val liquid = LocalGlass.current && !t.solid
     val gs = LocalGlassTune.current.first
+    // Frost only means something with things moving behind it, so cards that just sit on the page are
+    // plain, quiet plates: no shine, no edge. The glass is kept for bars, sheets and things that float.
     when {
-        t.solid -> this.background(if (t.dark) t.card.compositeOver(t.bg) else Color.White)
         liquid -> this.background(Color.White.copy(alpha = ((if (t.dark) 0.05f else 0.34f) * gs).coerceAtMost(0.95f))).liquidShine(shape)
-        else -> this.background(Color.White.copy(alpha = ((if (t.dark) 0.07f else 0.62f) * gs).coerceAtMost(0.95f))).frostShine(shape)
+        else -> this.background(t.plate)
     }
 })
 
@@ -290,9 +291,11 @@ fun Modifier.enter(index: Int, pop: Boolean = false): Modifier = this.then(Modif
 
 @Composable
 fun Glow(t: Tok = LocalTok.current, modifier: Modifier = Modifier.fillMaxSize()) {
-    // Liquid Glass needs color behind it to bend and show, so its glow is a little richer.
+    // Every screen sits on the same flat ground as Home, so the whole app reads as one piece.
+    // (Liquid Glass still gets a little color behind it to bend.)
     val liquid = LocalGlass.current && !t.solid
-    val brushes = remember(t, liquid) { wallBrushes(if (liquid) "GlowLiquid" else "Glow", t) }
+    if (!liquid) { Box(modifier.background(t.bg)); return }
+    val brushes = remember(t) { wallBrushes("GlowLiquid", t) }
     Box(modifier.background(t.bg).drawBehind { brushes.forEach { drawRect(it) } })
 }
 
@@ -598,6 +601,12 @@ fun Modifier.swipeDir(key: Any?, sign: Int, onDrag: (Float) -> Unit, onEnd: () -
  * The glass for title bars pinned to the top: the chat header's frost with a touch of the theme
  * color, so it reads as a soft tint instead of black or white.
  */
+/** The quiet card color every resting surface uses: a step up from the page, solid, in the theme's own tint. */
+val Tok.plate: Color get() = if (dark) androidx.compose.ui.graphics.lerp(bg, Color.White, 0.065f) else androidx.compose.ui.graphics.lerp(bg, Color.White, 0.78f)
+
+/** Inside a [Card], dividers become small gaps of the page showing through, so rows read as stacked plates. */
+val LocalInCard = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 val Tok.barBg: Color get() = if (solid) hdrBg else androidx.compose.ui.graphics.lerp(hdrBg, p.copy(alpha = hdrBg.alpha), if (dark) 0.16f else 0.08f)
 
 /**
@@ -628,7 +637,8 @@ fun PageTop(title: String, onBack: () -> Unit, sub: String? = null, trailing: (@
             CircleButton(Icons.back, "Back", onBack)
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
-                T(title, size = if (sub != null) 20.sp else 22.sp, weight = FontWeight.Bold, letterSpacing = (-0.5).sp, maxLines = 1)
+                // The same big, tight title as Home, so every page belongs to it.
+                T(title, size = if (sub != null) 22.sp else 26.sp, weight = FontWeight.Bold, letterSpacing = (-0.8).sp, lineHeight = 30.sp, maxLines = 1)
                 if (sub != null) T(sub, size = 12.5.sp, color = LocalTok.current.soft, maxLines = 1)
             }
             trailing?.invoke()
@@ -674,7 +684,11 @@ fun Page(title: String, onBack: () -> Unit, sub: String? = null, trailing: (@Com
 @Composable
 fun Card(modifier: Modifier = Modifier, radius: Dp = 26.dp, bg: Color = LocalTok.current.card, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(radius)
-    Column(modifier.fillMaxWidth().clip(shape).then(if (bg == LocalTok.current.card) Modifier.pane(shape) else Modifier.background(bg).cardEdge(shape)), content = content)
+    val t = LocalTok.current
+    // Solid plate, no outline. Rows inside are split by thin gaps of the page, not drawn lines.
+    CompositionLocalProvider(LocalInCard provides (bg == t.card)) {
+        Column(modifier.fillMaxWidth().clip(shape).then(if (bg == t.card) Modifier.pane(shape) else Modifier.background(bg)), content = content)
+    }
 }
 
 @Composable
@@ -684,7 +698,9 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun Hairline(start: Dp = 0.dp) {
-    Box(Modifier.fillMaxWidth().padding(start = start).height(1.dp).background(LocalTok.current.hair))
+    val t = LocalTok.current
+    if (LocalInCard.current && !(LocalGlass.current && !t.solid)) Box(Modifier.fillMaxWidth().height(2.dp).background(t.bg))
+    else Box(Modifier.fillMaxWidth().padding(start = start).height(1.dp).background(t.hair))
 }
 
 /** A settings-style row: optional icon bubble, label, subtitle and a trailing slot. */
@@ -704,13 +720,12 @@ fun ListRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(if (danger) t.danger.copy(alpha = 0.12f) else t.tone), contentAlignment = Alignment.Center) {
-                Ico(icon, if (danger) t.danger else t.p, 19.dp)
-            }
-            Spacer(Modifier.width(14.dp))
+            // A plain line icon, no bubble: the label carries the row.
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { Ico(icon, if (danger) t.danger else t.ink.copy(alpha = 0.78f), 21.dp, 1.8f) }
+            Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            T(label, size = 15.5.sp, weight = FontWeight.SemiBold, color = if (danger) t.danger else t.ink)
+            T(label, size = 16.sp, weight = FontWeight.Medium, color = if (danger) t.danger else t.ink)
             if (!sub.isNullOrEmpty()) T(sub, size = 12.5.sp, color = subColor ?: t.soft, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
         }
         if (trailing != null) { Spacer(Modifier.width(10.dp)); trailing() }
