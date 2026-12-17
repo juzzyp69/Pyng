@@ -5,6 +5,7 @@ import com.jpetrydesign.pyng.ui.kit.Springs
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -859,14 +860,14 @@ private fun StatusLine(st: Triple<String, String, Boolean>?, face: Who?, t: Tok,
                         val sending = v.first.startsWith("Sending")
                         val delivered = v.third || v.first.startsWith("Delivered")
                         val tick by androidx.compose.animation.animateColorAsState(if (delivered) t.ink.copy(alpha = 0.85f) else t.ink.copy(alpha = 0.32f), tween(350), label = "tick")
-                        Ico(if (sending) Icons.clock else if (v.third) Icons.read else Icons.check, if (sending) t.soft else tick, 16.dp, 2.2f)
+                        Ico(if (sending) Icons.clock else if (v.third) Icons.read else Icons.check, if (sending) t.soft else tick, 16.dp, 2.2f, modifier = Modifier.drawOn(v.third))
                     }
                     "Text" -> T(v.first, size = 10.5.sp, weight = if (v.third) FontWeight.SemiBold else FontWeight.Medium, color = ink)
                     else -> {
                         if (face != null && v.third) { WhoAvatar(face, 15.dp, 6.sp); Spacer(Modifier.width(5.dp)) }
                         else {
                             val icon = when { v.third -> Icons.read; v.first.startsWith("Sending") -> Icons.clock; else -> Icons.check }
-                            Ico(icon, ink, 14.dp, 2.1f); Spacer(Modifier.width(4.dp))
+                            Ico(icon, ink, 14.dp, 2.1f, modifier = Modifier.drawOn(v.third)); Spacer(Modifier.width(4.dp))
                         }
                         T(v.first, size = 10.5.sp, weight = if (v.third) FontWeight.SemiBold else FontWeight.Medium, color = ink)
                     }
@@ -978,4 +979,17 @@ private fun SaveDot(t: Tok, key: String, onSave: () -> Unit, modifier: Modifier 
     ) {
         Ico(if (done) Icons.check else Icons.download, if (fill > 0.55f) t.onFill else t.soft, 17.dp, 2.2f)
     }
+}
+
+/** When a message turns to Read while you watch, its check traces in from left to right instead of just appearing. */
+@Composable
+private fun Modifier.drawOn(read: Boolean): Modifier {
+    val p = remember { Animatable(1f) }
+    val was = remember { booleanArrayOf(read) }
+    val motion = com.jpetrydesign.pyng.ui.kit.LocalMotion.current
+    LaunchedEffect(read) {
+        if (read && !was[0] && motion) { p.snapTo(0f); p.animateTo(1f, tween(360, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
+        was[0] = read
+    }
+    return this.drawWithContent { if (p.value >= 1f) drawContent() else androidx.compose.ui.graphics.drawscope.clipRect(right = size.width * p.value) { this@drawWithContent.drawContent() } }
 }

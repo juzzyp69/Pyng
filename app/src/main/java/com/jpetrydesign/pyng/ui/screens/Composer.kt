@@ -23,6 +23,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -87,6 +88,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -442,8 +444,18 @@ fun Composer(
                     // Send, mic, or a resting send. Switching between them squishes the button like a drop changing shape.
                     val mode = when { hasDraft -> 0; p.on("micBtn") -> 1; else -> 2 }
                     val live by animateFloatAsState(if (mode == 2) 0f else 1f, tween(200), label = "sendBg")
+                    // When the button turns into Send, one soft ring of light pulses out of it.
+                    val glow = remember { Animatable(1f) }
+                    val motionOn = com.jpetrydesign.pyng.ui.kit.LocalMotion.current
+                    LaunchedEffect(mode == 0) { if (mode == 0 && motionOn) { glow.snapTo(0f); glow.animateTo(1f, tween(520, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) } }
+                    val glowC = t.plusFlat
                     Box(
-                        Modifier.padding(bottom = 2.dp).wobble(mode).size(44.dp).clip(CircleShape).background(t.neutral).background(t.plusBg, alpha = live)
+                        Modifier.padding(bottom = 2.dp)
+                            .drawBehind {
+                                val k = glow.value
+                                if (k < 1f) drawCircle(glowC.copy(alpha = 0.35f * (1f - k)), radius = size.minDimension / 2f * (1f + 0.45f * k))
+                            }
+                            .wobble(mode).size(44.dp).clip(CircleShape).background(t.neutral).background(t.plusBg, alpha = live)
                             .press(0.88f, if (mode == 2) null else ({ if (mode == 0) onSend(draft) else startRec() })),
                         contentAlignment = Alignment.Center,
                     ) {

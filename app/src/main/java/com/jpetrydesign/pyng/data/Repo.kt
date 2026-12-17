@@ -977,7 +977,11 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     /**
      * One reaction per person: tapping a new emoji switches yours, tapping the same one takes it off.
      */
+    /** A light haptic tick, set by the screen (reactions and pins give one, nothing else does). */
+    var tick: (() -> Unit)? = null
+
     fun react(m: Msg, emoji: String) {
+        tick?.invoke()
         // A number that's been taken off someone's card may belong to someone else now.
         if (joins.cutOf(m.convId) > 0L) { toast("That number isn't on their contact card anymore, so you can't react to it"); return }
         val myId = convs[m.convId]?.me?.id.orEmpty()
@@ -1150,6 +1154,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     }
 
     fun togglePin(convId: String): Boolean {
+        tick?.invoke()
         val p = prefs.state
         if (p.isPinned(convId)) { prefs.edit { it.copy(pinned = it.pinned - convId) }; return true }
         if (p.pinned.size >= 8) { toast("Unpin a chat first (8 max)"); return false }

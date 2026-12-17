@@ -261,6 +261,11 @@ fun PyngRoot(repo: Repo, nav: Nav) {
                 com.jpetrydesign.pyng.ui.screens.RowMenu(peek.conv, onDismiss = { peek.conv = null }, onEditPins = peek.onEditPins)
                 ToastHost(toast, onUndo = { toast?.undo?.invoke(); toast = null }, Modifier.align(Alignment.BottomCenter))
                 com.jpetrydesign.pyng.ui.screens.MuteSheet()
+                val tickView = androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.DisposableEffect(tickView) {
+                    repo.tick = { tickView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+                    onDispose { repo.tick = null }
+                }
                 com.jpetrydesign.pyng.ui.kit.AskDialog(repo.ask) { repo.ask = null }
                 com.jpetrydesign.pyng.ui.screens.PhotoCropper(repo.crop) { repo.crop = null }
                 if (nav.strip) com.jpetrydesign.pyng.ui.screens.AppColorPage { nav.closeStrip() }

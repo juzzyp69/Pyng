@@ -49,6 +49,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.spring
+import com.jpetrydesign.pyng.ui.kit.Springs
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -116,6 +118,38 @@ fun SettingsScreen(nav: Nav) {
     val conn by repo.hub.connection.collectAsState()
     val pal = Palettes.byKey(p.themeKey, p.c1, p.c2)
     Page("Settings", { nav.back() }) {
+        // Search every setting by name: type "typing" and jump straight to it.
+        var q by remember { mutableStateOf("") }
+        val sShape = RoundedCornerShape(24.dp)
+        Row(
+            Modifier.enter(0).fillMaxWidth().height(48.dp).clip(sShape).background(t.field).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ico(Icons.search, t.soft, 18.dp)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f)) {
+                if (q.isEmpty()) T("Search settings", size = 15.sp, color = t.soft)
+                androidx.compose.foundation.text.BasicTextField(
+                    q, { q = it }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = t.ink, fontSize = 15.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(t.p), modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (q.isNotEmpty()) Box(Modifier.size(30.dp).clip(CircleShape).clickable { q = "" }, contentAlignment = Alignment.Center) { Ico(Icons.close, t.soft, 15.dp, 2.2f) }
+        }
+        Spacer(Modifier.height(12.dp))
+        val words = q.trim().lowercase().split(" ").filter { it.isNotEmpty() }
+        if (words.isNotEmpty()) {
+            val hits = SETTINGS_INDEX.filter { h -> val hay = (h.label + " " + h.where).lowercase(); words.all { it in hay } }
+                .sortedBy { h -> if (h.label.lowercase().startsWith(words.first())) 0 else 1 }
+            if (hits.isEmpty()) T("Nothing called that", size = 14.sp, color = t.soft, modifier = Modifier.fillMaxWidth().padding(top = 24.dp), align = androidx.compose.ui.text.style.TextAlign.Center)
+            else Card {
+                hits.forEachIndexed { i, h ->
+                    if (i > 0) Hairline()
+                    ListRow(h.label, h.where, onClick = { nav.go(h.route) })
+                }
+            }
+        } else {
         val shape = RoundedCornerShape(26.dp)
         Row(Modifier.enter(0).fillMaxWidth().clip(shape).pane(shape).clickable { nav.go(Route.Profile) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(p.profilePhoto.ifEmpty { null }, initialsOf(p.profileName.ifBlank { "Me" }), 58.dp, t.tone, t.p, 20.sp)
@@ -178,6 +212,7 @@ fun SettingsScreen(nav: Nav) {
                     })
                 }
             }
+        }
         }
     }
 }
@@ -481,7 +516,13 @@ fun SectionScreen(nav: Nav, key: String) {
             "access" -> {
                 Group("Text") {
                     Column(Modifier.padding(16.dp)) {
-                        T("Text size", size = 15.5.sp, weight = FontWeight.SemiBold)
+                        // A live "Aa" that grows and shrinks with the size you pick.
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            T("Text size", size = 15.5.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            val sc by androidx.compose.animation.core.animateFloatAsState(com.jpetrydesign.pyng.ui.kit.textScaleOf(p.textSize), spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), label = "aa")
+                            T("Aa", size = 18.sp, weight = if (p.on("boldText")) FontWeight.Bold else FontWeight.Medium, color = t.p,
+                                modifier = Modifier.graphicsLayer { scaleX = sc * sc; scaleY = sc * sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f) })
+                        }
                         Spacer(Modifier.height(10.dp))
                         Chips(listOf("S", "M", "L", "XL"), p.textSize, { v -> repo.prefs.edit { it.copy(textSize = v) } })
                     }

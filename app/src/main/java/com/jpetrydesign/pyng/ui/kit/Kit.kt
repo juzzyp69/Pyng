@@ -20,6 +20,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -209,7 +210,8 @@ fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = this
             .liquidShine(shape)
     } else if (hz != null && !t.solid) {
         // Frost: mostly blur with a lighter tint, so what's behind shows through softly, and a slight reflection.
-        this.clip(shape).hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(tint.copy(alpha = (tint.alpha * 0.9f * gs).coerceAtMost(0.92f))), blurRadius = blur * 1.4f * gb, noiseFactor = 0f)) { inputScale = HazeInputScale.Auto }
+        // A lighter tint than before (it used to be nearly opaque), so the blur behind actually reads as frosted glass.
+        this.clip(shape).hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(tint.copy(alpha = (tint.alpha * 0.72f * gs).coerceAtMost(0.8f))), blurRadius = blur * 1.6f * gb, noiseFactor = 0f)) { inputScale = HazeInputScale.Auto }
             .frostShine(shape)
     } else if (!t.solid && LocalGlass.current) {
         this.clip(shape).background(tint.copy(alpha = tint.alpha * 0.7f)).liquidShine(shape)
@@ -386,7 +388,14 @@ fun CountBadge(n: Int, bg: Color = LocalTok.current.badgeBg, ink: Color = LocalT
             ),
         contentAlignment = Alignment.Center,
     ) {
-        T(if (n > 99) "99+" else n.toString(), size = (h.value * 0.52f).sp, weight = FontWeight.Bold, color = ink, modifier = Modifier.padding(horizontal = 6.dp))
+        // The count rolls to its new number: up when it grows, down when it shrinks.
+        androidx.compose.animation.AnimatedContent(
+            n, transitionSpec = {
+                val up = targetState > initialState
+                (androidx.compose.animation.slideInVertically(tween(220)) { if (up) it else -it } + androidx.compose.animation.fadeIn(tween(180))) togetherWith
+                    (androidx.compose.animation.slideOutVertically(tween(220)) { if (up) -it else it } + androidx.compose.animation.fadeOut(tween(140)))
+            }, label = "count",
+        ) { v -> T(if (v > 99) "99+" else v.toString(), size = (h.value * 0.52f).sp, weight = FontWeight.Bold, color = ink, modifier = Modifier.padding(horizontal = 6.dp)) }
     }
 }
 
@@ -419,7 +428,11 @@ fun Toggle(on: Boolean, modifier: Modifier = Modifier) {
     val t = LocalTok.current
     val mo = LocalMo.current
     val x = remember { Animatable(if (on) 1f else 0f) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val first = remember { booleanArrayOf(true) }
     LaunchedEffect(on) {
+        // A light tick when it flips (not when the screen first shows it).
+        if (first[0]) first[0] = false else view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         x.animateTo(if (on) 1f else 0f, if (mo == Mo.Minimal) tween(90) else spring(dampingRatio = if (mo.liquid) 0.62f else 0.9f, stiffness = 500f))
     }
     // The track color fades (it never bounces); the knob stretches as it travels, then settles round.

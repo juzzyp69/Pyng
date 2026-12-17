@@ -248,12 +248,34 @@ fun AppColorPage(onClose: () -> Unit) {
     val pageBg by animateColorAsState(if (dark) lerp(L.bg, Color.Black, 0.25f) else lerp(L.bg, Color.Black, 0.035f), tween(320), label = "page")
     val headBg by animateColorAsState(if (dark) lerp(L.bg, Color.White, 0.06f) else lerp(L.bg, Color.White, 0.5f), tween(320), label = "head")
 
+    // Picking a color sends a soft wave of it out across the page from your finger.
+    var lastTouch by remember { mutableStateOf(Offset.Zero) }
+    val wave = remember { Animatable(1f) }
+    var waveFrom by remember { mutableStateOf(Offset.Zero) }
+    var waveColor by remember { mutableStateOf(Color.Transparent) }
+    val motionOn = com.jpetrydesign.pyng.ui.kit.LocalMotion.current
+    val waveReady = remember { booleanArrayOf(false) }
+    LaunchedEffect(d.preset) {
+        if (!waveReady[0]) { waveReady[0] = true; return@LaunchedEffect }
+        if (d.preset == null || !motionOn) return@LaunchedEffect
+        waveFrom = lastTouch; waveColor = L.p
+        wave.snapTo(0f); wave.animateTo(1f, tween(650, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+    }
     CompositionLocalProvider(LocalTok provides L) {
         BoxWithConstraints(
             Modifier.fillMaxSize().zIndex(30f)
                 .graphicsLayer { translationX = slide.value * size.width; shadowElevation = 0f }
                 .background(pageBg)
-                .pointerInput(Unit) { detectTapGestures { } },
+                .pointerInput(Unit) { detectTapGestures { } }
+                // Remember where the finger last came down, so a picked color can ripple out from there.
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            e.changes.firstOrNull { it.pressed }?.let { lastTouch = it.position }
+                        }
+                    }
+                },
         ) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
             var panelH by remember { mutableStateOf(540.dp) }
@@ -372,6 +394,12 @@ fun AppColorPage(onClose: () -> Unit) {
                     DialogButton("Discard", tile, ink, Modifier.weight(1f)) { close() }
                     DialogButton("Save", acc, onAcc, Modifier.weight(1f)) { save() }
                 }
+            }
+            if (wave.value < 1f) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val k = wave.value
+                val r = kotlin.math.hypot(size.width, size.height) * k
+                drawCircle(waveColor.copy(alpha = 0.16f * (1f - k)), radius = r, center = waveFrom)
+                drawCircle(waveColor.copy(alpha = 0.55f * (1f - k)), radius = r, center = waveFrom, style = Stroke(3.dp.toPx() * (1f - k * 0.5f)))
             }
             ThemeLibrarySheets(lib)
             if (hexOpen) HexDialog(cur.color(), panelBg, tile, acc, onAcc, ink, onCancel = { hexOpen = false }) { c -> edit(c.hsv()); hexOpen = false }

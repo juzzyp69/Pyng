@@ -575,7 +575,12 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
               Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 4.dp, bottom = if (catsOn && !editPins) 10.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        T("Messages", size = 28.sp, weight = FontWeight.Bold, letterSpacing = (-0.9).sp, lineHeight = 32.sp)
+                        // The big title eases down a size as the chats scroll under it, the One UI way.
+                        T("Messages", size = 28.sp, weight = FontWeight.Bold, letterSpacing = (-0.9).sp, lineHeight = 32.sp, modifier = Modifier.graphicsLayer {
+                            val k = if (listState.firstVisibleItemIndex > 0) 1f else (listState.firstVisibleItemScrollOffset / (140.dp.toPx())).coerceIn(0f, 1f)
+                            val sc = 1f - 0.18f * k
+                            scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        })
                         // "12 unread messages" or "You're all caught up" greets you, then tucks away after a few
                         // seconds and the chats slide up into the space. Anything you need to act on stays.
                         val status by repo.hub.connection.collectAsState()
@@ -1204,6 +1209,19 @@ private fun PinFace(pin: Pin, av: Dp, iniSize: Float, style: String, badgeH: Dp 
         val look = LocalPinLook.current
         val faceShape = pinShapeOf(look.shape)
         val accent = t.pal.plus ?: t.p
+        // A new text while you're looking: one soft ring of light breathes out from their photo, then rests.
+        val ping = remember { Animatable(1f) }
+        val seenCount = remember { intArrayOf(pin.count) }
+        val motionOn = LocalMotion.current
+        LaunchedEffect(pin.count) {
+            if (pin.count > seenCount[0] && motionOn) { ping.snapTo(0f); ping.animateTo(1f, tween(900, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
+            seenCount[0] = pin.count
+        }
+        if (ping.value < 1f) Box(Modifier.size(av).drawBehind {
+            val k = ping.value
+            drawCircle(accent.copy(alpha = 0.5f * (1f - k)), radius = size.minDimension / 2f * (1f + 0.35f * k), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx() * (1f - k * 0.6f)))
+            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.3f * (1f - k)), accent.copy(alpha = 0f)), center = center, radius = size.minDimension * 0.75f), radius = size.minDimension * 0.75f)
+        })
         // Glow: a soft colored light behind the photo.
         if (style == "Glow" && pin.count > 0) Box(Modifier.size(av).drawBehind {
             drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.55f), accent.copy(alpha = 0f)), center = center, radius = this.size.minDimension * 0.78f), radius = this.size.minDimension * 0.78f)
