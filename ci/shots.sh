@@ -63,6 +63,15 @@ cat ci-logs/voice.txt
 # A commit marked [voice] only needs this check.
 git log -1 --format=%s 2>/dev/null | grep -q "\[voice\]" && exit 0
 # 0.9.7.5 first: the color page, Appearance with Style open, the viewer dock and the editor.
+WAIT=8 shot 000-today-light --es start Today --es mode Light --es theme Blue
+WAIT=8 shot 000-today-dark --es start Today --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-merlot --es start Today --es mode Light --es theme d:Merlot
+WAIT=8 shot 000-today-shifting-dark --es start Today --es todaybg Shifting --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-time --es start Today --es todaybg "'Time of day'" --es mode Light --es theme Blue
+WAIT=8 shot 000-today-missed --es start Today --es open todaymissed --es mode Light --es theme Blue
+WAIT=8 shot 000-today-coming --es start Today --es open todaycoming --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-shared --es start Today --es open todayshared --es mode Light --es theme Blue
+WAIT=6 shot 000-today-settings --es route appearance --es open today --es mode Light --es theme Blue
 WAIT=8 shot 00a0-color --es open strip --es mode Light --es theme Blue
 WAIT=6 shot 00a0-color-dark --es open strip --es mode Dark
 WAIT=8 shot 00a0-color-merlot --es open strip --es theme d:Merlot --es mode Light

@@ -177,7 +177,8 @@ fun SetupScreen(startStep: Int, onDone: () -> Unit, onLog: () -> Unit) {
                     if (link == "done") StatusCard(true, "Chat features connected", "RCS through Google Messages")
                     else if (error != null) StatusCard(false, "Couldn't link", error!!)
                 }
-                else -> StyleStep { finish() }
+                3 -> StyleStep { step = 4 }
+                else -> OpenStep { finish() }
             }
         }
         if (step in 1..2 && !(step == 2 && link != "done")) {
@@ -187,7 +188,7 @@ fun SetupScreen(startStep: Int, onDone: () -> Unit, onLog: () -> Unit) {
                     .clickable { step += 1 },
             )
         }
-        Dots(step, 4, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp))
+        Dots(step, 5, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp))
     }
     BackHandler(enabled = step > 0) { step -= 1 }
 }

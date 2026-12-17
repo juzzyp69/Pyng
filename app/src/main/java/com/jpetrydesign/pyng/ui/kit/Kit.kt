@@ -194,6 +194,22 @@ fun Ico(d: String, tint: Color = LocalTok.current.ink, size: Dp = 20.dp, stroke:
 
 // ---------- surfaces ----------
 
+/**
+ * The frost for bars pinned to the top. Bright rows sliding under a wide, light blur bloomed into white
+ * flashes, and a scaled-down blur shimmered as they moved, so bars use a tighter blur at full resolution
+ * and a deeper tint that keeps their color steady whatever passes underneath.
+ */
+@androidx.compose.runtime.Composable
+fun Modifier.barFrost(shape: Shape, tint: Color, blur: Dp = 20.dp): Modifier = this.then(Modifier.run {
+    val t = LocalTok.current
+    val hz = LocalHaze.current
+    val gb = LocalGlassTune.current.second
+    if (hz != null && !t.solid && "haze" !in DebugFlags.off) {
+        val a = maxOf(tint.alpha * 0.9f, if (t.dark) 0.86f else 0.82f).coerceAtMost(0.95f)
+        this.clip(shape).hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(tint.copy(alpha = a)), blurRadius = blur * gb, noiseFactor = 0f)) { inputScale = HazeInputScale.None }
+    } else this.clip(shape).background(tint)
+})
+
 /** Frosted glass: blurs what's behind (when a haze source exists) and tints it. */
 @androidx.compose.runtime.Composable
 fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = this.then(Modifier.run {
@@ -621,7 +637,7 @@ fun TopBar(haze: HazeState?, modifier: Modifier = Modifier, content: @Composable
         Row(
             modifier.fillMaxWidth()
                 .shadow(8.dp, shape, clip = false, ambientColor = t.shadow.copy(alpha = 0.10f), spotColor = t.shadow.copy(alpha = 0.14f))
-                .frost(shape, if (haze == null && !t.solid) androidx.compose.ui.graphics.lerp(t.bg, t.barBg.copy(alpha = 1f), 0.5f).copy(alpha = 0.94f) else t.barBg, 30.dp)
+                .barFrost(shape, if (haze == null && !t.solid) androidx.compose.ui.graphics.lerp(t.bg, t.barBg.copy(alpha = 1f), 0.5f).copy(alpha = 0.94f) else t.barBg)
                 .statusBarsPadding(),
             verticalAlignment = Alignment.CenterVertically,
             content = content,

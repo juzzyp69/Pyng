@@ -38,10 +38,20 @@ val RELEASES = listOf(
     Release(
         "0.9.9.7", "Dec 17, 2026",
         highlights = listOf(
+            Highlight("Today", "A new home view: your missed messages, what's coming up, photos shared with you and your latest code, on frosted cards. Tap the house or star by Search to switch between Today and your chats.", "icon", covers = listOf(0, 1, 2)),
+            Highlight("A background that moves", "Today's background drifts slowly in your app color. Make it Duotone, Shifting, Time of day or your own photo in Appearance, then Today.", "icon", covers = listOf(3)),
             Highlight("One look, everywhere", "Settings and every other page now sit on the same calm ground as your chats, with quiet solid cards. Frosted glass is kept for what floats over something, like the top bar and sheets.", "icon"),
         ),
-        added = listOf(),
+        added = listOf(
+            "Today: missed messages, what's coming up, photos shared with you and your latest code\nTap Missed to read them or mark them all read",
+            "Coming up finds plans in your texts, birthdays in your contacts and holidays, for the next two weeks\nAdd a plan to your calendar or text the birthday person in one tap",
+            "Pick where Pyng opens: Today or Chats\nYou're asked once; change it anytime in Appearance, then Today",
+            "Today's background moves slowly in your app color, or in Duotone, Shifting, Time of day or your own photo\nPhotos can be softened with a little blur and grain, and the cards stay frosted",
+            "Search and the Today switch share one bubble beside +",
+        ),
         fixed = listOf(
+            "The top bar no longer flashes white as bright chats scroll under it",
+            "The chat preview in App appearance shows your bubble gradient and bubble shape, with three of your messages",
             "Every page uses Home's flat background instead of a colored glow",
             "Cards are solid and quiet, without the shine or outline, and rows inside them are split by small gaps instead of lines",
             "Settings rows have plain line icons and lighter labels, and page titles match Home's big title",

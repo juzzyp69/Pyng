@@ -43,6 +43,7 @@ object Icons {
     const val group = "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6"
     const val play = "M8 5v14l11-7z"
     const val archive = "M4 5h16v4H4zM5 9v10h14V9M10 13h4"
+    const val house = "M4.5 10.6 12 4.5l7.5 6.1V18a2 2 0 0 1-2 2h-3.2v-5.2H9.7V20H6.5a2 2 0 0 1-2-2z"
     const val star = "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"
     const val reply = "M9 14L4 9l5-5M4 9h11a5 5 0 0 1 5 5v5"
     const val copy = "M9 9h11v11H9zM5 15H4V4h11v1"

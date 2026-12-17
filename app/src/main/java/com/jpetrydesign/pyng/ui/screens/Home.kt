@@ -674,48 +674,16 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                     .graphicsLayer { alpha = pickK.coerceIn(0f, 1f); translationY = (1f - pickK) * 120.dp.toPx() },
                 rows,
             )
-            Row(
-                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 28.dp)
+            // Bottom right: the house/star switch and Search share one frosted bubble, beside the + bubble.
+            HomeDock(
+                nav, onToday = false, showSwitch = todayOn(p), bg = null,
+                modifier = Modifier.align(Alignment.BottomEnd)
                     .graphicsLayer { alpha = fabAlpha * (1f - pickK).coerceIn(0f, 1f); translationY = pickK * 40.dp.toPx() },
-                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Frosted glass: light blur, mostly see-through, with a bright rim instead of a heavy shadow.
-                val searchAt = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-                val newAt = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-                // Search and New message grow out of their buttons.
-                fun fromBtn(c: androidx.compose.ui.layout.LayoutCoordinates?) = c?.takeIf { it.isAttached }?.boundsInRoot()?.let { com.jpetrydesign.pyng.ui.Morph(it, it.width / 2) }
-                Box(
-                    Modifier.size(60.dp).onGloballyPositioned { searchAt[0] = it }.shadow(14.dp, CircleShape, clip = false, ambientColor = t.shadow.copy(alpha = 0.22f), spotColor = t.shadow.copy(alpha = 0.28f))
-                        .glassRim(CircleShape).frost(CircleShape, if (t.solid) t.fab else t.fab.copy(alpha = if (t.dark) 0.14f else 0.2f), 9.dp).press(0.9f) { nav.go(Route.Search, fromBtn(searchAt[0])) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SolidSearch(t.ink, 24.dp)
-                    // A soft glowing dot when today has a moment: a birthday, a plan or a package.
-                    val ctx0 = LocalContext.current
-                    // Worked out off the main thread (it reads contacts and scans recent texts), so Home never stutters.
-                    val dot by androidx.compose.runtime.produceState(false, repo.msgs.size, repo.convs.values.maxOfOrNull { it.ts }, p.opt("momentsHide")) {
-                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { Moments.worthADot(ctx0, repo) }.getOrDefault(false) }
-                    }
-                    if (dot) {
-                        // One soft pulse when it appears, then it rests (nothing animating forever on Home).
-                        val g = remember { Animatable(1f) }
-                        val pulse = com.jpetrydesign.pyng.ui.kit.LocalMotion.current
-                        LaunchedEffect(Unit) { if (pulse) { g.animateTo(0.5f, tween(450)); g.animateTo(1f, tween(450)) } }
-                        Box(
-                            Modifier.align(Alignment.TopEnd).padding(top = 11.dp, end = 11.dp).size(11.dp)
-                                .graphicsLayer { alpha = g.value }
-                                .shadow(6.dp, CircleShape, ambientColor = t.p, spotColor = t.p).clip(CircleShape).background(t.p)
-                                .border(1.5.dp, t.bg.copy(alpha = 0.8f), CircleShape),
-                        )
-                    }
-                }
-                Box(
-                    Modifier.size(60.dp).onGloballyPositioned { newAt[0] = it }.shadow(16.dp, CircleShape, clip = false, ambientColor = t.plusFlat.copy(alpha = 0.35f), spotColor = t.plusFlat.copy(alpha = 0.45f))
-                        .glassRim(CircleShape).frost(CircleShape, if (t.solid) t.plusFlat else t.plusFlat.copy(alpha = if (t.dark) 0.3f else 0.34f), 9.dp).press(0.9f) { nav.go(Route.NewChat(), fromBtn(newAt[0])) },
-                    contentAlignment = Alignment.Center,
-                ) { SolidCompose(if (t.solid) t.plusInk else t.ink, if (t.solid) t.plusFlat else t.plusFlat, 27.dp) }
-            }
+            )
         }
+
+        // Today sits over the chats when it's the view you're on; the chats keep their place underneath.
+        TodayLayer(nav)
 
         ghostId?.let { id -> repo.convs[id] }?.let { c ->
             val w = whoOf(c)
@@ -789,9 +757,12 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
         SnoozeSheet(SnoozeFor.conv) { SnoozeFor.conv = null }
         // After an update: a short card with what's new, once.
         val fresh = RELEASES.firstOrNull()?.takeIf { it.version == com.jpetrydesign.pyng.BuildConfig.VERSION_NAME }
-        WhatsNewSheet(if (fresh != null && p.setupDone && !askPerms && p.seenVersion != fresh.version) fresh else null, onAll = { nav.go(Route.Section("versions")) }) {
+        val newsUp = fresh != null && p.setupDone && !askPerms && p.seenVersion != fresh.version
+        WhatsNewSheet(if (newsUp) fresh else null, onAll = { nav.go(Route.Section("versions")) }) {
             repo.prefs.edit { it.copy(seenVersion = com.jpetrydesign.pyng.BuildConfig.VERSION_NAME) }
         }
+        // Settings added after you set Pyng up are asked once, here, instead of waiting to be found.
+        CatchUpSheet(p.setupDone && !askPerms && !newsUp && !repo.demo && p.opt("startOn").isEmpty())
     }
 }
 
@@ -1947,7 +1918,7 @@ private fun UnknownSheet(visible: Boolean, list: List<Conv>, nav: Nav, onDismiss
 
 /** Your photo opens this: you at the top with a settings gear, then the places you go most. */
 @Composable
-private fun ProfileMenu(open: Boolean, nav: Nav, trashCount: Int, onClose: () -> Unit) {
+internal fun ProfileMenu(open: Boolean, nav: Nav, trashCount: Int, onClose: () -> Unit) {
     // Drawn over the whole app (not in a separate window) so it can frost what's behind it.
     var anchor by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Box(Modifier.size(44.dp).onGloballyPositioned { anchor = it.boundsInRoot() })

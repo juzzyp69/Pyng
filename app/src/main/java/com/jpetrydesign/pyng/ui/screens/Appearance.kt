@@ -138,6 +138,7 @@ fun AppearanceScreen(nav: Nav) {
     remember { demo?.takeIf { it.startsWith("studio:") }?.split(':')?.getOrNull(2)?.let { StudioTab.pending = it } }
     // The arrow under Frost / Solid opens the glass sliders.
     var styleOpen by remember { mutableStateOf(false) }
+    var todaySheet by remember { mutableStateOf(demo == "today") }
     val shownLook = p.lookFor(t.dark)
     val pal = Palettes.byKey(shownLook.key, shownLook.c1, shownLook.c2)
     Box(Modifier.fillMaxSize()) {
@@ -193,11 +194,17 @@ fun AppearanceScreen(nav: Nav) {
                 Hairline(72.dp)
                 LookRow("Home", { studio = "home" }) { HomeThumb() }
                 Hairline(72.dp)
+                // Where Pyng opens, and Today's background.
+                LookRow("Today", { todaySheet = true }) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))) { FlowBackground(p.opt("todayBg").let { if (it == "Photo" || it.isBlank()) "Your color" else it }, p, t, move = false) }
+                }
+                Hairline(72.dp)
                 LookRow("App icon", { pick = "appIcon" }) { AppIconPreview(AppIcons.key(p.appIcon, AppIcons.colorFor(p, p.appIcon)), 40.dp) }
             }
         }
         StylePicker(pick) { pick = null }
         StyleStudio(studio) { studio = null }
+        TodaySheet(todaySheet) { todaySheet = false }
     }
 }
 
@@ -834,27 +841,31 @@ fun ChatStylePreview(compact: Boolean) {
     val fs = (when (p.textSize) { "S" -> 13f; "L" -> 16.5f; "XL" -> 18.5f; else -> 14.5f }) * (if (compact) 0.72f else 1f)
     val pad = if (compact) 8.dp else 14.dp
     val gm = p.opt("gradient")
-    val mid = androidx.compose.ui.graphics.lerp(t.outTop, t.outBottom, 0.5f)
+    // Three of yours (one above their reply, two below), so the gradient setting is easy to see.
+    fun at(f: Float) = androidx.compose.ui.graphics.lerp(t.outTop, t.outBottom, f)
+    val slices = listOf(0f to 0.3f, 0.62f to 0.82f, 0.82f to 1f)
     fun outFill(i: Int): Brush = when (gm) {
         "Off" -> Brush.linearGradient(listOf(t.outFlat, t.outFlat))
         "Each bubble" -> Brush.verticalGradient(listOf(t.outTop, t.outBottom))
-        else -> if (i == 0) Brush.verticalGradient(listOf(t.outTop, mid)) else Brush.verticalGradient(listOf(mid, t.outBottom))
+        else -> Brush.verticalGradient(listOf(at(slices[i].first), at(slices[i].second)))
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val roomy = maxHeight >= 240.dp
         if (!compact) Wallpaper(p.defWall, t)
         Column(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)) {
-            Box(Modifier.clip(com.jpetrydesign.pyng.ui.screens.bubbleShape(false, false, false, big * (if (compact) 0.7f else 1f), small)).background(t.inBg).padding(horizontal = if (compact) 9.dp else 13.dp, vertical = if (compact) 5.dp else 8.dp)) {
-                T("Back from the trip!!", size = fs.sp, color = t.inInk, maxLines = 1)
-            }
-            if (!compact && roomy) { PhotoGroupMini("Stack", t, 1.15f); Spacer(Modifier.height(2.dp)) }
-            Spacer(Modifier.weight(1f))
-            listOf("Ok these are so good", "How was the drive?").forEachIndexed { i, txt ->
-                Box(Modifier.align(Alignment.End).clip(com.jpetrydesign.pyng.ui.screens.bubbleShape(true, i == 1, i == 0, big * (if (compact) 0.7f else 1f), small)).background(outFill(i))
+            @Composable fun out(i: Int, txt: String, prev: Boolean, next: Boolean) =
+                Box(Modifier.align(Alignment.End).clip(com.jpetrydesign.pyng.ui.screens.bubbleShape(true, prev, next, big * (if (compact) 0.7f else 1f), small)).background(outFill(i))
                     .padding(horizontal = if (compact) 9.dp else 13.dp, vertical = if (compact) 5.dp else 8.dp)) {
                     T(txt, size = fs.sp, color = t.outInk, maxLines = 1)
                 }
+            out(0, "Back from the trip!!", false, false)
+            if (!compact && roomy) { PhotoGroupMini("Stack", t, 1.15f); Spacer(Modifier.height(2.dp)) }
+            Box(Modifier.clip(com.jpetrydesign.pyng.ui.screens.bubbleShape(false, false, false, big * (if (compact) 0.7f else 1f), small)).background(t.inBg).padding(horizontal = if (compact) 9.dp else 13.dp, vertical = if (compact) 5.dp else 8.dp)) {
+                T("Ok these are so good", size = fs.sp, color = t.inInk, maxLines = 1)
             }
+            Spacer(Modifier.weight(1f))
+            out(1, "Right?? The light was perfect", false, true)
+            out(2, "How was the drive?", true, false)
             if (p.opt("statusStyle") != "Off") Box(Modifier.align(Alignment.End)) { StatusSample(p.opt("statusStyle"), t, compact) }
         }
     }

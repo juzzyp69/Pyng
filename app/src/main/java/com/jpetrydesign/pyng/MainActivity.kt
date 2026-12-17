@@ -127,6 +127,8 @@ class MainActivity : FragmentActivity() {
             i.getStringExtra("bubble")?.let { x = x.copy(bubble = it) }
             i.getStringExtra("wall")?.let { x = x.copy(defWall = it) }
             i.getStringExtra("pinstyle")?.let { x = x.copy(pinStyle = it) }
+            i.getStringExtra("start")?.let { x = x.copy(opts = x.opts + ("startOn" to it)) }
+            i.getStringExtra("todaybg")?.let { x = x.copy(opts = x.opts + ("todayBg" to it)) }
             x
         }
     }

@@ -93,6 +93,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -706,15 +707,22 @@ private fun PreviewFan(L: Tok, front: String, height: Dp, onFront: (String) -> U
 private fun MockLine(frac: Float, h: Dp, c: Color, modifier: Modifier = Modifier) =
     Box(modifier.fillMaxWidth(frac).height(h).clip(RoundedCornerShape(4.dp)).background(c))
 
-/** A tiny chat: header, a photo, two bubbles in and two out, and the message box. */
+/**
+ * A tiny chat drawn with your settings: one of yours, their photo and reply, then two more of yours, so you can
+ * see whether the gradient runs across the screen, sits in each bubble, or is off, and the bubble shape you picked.
+ */
 @Composable
 fun ChatMock(L: Tok, modifier: Modifier = Modifier) {
+    val p = com.jpetrydesign.pyng.ui.kit.LocalRepo.current.prefs.state
     val acc = L.plusFlat
     val head = L.mockHead()
     val inB = L.inBg.compositeOver(L.bg)
     val inLine = if (L.dark) Color.White.copy(alpha = 0.26f) else L.inInk.copy(alpha = 0.2f)
     val outLine = if (L.outInk.luminance() > 0.5f) Color.White.copy(alpha = 0.5f) else hex("#10131A").copy(alpha = 0.32f)
-    val out = Brush.verticalGradient(listOf(L.outTop, L.outBottom))
+    val gm = p.opt("gradient")
+    val (big, small) = when (p.bubble) { "Soft" -> 12.dp to 4.dp; "Pill" -> 18.dp to 18.dp; else -> 18.dp to 5.dp }
+    // Across the screen: one gradient spans the messages, so each bubble shows its own slice of it.
+    var areaH by remember { mutableStateOf(1f) }
     Column(modifier.fillMaxSize().background(L.bg)) {
         Row(
             Modifier.fillMaxWidth().background(head, RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)).padding(start = 10.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
@@ -724,11 +732,31 @@ fun ChatMock(L: Tok, modifier: Modifier = Modifier) {
             Box(Modifier.size(26.dp).clip(CircleShape).background(lerp(L.bg, acc, 0.55f)))
             MockLine(0.42f, 8.dp, L.ink.copy(alpha = if (L.dark) 0.55f else 0.6f))
         }
-        Column(Modifier.weight(1f).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.Bottom)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().onSizeChanged { areaH = it.height.toFloat().coerceAtLeast(1f) }.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.Bottom),
+        ) {
+            @Composable fun outBub(w: Float, first: Boolean, last: Boolean) {
+                var y by remember { mutableStateOf(0f) }
+                var h by remember { mutableStateOf(1f) }
+                val fill = when (gm) {
+                    "Off" -> SolidColor(L.outFlat)
+                    "Each bubble" -> Brush.verticalGradient(listOf(L.outTop, L.outBottom))
+                    else -> Brush.verticalGradient(listOf(L.outTop, L.outBottom), startY = -y, endY = areaH - y)
+                }
+                Box(
+                    Modifier.align(Alignment.End).fillMaxWidth(w).onGloballyPositioned { c ->
+                        y = (c.parentLayoutCoordinates?.let { par -> par.localPositionOf(c, Offset.Zero).y } ?: 0f); h = c.size.height.toFloat()
+                    }.clip(bubbleShape(true, !first, !last, big, small)).background(fill).padding(horizontal = 14.dp, vertical = 11.dp),
+                ) { MockLine(1f, 7.dp, outLine) }
+            }
+            @Composable fun inBub(w: Float) =
+                Box(Modifier.align(Alignment.Start).fillMaxWidth(w).clip(bubbleShape(false, true, false, big, small)).background(SolidColor(inB)).padding(horizontal = 14.dp, vertical = 11.dp)) { MockLine(1f, 7.dp, inLine) }
+            outBub(0.52f, first = true, last = true)
             val sky = lerp(L.bg, acc, if (L.dark) 0.32f else 0.28f)
             val hill = lerp(L.bg, L.fill, if (L.dark) 0.45f else 0.42f)
             val hill2 = lerp(L.bg, L.fill, 0.62f)
-            Canvas(Modifier.fillMaxWidth(0.66f).aspectRatio(1.5f).clip(RoundedCornerShape(18.dp)).background(sky)) {
+            Canvas(Modifier.padding(top = 4.dp).fillMaxWidth(0.62f).aspectRatio(1.5f).clip(RoundedCornerShape(big)).background(sky)) {
                 val kx = size.width / 150f; val ky = size.height / 100f
                 drawCircle(if (L.dark) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.85f), 11f * kx, Offset(112f * kx, 30f * ky))
                 fun poly(vararg pts: Float, c: Color) {
@@ -738,12 +766,10 @@ fun ChatMock(L: Tok, modifier: Modifier = Modifier) {
                 poly(0f, 100f, 0f, 72f, 38f, 44f, 70f, 70f, 96f, 52f, 150f, 86f, 150f, 100f, c = hill)
                 poly(0f, 100f, 0f, 86f, 52f, 66f, 104f, 84f, 150f, 74f, 150f, 100f, c = hill2)
             }
-            @Composable fun bub(w: Float, fill: Brush, line: Color, end: Boolean) =
-                Box(Modifier.align(if (end) Alignment.End else Alignment.Start).fillMaxWidth(w).clip(RoundedCornerShape(18.dp)).background(fill).padding(horizontal = 14.dp, vertical = 11.dp)) { MockLine(1f, 7.dp, line) }
-            bub(0.62f, SolidColor(inB), inLine, false)
-            bub(0.40f, SolidColor(inB), inLine, false)
-            bub(0.58f, out, outLine, true)
-            bub(0.36f, out, outLine, true)
+            inBub(0.48f)
+            Spacer(Modifier.height(4.dp))
+            outBub(0.58f, first = true, last = false)
+            outBub(0.36f, first = false, last = true)
             Box(Modifier.align(Alignment.End).padding(end = 6.dp, top = 1.dp).size(26.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(acc))
         }
         Row(
