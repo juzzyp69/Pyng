@@ -1,6 +1,7 @@
 package com.jpetrydesign.pyng.ui.screens
 
 import com.jpetrydesign.pyng.ui.kit.Springs
+import com.jpetrydesign.pyng.ui.kit.introFade
 
 import com.jpetrydesign.pyng.ui.kit.glassSource
 import android.content.ClipData
