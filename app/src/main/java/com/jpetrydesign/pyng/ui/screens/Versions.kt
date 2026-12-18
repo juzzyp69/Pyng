@@ -38,11 +38,11 @@ val RELEASES = listOf(
     Release(
         "0.9.9.8", "Dec 18, 2026",
         highlights = listOf(
-            Highlight("Reply from Today", "Tap someone in Missed to see their last few messages and reply right there, or open the chat. Swipe them right to mark read, left to snooze for an hour.", "icon", covers = listOf(0, 1)),
+            Highlight("Reply from Today", "Tap someone in Missed to see their last few messages and reply right there, or open the chat. Swipe them right to mark read, left to snooze them until later.", "icon", covers = listOf(0, 1)),
             Highlight("Your Today", "Hold a card to hide it for today, turn it off or rearrange. Coming up can show your calendar, and dates you save from a message.", "icon", covers = listOf(2, 3, 4)),
         ),
         added = listOf(
-            "Tap someone in Missed to peek at their last messages, reply, or hold a message to react\nSwipe right to mark read, left to snooze for an hour",
+            "Tap someone in Missed to peek at their last messages, reply, or hold a message to react\nSwipe right to mark read, or left to snooze: an hour, this evening, tomorrow, next week, or any time you pick",
             "Hold a Today card to hide it for today, turn it off, or rearrange your cards",
             "Coming up can show your calendar's events; turn it on in Appearance, then Today",
             "Hold a message and tap Remember this date to save it to Coming up",

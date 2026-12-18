@@ -171,6 +171,7 @@ fun TodayScreen(nav: Nav) {
     var sharedOpen by remember { mutableStateOf(demo == "todayshared") }
     var profileMenu by remember { mutableStateOf(false) }
     var cardMenu by remember { mutableStateOf<String?>(null) }
+    var snoozing by remember { mutableStateOf<Conv?>(null) }
     var settings by remember { mutableStateOf(false) }
 
     val now = System.currentTimeMillis()
@@ -271,7 +272,8 @@ fun TodayScreen(nav: Nav) {
 
         CardMenu(cardMenu, onRearrange = { settings = true }) { cardMenu = null }
         TodaySheet(settings, cardsFirst = true) { settings = false }
-        MissedSheet(missedOpen, missed, nav) { missedOpen = false }
+        MissedSheet(missedOpen, missed, nav, onSnooze = { snoozing = it }) { missedOpen = false }
+        MissedSnoozeSheet(snoozing) { snoozing = null }
         ComingSheet(comingOpen, coming, nav) { comingOpen = false }
         SharedSheet(sharedOpen, shared, nav) { sharedOpen = false }
     }
@@ -341,7 +343,7 @@ private fun missedOf(repo: Repo): List<Missed> {
     val trashed = repo.trashedChats()
     return repo.convs.values.filter { c ->
         c.status == "active" && (c.unread || c.id in p.markedUnread) && !p.isMuted(c.id) && c.id !in trashed && !c.fromMe &&
-            snoozedUntil(p, c.id) < System.currentTimeMillis()
+            !isSnoozed(p, c)
     }.sortedByDescending { it.ts }.map { c ->
         Missed(c, repo.msgs[c.id]?.filter { it.visible && !it.isSys }?.takeLastWhile { !it.fromMe }?.size?.coerceAtLeast(1) ?: 1)
     }
@@ -627,7 +629,7 @@ private fun CodeCard(c: Code, look: TodayLook, modifier: Modifier) {
 // ---------- sheets ----------
 
 @Composable
-private fun MissedSheet(open: Boolean, list: List<Missed>, nav: Nav, onClose: () -> Unit) {
+private fun MissedSheet(open: Boolean, list: List<Missed>, nav: Nav, onSnooze: (Conv) -> Unit, onClose: () -> Unit) {
     val repo = LocalRepo.current
     val t = LocalTok.current
     var peek by remember { mutableStateOf<String?>(null) }
@@ -642,7 +644,7 @@ private fun MissedSheet(open: Boolean, list: List<Missed>, nav: Nav, onClose: ()
                 list.forEach { m ->
                     // Swipe right: mark read. Swipe left: snooze for an hour. Tap: peek and reply right here.
                     val open = peek == m.conv.id
-                    SwipeRow("Read", Icons.read, { repo.markRead(m.conv.id) }, left = Triple("Snooze 1 hour", Icons.clock) { snoozeMissed(repo, m.conv.id, System.currentTimeMillis() + 3600_000L); repo.toast("Snoozed for an hour") }) {
+                    SwipeRow("Read", Icons.read, { repo.markRead(m.conv.id) }, left = Triple("Snooze", Icons.clock) { onSnooze(m.conv) }) {
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.ink.copy(alpha = if (open) (if (t.dark) 0.09f else 0.06f) else if (t.dark) 0.06f else 0.04f))
                             .animateContentSize(tween(260)).padding(12.dp),

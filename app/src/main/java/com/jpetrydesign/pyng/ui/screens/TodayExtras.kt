@@ -128,19 +128,63 @@ fun CardMenu(id: String?, onRearrange: () -> Unit, onClose: () -> Unit) {
 
 // ---------- snoozing a missed chat ----------
 
-fun snoozedUntil(p: AppPrefs, convId: String): Long =
-    p.lines("missedSnooze").firstOrNull { it.startsWith("$convId|") }?.substringAfter('|')?.toLongOrNull() ?: 0L
+/** Snoozed out of Missed, until the time picked or until they text again, whichever comes first. */
+fun isSnoozed(p: AppPrefs, c: com.jpetrydesign.pyng.data.Conv, now: Long = System.currentTimeMillis()): Boolean {
+    val f = p.lines("missedSnooze").firstOrNull { it.startsWith("${c.id}|") }?.split('|') ?: return false
+    val until = f.getOrNull(1)?.toLongOrNull() ?: return false
+    val at = f.getOrNull(2)?.toLongOrNull() ?: 0L
+    return until > now && c.ts <= at
+}
 
 fun snoozeMissed(repo: Repo, convId: String, until: Long) {
     val now = System.currentTimeMillis()
-    val keep = repo.prefs.state.lines("missedSnooze").filter { l -> !l.startsWith("$convId|") && (l.substringAfter('|').toLongOrNull() ?: 0L) > now }
-    repo.setLines("missedSnooze", keep + "$convId|$until")
+    val keep = repo.prefs.state.lines("missedSnooze").filter { l -> !l.startsWith("$convId|") && (l.split('|').getOrNull(1)?.toLongOrNull() ?: 0L) > now }
+    repo.setLines("missedSnooze", keep + "$convId|$until|$now")
 }
 
 fun tonight(now: Long = System.currentTimeMillis()): Long = Calendar.getInstance().apply {
     timeInMillis = now; set(Calendar.HOUR_OF_DAY, 19); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
     if (timeInMillis <= now + 30 * 60_000L) add(Calendar.DAY_OF_YEAR, 1)
 }.timeInMillis
+
+/**
+ * Swiping a missed chat left: pick how long to put it aside. The same times as snoozing a chat, plus an
+ * hour, plus any date and time. It still comes back early if they text again.
+ */
+@Composable
+fun MissedSnoozeSheet(c: com.jpetrydesign.pyng.data.Conv?, onClose: () -> Unit) {
+    val repo = LocalRepo.current
+    val ctx = LocalContext.current
+    var shown by remember { mutableStateOf(c) }
+    if (c != null) shown = c
+    val cur = shown
+    fun done(until: Long) {
+        val id = cur?.id ?: return
+        snoozeMissed(repo, id, until)
+        repo.toast("Snoozed until " + SimpleDateFormat(if (until - System.currentTimeMillis() < 20 * 3600_000L) "h:mm a" else "EEE h:mm a", Locale.getDefault()).format(Date(until))) {
+            repo.setLines("missedSnooze", repo.prefs.state.lines("missedSnooze").filter { !it.startsWith("$id|") })
+        }
+        onClose()
+    }
+    Sheet(c != null, onClose) {
+        if (cur == null) return@Sheet
+        T("Snooze ${cur.name.substringBefore(' ').ifBlank { cur.name }}", size = 19.sp, weight = FontWeight.Bold, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
+        val now = System.currentTimeMillis()
+        (listOf("In 1 hour" to now + 3600_000L) + snoozeTimes()).forEachIndexed { i, (label, until) ->
+            SheetAction(label, Icons.clock, { done(until) }, first = i == 0, index = i)
+        }
+        SheetAction("Pick a date and time", Icons.cal, {
+            val cal = Calendar.getInstance()
+            runCatching {
+                android.app.DatePickerDialog(ctx, { _, y, mo, d ->
+                    android.app.TimePickerDialog(ctx, { _, h, mi ->
+                        done(Calendar.getInstance().apply { set(y, mo, d, h, mi, 0) }.timeInMillis)
+                    }, 9, 0, android.text.format.DateFormat.is24HourFormat(ctx)).show()
+                }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+            }
+        }, index = 5)
+    }
+}
 
 // ---------- dates you asked to remember, and items you swiped away ----------
 
