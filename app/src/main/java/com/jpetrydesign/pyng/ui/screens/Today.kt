@@ -233,13 +233,17 @@ fun TodayScreen(nav: Nav) {
                     }
                 }
                 // Your cards, in your order. Hold one to hide it for today, turn it off, or rearrange.
-                cardOrder(p).filter { cardShown(p, it) }.forEachIndexed { i, id ->
-                    val hold = Modifier.enterOnce("today:$id", i).pointerInput(id) { detectTapGestures(onLongPress = { cardMenu = id }) }
-                    when (id) {
-                        "missed" -> item(id) { MissedCard(missed, look, hold) { if (missed.isNotEmpty()) missedOpen = true } }
-                        "coming" -> if (coming.isNotEmpty()) item(id) { ComingCard(coming, look, nav, hold) { comingOpen = true } }
-                        "shared" -> if (shared.isNotEmpty()) item(id) { SharedCard(shared, look, nav, hold) { sharedOpen = true } }
-                        "code" -> if (code != null) item(id) { CodeCard(code, look, hold) }
+                cardOrder(p).filter { cardShown(p, it) }.filter { id ->
+                    when (id) { "coming" -> coming.isNotEmpty(); "shared" -> shared.isNotEmpty(); "code" -> code != null; else -> true }
+                }.forEachIndexed { i, id ->
+                    item(id) {
+                        val hold = Modifier.enterOnce("today:$id", i).pointerInput(id) { detectTapGestures(onLongPress = { cardMenu = id }) }
+                        when (id) {
+                            "missed" -> MissedCard(missed, look, hold) { if (missed.isNotEmpty()) missedOpen = true }
+                            "coming" -> ComingCard(coming, look, nav, hold) { comingOpen = true }
+                            "shared" -> SharedCard(shared, look, nav, hold) { sharedOpen = true }
+                            "code" -> code?.let { CodeCard(it, look, hold) }
+                        }
                     }
                 }
             }
