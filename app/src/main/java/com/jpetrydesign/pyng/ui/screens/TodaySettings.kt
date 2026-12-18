@@ -58,7 +58,7 @@ private val TODAY_MODES = listOf("Color", "Shifting", "Time of day", "Photo")
 
 /** Settings → Appearance → Today: where Pyng opens, and the look of Today's background. */
 @Composable
-fun TodaySheet(open: Boolean, onDone: () -> Unit) {
+fun TodaySheet(open: Boolean, cardsFirst: Boolean = false, onDone: () -> Unit) {
     val repo = LocalRepo.current
     val t = LocalTok.current
     val scope = rememberCoroutineScope()
@@ -71,6 +71,8 @@ fun TodaySheet(open: Boolean, onDone: () -> Unit) {
         }
     }
     fun choosePhoto() = pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val askCal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok && !repo.prefs.state.on("todayCalendar")) repo.prefs.toggle("todayCalendar") }
     Sheet(open, onDone, 0.9f) {
         val p = repo.prefs.state
         val start = p.opt("startOn").ifEmpty { "Chats" }
@@ -96,6 +98,35 @@ fun TodaySheet(open: Boolean, onDone: () -> Unit) {
                 Seg(listOf("Today", "Chats", "Off"), start, { pickStart(repo, it); if (it != "Today") HomeView.today = false })
             }
             if (start != "Off") {
+                // Which cards show, and in what order. Opened from holding a card, this comes first.
+                T("Cards", size = 14.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.padding(start = 4.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(t.card)) {
+                    val order = cardOrder(p)
+                    order.forEachIndexed { i, id ->
+                        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            T(cardName(id), size = 16.sp, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            @Composable fun arrow(path: String, by: Int, enabled: Boolean) = Box(
+                                Modifier.size(40.dp).clip(CircleShape).clickable(enabled = enabled) { moveCard(repo, id, by) }, contentAlignment = Alignment.Center,
+                            ) { Ico(path, if (enabled) t.soft else t.faint.copy(alpha = 0.4f), 18.dp, 2.2f) }
+                            arrow("M6 15l6-6 6 6", -1, i > 0)
+                            arrow("M6 9l6 6 6-6", 1, i < order.lastIndex)
+                            Spacer(Modifier.width(6.dp))
+                            val on = id !in p.lines("todayCardsOff")
+                            Box(Modifier.clickable { setCardOn(repo, id, !on) }) { Toggle(on) }
+                        }
+                    }
+                    // Your phone's calendar in Coming up, after you allow it.
+                    Row(Modifier.fillMaxWidth().clickable {
+                        val has = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (p.on("todayCalendar") || has) repo.prefs.toggle("todayCalendar") else askCal.launch(android.Manifest.permission.READ_CALENDAR)
+                    }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            T("Calendar events", size = 16.sp, weight = FontWeight.Medium)
+                            T("Show your calendar in Coming up", size = 13.sp, color = t.soft)
+                        }
+                        Toggle(p.on("todayCalendar"))
+                    }
+                }
                 T("Background", size = 14.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.padding(start = 4.dp))
                 // Four choices in one row, each drawn as itself (Shifting caught partway round).
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

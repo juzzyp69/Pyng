@@ -5,6 +5,17 @@ import android.provider.CalendarContract
 import android.provider.ContactsContract.CommonDataKinds.Event as BdayEvent
 import android.provider.ContactsContract.Data as BdayData
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -159,15 +170,31 @@ fun TodayScreen(nav: Nav) {
     var comingOpen by remember { mutableStateOf(demo == "todaycoming") }
     var sharedOpen by remember { mutableStateOf(demo == "todayshared") }
     var profileMenu by remember { mutableStateOf(false) }
+    var cardMenu by remember { mutableStateOf<String?>(null) }
+    var settings by remember { mutableStateOf(false) }
 
     val now = System.currentTimeMillis()
     val sig = repo.msgs.size to repo.convs.values.maxOfOrNull { it.ts }
-    val missed = remember(sig, p.markedUnread, p.muted) { missedOf(repo) }
-    val coming = remember(sig, Moments.today()) { comingUp(ctx, repo, now) }
+    val missed = remember(sig, p.markedUnread, p.muted, p.opt("missedSnooze")) { missedOf(repo) }
+    val coming = remember(sig, Moments.today(), p.opt("todayDismissed"), p.opt("remembered"), p.on("todayCalendar")) { comingUp(ctx, repo, now) }
     val shared = remember(sig) { sharedPhotos(repo, now) }
     val code = remember(sig) { latestCode(repo, now) }
+    val list = rememberLazyListState()
+    // Once the cards start sliding under it, the greeting shrinks into the same slim frosted bar as Messages.
+    val collapsed by remember { derivedStateOf { list.firstVisibleItemIndex > 1 || (list.firstVisibleItemIndex == 1 && list.firstVisibleItemScrollOffset > 60) } }
+    val swipe = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
 
-    Box(Modifier.fillMaxSize().background(look.ground)) {
+    Box(
+        Modifier.fillMaxSize().background(look.ground)
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = { scope.launch { if (swipe.value < -size.width * 0.22f) HomeView.today = false; swipe.animateTo(0f, tween(220)) } },
+                    onDragCancel = { scope.launch { swipe.animateTo(0f, tween(220)) } },
+                ) { _, d -> if (d < 0 || swipe.value < 0) scope.launch { swipe.snapTo((swipe.value + d).coerceAtMost(0f)) } }
+            }
+            .graphicsLayer { translationX = swipe.value * 0.35f; alpha = 1f - (-swipe.value / size.width).coerceIn(0f, 0.4f) },
+    ) {
         // The background: your photo (softened if you like), or the moving color.
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
             if (look.photo) {
@@ -185,7 +212,7 @@ fun TodayScreen(nav: Nav) {
 
         CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null)) {
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize(), state = list,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 150.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -193,8 +220,7 @@ fun TodayScreen(nav: Nav) {
                 item("hey") {
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 22.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            val name = p.profileName.trim().substringBefore(' ')
-                            T(if (name.isNotEmpty()) "Hey, $name" else "Hey there", size = 34.sp, weight = FontWeight.Bold, letterSpacing = (-1.2).sp, lineHeight = 38.sp, maxLines = 1)
+                            T(greeting(p.profileName, now), size = 34.sp, weight = FontWeight.Bold, letterSpacing = (-1.2).sp, lineHeight = 38.sp, maxLines = 1)
                             Spacer(Modifier.height(6.dp))
                             T("HERE’S YOUR DAY", size = 11.sp, weight = FontWeight.SemiBold, letterSpacing = 3.sp, color = t.ink.copy(alpha = 0.72f))
                         }
@@ -206,15 +232,40 @@ fun TodayScreen(nav: Nav) {
                         }
                     }
                 }
-                item("missed") { MissedCard(missed, look, Modifier.enterOnce("today:missed", 0)) { if (missed.isNotEmpty()) missedOpen = true } }
-                if (coming.isNotEmpty()) item("coming") { ComingCard(coming, look, nav, Modifier.enterOnce("today:coming", 1)) { comingOpen = true } }
-                if (shared.isNotEmpty()) item("shared") { SharedCard(shared, look, nav, Modifier.enterOnce("today:shared", 2)) { sharedOpen = true } }
-                if (code != null) item("code") { CodeCard(code, look, Modifier.enterOnce("today:code", 3)) }
+                // Your cards, in your order. Hold one to hide it for today, turn it off, or rearrange.
+                cardOrder(p).filter { cardShown(p, it) }.forEachIndexed { i, id ->
+                    val hold = Modifier.enterOnce("today:$id", i).pointerInput(id) { detectTapGestures(onLongPress = { cardMenu = id }) }
+                    when (id) {
+                        "missed" -> item(id) { MissedCard(missed, look, hold) { if (missed.isNotEmpty()) missedOpen = true } }
+                        "coming" -> if (coming.isNotEmpty()) item(id) { ComingCard(coming, look, nav, hold) { comingOpen = true } }
+                        "shared" -> if (shared.isNotEmpty()) item(id) { SharedCard(shared, look, nav, hold) { sharedOpen = true } }
+                        "code" -> if (code != null) item(id) { CodeCard(code, look, hold) }
+                    }
+                }
+            }
+        }
+
+        // The slim bar, matching Messages.
+        AnimatedVisibility(collapsed, enter = fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(220)) { -it / 3 }, exit = fadeOut(tween(140))) {
+            val shape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
+            CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null)) {
+                Row(
+                    Modifier.fillMaxWidth().then(if (look.photo) Modifier.frost(shape, look.dock, 24.dp) else Modifier.clip(shape).background(look.dock.copy(alpha = if (t.dark) 0.86f else 0.9f)))
+                        .statusBarsPadding().padding(start = 24.dp, end = 18.dp, top = 8.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    T("Today", size = 22.sp, weight = FontWeight.Bold, letterSpacing = (-0.6).sp, modifier = Modifier.weight(1f).clickable { scope.launch { list.animateScrollToItem(0) } })
+                    Box(Modifier.size(34.dp).clip(CircleShape).press(0.92f) { profileMenu = true }) {
+                        Avatar(p.profilePhoto.ifEmpty { null }, com.jpetrydesign.pyng.ui.kit.initialsOf(p.profileName.ifBlank { "Me" }), 34.dp, t.tone, t.p)
+                    }
+                }
             }
         }
 
         TodayDock(nav, look, Modifier.align(Alignment.BottomEnd))
 
+        CardMenu(cardMenu, onRearrange = { settings = true }) { cardMenu = null }
+        TodaySheet(settings, cardsFirst = true) { settings = false }
         MissedSheet(missedOpen, missed, nav) { missedOpen = false }
         ComingSheet(comingOpen, coming, nav) { comingOpen = false }
         SharedSheet(sharedOpen, shared, nav) { sharedOpen = false }
@@ -266,7 +317,10 @@ private fun AvatarStack(list: List<Conv>, size: Dp) {
 }
 
 private fun namesOf(list: List<Conv>): String {
-    val n = list.map { it.name.substringBefore(' ').ifBlank { it.name } }
+    // Short codes and bare numbers aren't names: people first, then "a number" for the rest.
+    val people = list.filter { c -> c.name.any { it.isLetter() } }
+    val others = list.size - people.size
+    val n = people.map { it.name.substringBefore(' ').ifBlank { it.name } } + (if (others == 1) listOf("a number") else if (others > 1) listOf("$others numbers") else emptyList())
     return when {
         n.size <= 1 -> n.firstOrNull().orEmpty()
         n.size == 2 -> "${n[0]} and ${n[1]}"
@@ -281,7 +335,8 @@ private fun missedOf(repo: Repo): List<Missed> {
     val p = repo.prefs.state
     val trashed = repo.trashedChats()
     return repo.convs.values.filter { c ->
-        c.status == "active" && (c.unread || c.id in p.markedUnread) && !p.isMuted(c.id) && c.id !in trashed && !c.fromMe
+        c.status == "active" && (c.unread || c.id in p.markedUnread) && !p.isMuted(c.id) && c.id !in trashed && !c.fromMe &&
+            snoozedUntil(p, c.id) < System.currentTimeMillis()
     }.sortedByDescending { it.ts }.map { c ->
         Missed(c, repo.msgs[c.id]?.filter { it.visible && !it.isSys }?.takeLastWhile { !it.fromMe }?.size?.coerceAtLeast(1) ?: 1)
     }
@@ -314,12 +369,17 @@ private fun MissedCard(list: List<Missed>, look: TodayLook, modifier: Modifier, 
 
 // ---------- coming up ----------
 
-class Upcoming(val day: Long, val at: Long?, val title: String, val sub: String, val kind: String, val convId: String? = null, val person: String? = null)
+class Upcoming(val day: Long, val at: Long?, val title: String, val sub: String, val kind: String, val convId: String? = null, val person: String? = null) {
+    val id: String get() = "$kind|$day|$title"
+}
+
+/** Plans you've added to your calendar this session, so the button can say so. */
+object Added { val ids = androidx.compose.runtime.mutableStateListOf<String>() }
 
 private fun dayStart(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
 
 /** "Friday at 7:00 PM" said in a message sent at [sent], as a real time: the next Friday on or after that day. */
-private fun resolveWhen(text: String, sent: Long): Long? {
+internal fun resolveWhen(text: String, sent: Long): Long? {
     val m = Regex("(?i)^(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday) at (\\d{1,2})(?::(\\d{2}))?\\s?(AM|PM)$").find(text.trim()) ?: return null
     val cal = Calendar.getInstance().apply { timeInMillis = dayStart(sent) }
     when (val d = m.groupValues[1].lowercase()) {
@@ -403,7 +463,14 @@ private fun comingUp(ctx: android.content.Context, repo: Repo, now: Long): List<
     }
     val year = Calendar.getInstance().get(Calendar.YEAR)
     (holidays(year) + holidays(year + 1)).filter { it.first in today until horizon }.forEach { (d, n) -> out += Upcoming(d, null, n, "Holiday", "holiday") }
-    return out.sortedWith(compareBy({ it.day }, { it.at ?: 0L }))
+    if (repo.prefs.state.on("todayCalendar")) calendarEvents(ctx, today, 14).forEach { (at, title, allDay) ->
+        out += Upcoming(dayStart(at), if (allDay) null else at, title, if (allDay) "All day · your calendar" else SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(at)) + " · your calendar", "event")
+    }
+    remembered(repo.prefs.state).filter { it.at >= today && it.at < horizon + 60 * 86_400_000L }.forEach { r ->
+        out += Upcoming(dayStart(r.at), null, r.title, "You saved this date", "saved", r.convId)
+    }
+    val gone = repo.prefs.state.lines("todayDismissed").toSet()
+    return out.filter { it.id !in gone }.sortedWith(compareBy({ it.day }, { it.at ?: 0L }))
 }
 
 private fun dayLabel(day: Long, now: Long): String {
@@ -422,11 +489,15 @@ private fun addToCalendar(ctx: android.content.Context, u: Upcoming) {
     }
 }
 
-private fun textPerson(repo: Repo, nav: Nav, name: String) {
+private fun textPerson(repo: Repo, nav: Nav, name: String, draft: String? = null) {
     val c = repo.convs.values.firstOrNull { !it.group && it.name.equals(name, ignoreCase = true) }
         ?: repo.convs.values.firstOrNull { !it.group && it.name.substringBefore(' ').equals(name.substringBefore(' '), ignoreCase = true) }
-    if (c != null) nav.openChat(c.id) else nav.go(Route.NewChat())
+    if (c == null) { nav.go(Route.NewChat()); return }
+    if (draft != null && p_draftEmpty(repo, c.id)) repo.prefs.edit { it.copy(drafts = it.drafts + (c.id to draft)) }
+    nav.openChat(c.id)
 }
+
+private fun p_draftEmpty(repo: Repo, id: String) = repo.prefs.state.drafts[id].isNullOrBlank()
 
 @Composable
 private fun UpIcon(u: Upcoming, size: Dp = 44.dp) {
@@ -435,7 +506,7 @@ private fun UpIcon(u: Upcoming, size: Dp = 44.dp) {
     val conv = u.convId?.let { repo.convs[it] }
     if (u.kind == "plan" && conv != null) WhoAvatar(whoOf(conv, repo, t), size)
     else Box(Modifier.size(size).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) {
-        Ico(when (u.kind) { "bday" -> Icons.heart; "pkg" -> Icons.box; "holiday" -> Icons.spark; else -> Icons.cal }, t.p, (size.value * 0.46f).dp)
+        Ico(when (u.kind) { "bday" -> Icons.heart; "pkg" -> Icons.box; "holiday" -> Icons.spark; "saved" -> Icons.star; else -> Icons.cal }, t.p, (size.value * 0.46f).dp)
     }
 }
 
@@ -443,12 +514,14 @@ private fun UpIcon(u: Upcoming, size: Dp = 44.dp) {
 private fun UpActions(u: Upcoming, nav: Nav, small: Boolean = false) {
     val repo = LocalRepo.current
     val ctx = LocalContext.current
+    val added = u.id in Added.ids
+    fun add() { addToCalendar(ctx, u); if (!added) Added.ids.add(u.id) }
     when (u.kind) {
-        "plan" -> if (small) Pill("Add", true) { addToCalendar(ctx, u) } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Add to calendar", true, Icons.cal) { addToCalendar(ctx, u) }
+        "plan", "saved" -> if (small) Pill(if (added) "Added" else "Add", !added, if (added) Icons.check else null) { add() } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(if (added) "Added" else "Add to calendar", !added, if (added) Icons.check else Icons.cal) { add() }
             Pill("Open message", false) { u.convId?.let { nav.openChat(it) } }
         }
-        "bday" -> Pill("Text", small) { u.person?.let { textPerson(repo, nav, it) } }
+        "bday" -> Pill("Text", small) { u.person?.let { textPerson(repo, nav, it, "Happy birthday!") } }
         "pkg" -> Pill("Open", false) { u.convId?.let { nav.openChat(it) } }
     }
 }
@@ -460,8 +533,10 @@ private fun ComingCard(list: List<Upcoming>, look: TodayLook, nav: Nav, modifier
     TodayCard(look, modifier) {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CardLabel("Coming up", if (list.size > 2) "See all" else null, onAll)
+            val repo = LocalRepo.current
             list.take(2).forEachIndexed { i, u ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(t.ink.copy(alpha = 0.07f)))
+                SwipeRow("Hide", Icons.close, { dismissUpcoming(repo, u.id) }) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     UpIcon(u, 46.dp)
                     Spacer(Modifier.width(14.dp))
@@ -472,6 +547,7 @@ private fun ComingCard(list: List<Upcoming>, look: TodayLook, nav: Nav, modifier
                     if (i > 0 || u.kind != "plan") { Spacer(Modifier.width(8.dp)); UpActions(u, nav, small = true) }
                 }
                 if (i == 0 && u.kind == "plan") UpActions(u, nav)
+                } }
             }
         }
     }
@@ -522,7 +598,7 @@ private fun SharedCard(list: List<SharedPhoto>, look: TodayLook, nav: Nav, modif
 class Code(val conv: Conv, val code: String)
 
 private fun latestCode(repo: Repo, now: Long): Code? {
-    val since = now - 30 * 60_000L
+    val since = now - 10 * 60_000L
     return repo.msgs.flatMap { (cid, list) -> list.asReversed().takeWhile { it.ts > since }.filter { !it.fromMe }.mapNotNull { m -> detect(m.text).code?.let { Triple(cid, it, m.ts) } } }
         .maxByOrNull { it.third }?.let { (cid, code, _) -> repo.convs[cid]?.let { Code(it, code) } }
 }
@@ -549,6 +625,8 @@ private fun CodeCard(c: Code, look: TodayLook, modifier: Modifier) {
 private fun MissedSheet(open: Boolean, list: List<Missed>, nav: Nav, onClose: () -> Unit) {
     val repo = LocalRepo.current
     val t = LocalTok.current
+    var peek by remember { mutableStateOf<String?>(null) }
+    var sentTo by remember { mutableStateOf<String?>(null) }
     Sheet(open, onClose, 0.85f) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 8.dp)) {
             val n = list.sumOf { it.count }
@@ -557,24 +635,30 @@ private fun MissedSheet(open: Boolean, list: List<Missed>, nav: Nav, onClose: ()
             Spacer(Modifier.height(14.dp))
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 list.forEach { m ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.ink.copy(alpha = if (t.dark) 0.06f else 0.04f))
-                            .clickable { onClose(); nav.openChat(m.conv.id) }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    // Swipe right: mark read. Swipe left: snooze for an hour. Tap: peek and reply right here.
+                    val open = peek == m.conv.id
+                    SwipeRow("Read", Icons.read, { repo.markRead(m.conv.id) }, left = Triple("Snooze 1 hour", Icons.clock) { snoozeMissed(repo, m.conv.id, System.currentTimeMillis() + 3600_000L); repo.toast("Snoozed for an hour") }) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.ink.copy(alpha = if (open) (if (t.dark) 0.09f else 0.06f) else if (t.dark) 0.06f else 0.04f))
+                            .animateContentSize(tween(260)).padding(12.dp),
                     ) {
-                        WhoAvatar(whoOf(m.conv, repo, t), 46.dp)
+                    Row(Modifier.fillMaxWidth().clickable { peek = if (open) null else m.conv.id }, verticalAlignment = Alignment.CenterVertically) {
+                        WhoAvatar(whoOf(m.conv, repo, t), if (open) 40.dp else 46.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 T(m.conv.name, size = 16.sp, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
                                 T(listTime(m.conv.ts), size = 12.5.sp, weight = FontWeight.SemiBold, color = t.p)
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (!open) Row(verticalAlignment = Alignment.CenterVertically) {
                                 T(repo.previewOf(m.conv), size = 14.sp, color = t.soft, maxLines = 1, modifier = Modifier.weight(1f))
                                 Spacer(Modifier.width(8.dp))
                                 CountBadge(m.count)
                             }
                         }
+                    }
+                    if (open) MissedPeek(m.conv.id, nav) { sentTo = m.conv.id; peek = null; repo.toast("Sent to ${m.conv.name.substringBefore(' ')}") }
+                    }
                     }
                 }
             }
@@ -593,6 +677,7 @@ private fun MissedSheet(open: Boolean, list: List<Missed>, nav: Nav, onClose: ()
 
 @Composable
 private fun ComingSheet(open: Boolean, list: List<Upcoming>, nav: Nav, onClose: () -> Unit) {
+    val repo = LocalRepo.current
     val t = LocalTok.current
     val now = System.currentTimeMillis()
     Sheet(open, onClose, 0.85f) {
@@ -604,8 +689,9 @@ private fun ComingSheet(open: Boolean, list: List<Upcoming>, nav: Nav, onClose: 
                 list.groupBy { it.day }.forEach { (day, items) ->
                     T(dayLabel(day, now), size = 13.5.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp))
                     items.forEach { u ->
+                        SwipeRow("Hide", Icons.close, { dismissUpcoming(repo, u.id) }, Modifier.padding(bottom = 8.dp)) {
                         Row(
-                            Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(22.dp)).background(t.ink.copy(alpha = if (t.dark) 0.06f else 0.04f)).padding(12.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.ink.copy(alpha = if (t.dark) 0.06f else 0.04f)).padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             UpIcon(u, 42.dp)
@@ -616,6 +702,7 @@ private fun ComingSheet(open: Boolean, list: List<Upcoming>, nav: Nav, onClose: 
                             }
                             Spacer(Modifier.width(8.dp))
                             UpActions(u, nav, small = true)
+                        }
                         }
                     }
                 }

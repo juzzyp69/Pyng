@@ -36,6 +36,30 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9.8", "Dec 18, 2026",
+        highlights = listOf(
+            Highlight("Reply from Today", "Tap someone in Missed to see their last few messages and reply right there, or open the chat. Swipe them right to mark read, left to snooze for an hour.", "icon", covers = listOf(0, 1)),
+            Highlight("Your Today", "Hold a card to hide it for today, turn it off or rearrange. Coming up can show your calendar, and dates you save from a message.", "icon", covers = listOf(2, 3, 4)),
+        ),
+        added = listOf(
+            "Tap someone in Missed to peek at their last messages, reply, or hold a message to react\nSwipe right to mark read, left to snooze for an hour",
+            "Hold a Today card to hide it for today, turn it off, or rearrange your cards",
+            "Coming up can show your calendar's events; turn it on in Appearance, then Today",
+            "Hold a message and tap Remember this date to save it to Coming up",
+            "Swipe away anything in Coming up that isn't a plan, and it won't come back\nAdd to calendar shows Added, and Text on a birthday starts with Happy birthday!",
+            "Today's colors use the same picker as App appearance, with + for a second color",
+            "Today's greeting shrinks into a slim bar as you scroll, and says good morning before noon",
+            "Swipe left on Today to go to your chats",
+            "When Pyng opens, new messages glow softly in turn",
+            "Camera opens in quick capture: take the photo, tap the check, and it's in your message at full quality",
+        ),
+        fixed = listOf(
+            "Today now uses your app's own background color, so dark navy stays navy",
+            "Codes leave Today after 10 minutes",
+            "Missed reads numbers as numbers, not names",
+        ),
+    ),
+    Release(
         "0.9.9.7", "Dec 17, 2026",
         highlights = listOf(
             Highlight("Today", "A new home view: your missed messages, what's coming up, photos shared with you and your latest code, on frosted cards. Tap the house or star by Search to switch between Today and your chats.", "icon", covers = listOf(0, 1, 2)),
@@ -48,7 +72,6 @@ val RELEASES = listOf(
             "Pick where Pyng opens: Today or Chats\nYou're asked once; change it anytime in Appearance, then Today",
             "Today's background moves slowly in your app color, or in Duotone, Shifting, Time of day or your own photo\nPhotos can be softened with a little blur and grain, and the cards stay frosted",
             "Search and the Today switch share one bubble beside +",
-            "Camera opens in quick capture: take the photo, tap the check, and it's in your message at full quality",
         ),
         fixed = listOf(
             "The top bar no longer flashes white as bright chats scroll under it",

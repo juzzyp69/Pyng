@@ -279,6 +279,8 @@ fun MessageMenu(
             if (cur.text.isNotEmpty()) add(Act(if (links.isNotEmpty() && cur.text.trim() != links.first()) "Copy text" else if (links.isNotEmpty()) "Copy all" else "Copy", Icons.copy) { onCopy(cur) })
             if (cur.text.length > 1) add(Act("Select text", Icons.select) { onSelectText(cur) })
             add(Act(if (p.isStarred(cur.key)) "Unstar" else "Star", Icons.star) { onStar(cur) })
+            // Save a date from this message to Today's Coming up (starting on any date the message mentions).
+            if (cur.text.isNotBlank()) add(Act("Remember this date", Icons.cal) { pickDateFor(ctx, repo, cur) })
             if (cur.id.isNotEmpty()) {
                 val pinnedHere = p.pinnedMsgs.any { it.msgId == cur.id }
                 add(Act(if (pinnedHere) "Unpin" else "Pin", Icons.pinned) {

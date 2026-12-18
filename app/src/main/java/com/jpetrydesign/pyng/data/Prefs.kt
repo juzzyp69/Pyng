@@ -91,7 +91,7 @@ val DEFAULT_TOGGLES = mapOf(
     "reduceBlur" to false, "reduceMotion" to false, "boldText" to false, "highContrast" to false, "effects" to true,
     "alwaysOn" to false, "hideGmAlerts" to false, "smsLinks" to false,
     "undoSend" to true, "raiseListen" to true, "bubbles" to true, "cats" to false, "catPriority" to true, "catFavs" to true, "quiet" to false, "quietFavs" to true, "autoDelCodes" to false,
-    "todayMatch" to true, "todaySoften" to true, "todayMove" to true,
+    "todayMatch" to true, "todaySoften" to true, "todayMove" to true, "todayCalendar" to false,
 )
 
 val DEFAULT_OPTS = mapOf(

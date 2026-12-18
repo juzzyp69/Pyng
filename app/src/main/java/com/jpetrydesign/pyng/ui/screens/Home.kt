@@ -271,6 +271,14 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
     }
     val rows = if (cat != "primary") active.filter { inCat(it, cat) }.sortedByDescending { it.ts }
         else (if (layout == "List") pins.map { it.c } else emptyList()) + active.filter { it.id !in pinnedIds && inCat(it, "primary") }.sortedByDescending { it.ts }
+    LaunchGlow.pins = if (layout == "List") 0 else pins.size
+    // Each time Pyng comes to the front, unread chats get one soft glow, in order.
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(life) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_START) LaunchGlow.at = android.os.SystemClock.elapsedRealtime() }
+        life.lifecycle.addObserver(obs)
+        onDispose { life.lifecycle.removeObserver(obs) }
+    }
     val archCount = all.count { it.status == "archived" }
     val spamCount = all.count { it.status == "spam" || it.status == "blocked" } + spamLocal.size
     val newCount = active.count { unreadOf(it) && !p.isMuted(it.id) }
@@ -644,7 +652,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     pins.forEachIndexed { i, pin ->
-                        PinItem(pin, i, pinCtl, Modifier.enterOnce("pin:$layout:" + pin.c.id, i, pop = true)) {
+                        PinItem(pin, i, pinCtl, Modifier.enterOnce("pin:$layout:" + pin.c.id, i, pop = true).launchGlow(i, pin.count > 0, round = true)) {
                             val badgeHaze = remember { dev.chrisbanes.haze.HazeState() }
                             Box(Modifier.size(46.dp)) {
                                 Box(if (pin.count > 0) Modifier.hazeSource(badgeHaze) else Modifier) { WhoAvatar(pin.who, 46.dp, 15.sp) }
@@ -865,6 +873,7 @@ fun ConvRow(
     androidx.compose.runtime.SideEffect { SeenRows.add(c.id) }
     Column(
         Modifier.then(if (index < 10 && !seen) Modifier.enter(index) else Modifier).fillMaxWidth()
+            .launchGlow(index + LaunchGlow.pins, hot)
             .onGloballyPositioned { rowCoords[0] = it }
             .graphicsLayer { alpha = if (lifted) 0.4f else 1f },
     ) {
@@ -1340,7 +1349,7 @@ private fun PinnedArea(layout: String, all: List<Pin>, ctl: PinCtl, style: Strin
                         row.forEach { pin ->
                             val n = idx++
                             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                                PinItem(pin, n, ctl, Modifier.enterOnce("pin:$layout:" + pin.c.id, n, pop = true)) {
+                                PinItem(pin, n, ctl, Modifier.enterOnce("pin:$layout:" + pin.c.id, n, pop = true).launchGlow(n, pin.count > 0, round = true)) {
                                     Column(
                                         (if (tiles) Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).pane(RoundedCornerShape(22.dp)).padding(vertical = 10.dp) else Modifier),
                                         horizontalAlignment = Alignment.CenterHorizontally,
