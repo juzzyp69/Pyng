@@ -48,6 +48,7 @@ val RELEASES = listOf(
             "Pick where Pyng opens: Today or Chats\nYou're asked once; change it anytime in Appearance, then Today",
             "Today's background moves slowly in your app color, or in Duotone, Shifting, Time of day or your own photo\nPhotos can be softened with a little blur and grain, and the cards stay frosted",
             "Search and the Today switch share one bubble beside +",
+            "Camera opens in quick capture: take the photo, tap the check, and it's in your message at full quality",
         ),
         fixed = listOf(
             "The top bar no longer flashes white as bright chats scroll under it",

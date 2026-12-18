@@ -218,9 +218,13 @@ fun Composer(
     }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { add(it) }
     var camFile by remember { mutableStateOf<File?>(null) }
+    // The phone's camera in its capture mode: take the picture, tap the check, and it's in the message at full quality.
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val f = camFile
-        if (ok && f != null) add(listOf(Uri.fromFile(f)))
+        if (ok && f != null && f.length() > 0) {
+            busy = true
+            scope.launch { repo.importUri(Uri.fromFile(f), full = true)?.let { attachments.add(it) }; busy = false; panel = null }
+        }
     }
     // Pyng lists the camera permission (Google's sign-in can use it), and Android then refuses to open the
     // camera app for us until that permission is granted. So ask first, then open it.
@@ -255,6 +259,9 @@ fun Composer(
     }
     // Full access to photos and videos lets the shots come back on their own; either way the camera opens.
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { openPhoneCamera() }
+    val askCam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) openCamera() else android.widget.Toast.makeText(ctx, "Allow the camera to take a photo here", android.widget.Toast.LENGTH_SHORT).show()
+    }
     val pickContact = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
         if (uri != null) scope.launch {
             vcardFor(ctx, uri, repo.newFile("vcf"))?.let { (f, name) -> attachments.add(Pending(f.path, "text/vcard", "$name.vcf")) }
@@ -499,10 +506,9 @@ fun Composer(
                             "Gallery" -> pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                             "Camera" -> {
                                 kb?.hide()
-                                val media = listOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
-                                val missing = media.filter { androidx.core.content.ContextCompat.checkSelfPermission(ctx, it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
-                                if (missing.isEmpty() || repo.prefs.state.opts["askedMediaForCam"] == "1") openPhoneCamera()
-                                else { repo.prefs.setOpt("askedMediaForCam", "1"); askCamera.launch(missing.toTypedArray()) }
+                                // Android won't open the camera for an app that lists the camera permission until it's granted.
+                                if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openCamera()
+                                else askCam.launch(Manifest.permission.CAMERA)
                             }
                             "GIFs" -> panel = "gifs"
                             "Stickers" -> panel = "stickers"
