@@ -99,7 +99,7 @@ val DEFAULT_OPTS = mapOf(
     "stamps" to "Grouped", "gifRating" to "pg", "gradient" to "Across the screen", "statusStyle" to "Icon and text", "sendStyle" to "Jelly", "photoGroups" to "Peek", "font" to "Google",
     "quietFrom" to "22:00", "quietTo" to "07:00", "glass" to "Frost", "motion" to "Liquid",
     // Where Pyng opens ("startOn") has no default on purpose: without it, you're asked once.
-    "todayBg" to "Your color", "todayColor" to "#2E9C8A",
+    "todayBg" to "Color", "todayColor" to "",
 )
 
 /** A theme you made and named, kept to use again for the app or any chat. */

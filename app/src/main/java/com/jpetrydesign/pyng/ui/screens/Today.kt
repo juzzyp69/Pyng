@@ -150,7 +150,7 @@ fun TodayScreen(nav: Nav) {
     val p = repo.prefs.state
     val ctx = LocalContext.current
     val motion = LocalMotion.current && !p.on("reduceMotion")
-    val mode = p.opt("todayBg").ifBlank { "Your color" }
+    val mode = todayMode(p)
     val look = todayLook(t, mode, p)
     val haze = remember { HazeState() }
     // Screenshots can open the sheets (sample data only); read before Home clears it.

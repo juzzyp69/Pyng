@@ -93,7 +93,7 @@ private fun Bar(w: Dp, h: Dp, c: Color) = Box(Modifier.size(w, h).clip(RoundedCo
 
 @Composable
 private fun MiniToday(t: Tok) {
-    val r = rampOf(t.p, t.dark)
+    val r = rampOf(t.p, t.dark, t.bg)
     val card = if (t.dark) lerp(r.g, Color.Black, 0.35f).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.7f)
     Column(
         Modifier.fillMaxSize().background(Brush.linearGradient(listOf(r.m, r.g, r.m.copy(alpha = 0.7f).let { lerp(r.g, it, 0.7f) }))).padding(horizontal = 10.dp, vertical = 14.dp),

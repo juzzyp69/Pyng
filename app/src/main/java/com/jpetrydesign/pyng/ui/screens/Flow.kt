@@ -78,20 +78,29 @@ private fun hueShift(c: Color, deg: Float): Color { val x = hsv(c); return fromH
 
 val SeaGlass = hex("#8ED7C6")
 
-/** Shades of one color, light or dark. */
-fun rampOf(c: Color, dark: Boolean): Ramp = if (dark) Ramp(lerp(Color.Black, c, 0.05f), lerp(Color.Black, c, 0.62f), lerp(c, Color.White, 0.30f))
-    else Ramp(lerp(Color.White, c, 0.08f), lerp(Color.White, c, 0.40f), lerp(c, Color.White, 0.18f))
+/**
+ * Shades of one color, starting from [ground] so Today sits on the same background as the rest of the app
+ * (your navy stays navy). Your own color for Today gets a ground tinted from that color instead.
+ */
+fun rampOf(c: Color, dark: Boolean, ground: Color? = null): Ramp {
+    val g = ground ?: if (dark) lerp(Color.Black, c, 0.10f) else lerp(Color.White, c, 0.08f)
+    return if (dark) Ramp(g, lerp(g, c, 0.62f), lerp(c, Color.White, 0.22f))
+    else Ramp(g, lerp(g, c, 0.42f), lerp(c, Color.White, 0.12f))
+}
 
-/** The color the Today background is built from: your app color, or the one you picked for Today. */
-fun todayBase(p: AppPrefs, t: Tok): Color =
-    if (p.on("todayMatch")) t.p else runCatching { hex(p.opt("todayColor")) }.getOrDefault(t.p)
+/** Today's background mode, with the older names folded in. */
+fun todayMode(p: AppPrefs): String = when (val m = p.opt("todayBg")) { "Shifting", "Time of day", "Photo" -> m; else -> "Color" }
 
-/** The partner for Duotone: the theme's own second color when it has one, otherwise sea glass. */
-fun todayPartner(p: AppPrefs, t: Tok, base: Color): Color {
-    if (!p.on("todayMatch")) return SeaGlass
-    val a = hsv(base); val b = hsv(t.s)
-    val d = kotlin.math.abs(((a[0] - b[0] + 540f) % 360f) - 180f)
-    return if (d > 25f && b[1] > 0.2f) t.s else SeaGlass
+/** The one or two colors Today is built from: your app's, or the ones you picked for Today. */
+fun todayColors(p: AppPrefs, t: Tok): Pair<Color, Color?> {
+    if (p.on("todayMatch")) {
+        val a = hsv(t.p); val b = hsv(t.s)
+        val d = kotlin.math.abs(((a[0] - b[0] + 540f) % 360f) - 180f)
+        return t.p to (if (d > 25f && b[1] > 0.2f) t.s else null)
+    }
+    val a = runCatching { hex(p.opt("todayColor")) }.getOrDefault(t.p)
+    val b = p.opt("todayColor2").takeIf { it.isNotEmpty() }?.let { runCatching { hex(it) }.getOrNull() }
+    return a to b
 }
 
 private val TIME_L = listOf(
@@ -119,28 +128,27 @@ private fun timeRamp(dark: Boolean, nowMs: Long): Ramp {
     return if (left < 1f) list[i].mixWith(list[(i + 1) % 4], 1f - left) else list[i]
 }
 
-/** The three colors for this moment. [sec] is the running clock, so Duotone and Shifting drift slowly. */
+/** The three colors for this moment. [sec] is the running clock, so two colors and Shifting drift slowly. */
 fun todayRamp(mode: String, p: AppPrefs, t: Tok, sec: Float): Ramp {
-    val base = todayBase(p, t)
+    val (a, b) = todayColors(p, t)
     val dark = t.dark
+    val ground = if (p.on("todayMatch")) t.bg else null
     fun wave(period: Float) = (0.5f - 0.5f * kotlin.math.cos(sec / period * 2f * Math.PI.toFloat()))
     return when (mode) {
-        "Duotone" -> {
-            val q = todayPartner(p, t, base)
-            val a = rampOf(base, dark); val b = rampOf(q, dark)
-            val one = Ramp(a.g, b.m, a.h); val two = Ramp(a.g, a.m, b.h)
-            one.mixWith(two, wave(14f))
-        }
         "Shifting" -> {
             // Your color, then its neighbors: a little warmer, then further round, then the cool side, and back.
             val stops = floatArrayOf(0f, 40f, 105f, -60f)
             val k = (sec / 7.5f) % 4f
             val i = k.toInt(); val f = k - i
             val ease = f * f * (3f - 2f * f)
-            rampOf(hueShift(base, stops[i]), dark).mixWith(rampOf(hueShift(base, stops[(i + 1) % 4]), dark), ease)
+            rampOf(hueShift(a, stops[i]), dark, ground).mixWith(rampOf(hueShift(a, stops[(i + 1) % 4]), dark, ground), ease)
         }
         "Time of day" -> timeRamp(dark, System.currentTimeMillis())
-        else -> rampOf(base, dark)
+        else -> if (b == null) rampOf(a, dark, ground) else {
+            // Two colors take turns: one fills the soft middle while the other lights the brightest spots.
+            val ra = rampOf(a, dark, ground); val rb = rampOf(b, dark, ground)
+            Ramp(ra.g, rb.m, ra.h).mixWith(Ramp(ra.g, ra.m, rb.h), wave(14f))
+        }
     }
 }
 
@@ -176,8 +184,8 @@ fun DrawScope.grain(alpha: Float) {
  * still change color over time when the shapes are still, slowly enough that it reads as a mood, not motion.
  */
 @Composable
-fun FlowBackground(mode: String, p: AppPrefs, t: Tok, move: Boolean, modifier: Modifier = Modifier) {
-    var sec by remember { mutableFloatStateOf(3f) }
+fun FlowBackground(mode: String, p: AppPrefs, t: Tok, move: Boolean, modifier: Modifier = Modifier, still: Float = 3f) {
+    var sec by remember { mutableFloatStateOf(still) }
     LaunchedEffect(move, mode) {
         if (!move) return@LaunchedEffect
         val start = withFrameMillis { it } - (sec * 1000f).toLong()
@@ -188,7 +196,7 @@ fun FlowBackground(mode: String, p: AppPrefs, t: Tok, move: Boolean, modifier: M
         val r = todayRamp(mode, p, t, sec)
         val c1 = lerp(r.g, r.m, if (t.dark) 0.10f else 0.30f)
         if (Build.VERSION.SDK_INT >= 33 && fs is FlowShader) {
-            fs.set(size.width, size.height, if (move) sec else 3f, r, c1, if (t.dark) 0.05f else 0.04f)
+            fs.set(size.width, size.height, if (move) sec else still, r, c1, if (t.dark) 0.05f else 0.04f)
             drawRect(fs.brush)
         } else {
             // Android 12: the same picture as a few soft glows, held still.

@@ -25,6 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import com.jpetrydesign.pyng.ui.theme.hexString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,8 +54,7 @@ import com.jpetrydesign.pyng.ui.theme.LocalTok
 import com.jpetrydesign.pyng.ui.theme.hex
 import kotlinx.coroutines.launch
 
-private val TODAY_MODES = listOf("Your color", "Duotone", "Shifting", "Time of day", "Photo")
-private val TODAY_COLORS = listOf("#2E9C8A", "#2F5FF5", "#7A4CF0", "#D0457E", "#E46A3C", "#D9A21B", "#3F8F4E", "#4A5568")
+private val TODAY_MODES = listOf("Color", "Shifting", "Time of day", "Photo")
 
 /** Settings → Appearance → Today: where Pyng opens, and the look of Today's background. */
 @Composable
@@ -67,7 +74,18 @@ fun TodaySheet(open: Boolean, onDone: () -> Unit) {
     Sheet(open, onDone, 0.9f) {
         val p = repo.prefs.state
         val start = p.opt("startOn").ifEmpty { "Chats" }
-        val mode = p.opt("todayBg").ifBlank { "Your color" }
+        val mode = todayMode(p)
+        // Picking Today's own colors uses the same canvas, hue bar and + as App appearance.
+        var slot by remember { mutableStateOf("a") }
+        var hexOpen by remember { mutableStateOf(false) }
+        val two = p.opt("todayColor2").isNotEmpty()
+        val cA = runCatching { hex(p.opt("todayColor")) }.getOrDefault(t.p)
+        val cB = if (two) runCatching { hex(p.opt("todayColor2")) }.getOrDefault(t.s) else Hsv((cA.hsv().h + 150f) % 360f, 0.55f, 0.95f).color()
+        val cur = if (slot == "b" && two) cB.hsv() else cA.hsv()
+        fun edit(h: Hsv) = repo.prefs.setOpt(if (slot == "b" && two) "todayColor2" else "todayColor", h.color().hexString())
+        val tile = if (t.dark) lerp(t.bg, Color.White, 0.1f) else hex("#F3F4F6")
+        val panelBg = if (t.dark) lerp(t.bg, Color.White, 0.075f) else Color.White
+        val sel = if (t.dark) t.plusFlat else if (t.plusFlat.luminance() > 0.45f) t.fill else t.plusFlat
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             T("Today", size = 19.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
             PillButton("Done", onDone, height = 42.dp)
@@ -79,40 +97,31 @@ fun TodaySheet(open: Boolean, onDone: () -> Unit) {
             }
             if (start != "Off") {
                 T("Background", size = 14.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.padding(start = 4.dp))
-                // Five choices, each drawn as itself.
-                TODAY_MODES.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { m ->
-                            val on = m == mode
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable {
-                                if (m == "Photo" && p.opt("todayPhoto").isEmpty()) choosePhoto() else repo.prefs.setOpt("todayBg", m)
-                            }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
-                                    Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(18.dp))
-                                        .border(if (on) 3.dp else 1.dp, if (on) t.p else t.ink.copy(alpha = 0.1f), RoundedCornerShape(18.dp)),
-                                ) {
-                                    if (m == "Photo") {
-                                        val path = p.opt("todayPhoto")
-                                        if (path.isNotEmpty()) AsyncImage(java.io.File(path), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                        else Box(Modifier.fillMaxSize().background(t.tone), contentAlignment = Alignment.Center) { Ico(Icons.gallery, t.p, 26.dp) }
-                                    } else FlowBackground(m, p, t, move = false)
-                                    // Two little cards, so each tile reads as a screen.
-                                    Column(Modifier.padding(8.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Spacer(Modifier.height(14.dp))
-                                        val card = if (t.dark) Color.Black.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.6f)
-                                        Box(Modifier.fillMaxWidth().height(20.dp).clip(RoundedCornerShape(7.dp)).background(card))
-                                        Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(7.dp)).background(card))
-                                    }
-                                }
-                                T(m, size = 13.5.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) t.ink else t.soft, maxLines = 1, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
+                // Four choices in one row, each drawn as itself (Shifting caught partway round).
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TODAY_MODES.forEach { m ->
+                        val on = m == mode
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable {
+                            if (m == "Photo" && p.opt("todayPhoto").isEmpty()) choosePhoto() else repo.prefs.setOpt("todayBg", m)
+                        }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(16.dp))
+                                    .border(if (on) 3.dp else 1.dp, if (on) sel else t.ink.copy(alpha = 0.1f), RoundedCornerShape(16.dp)),
+                            ) {
+                                if (m == "Photo") {
+                                    val path = p.opt("todayPhoto")
+                                    if (path.isNotEmpty()) AsyncImage(java.io.File(path), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    else Box(Modifier.fillMaxSize().background(tile), contentAlignment = Alignment.Center) { Ico(Icons.gallery, t.soft, 24.dp) }
+                                } else FlowBackground(m, p, t, move = false, still = if (m == "Shifting") 11f else 3f)
                             }
+                            T(m, size = 13.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) t.ink else t.soft, maxLines = 1, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(t.card)) {
-                    @Composable fun sw(label: String, key: String, sub: String? = null) = Row(
-                        Modifier.fillMaxWidth().clickable { repo.prefs.toggle(key) }.padding(horizontal = 18.dp, vertical = 14.dp),
+                    @Composable fun sw(label: String, key: String, sub: String? = null, top: Boolean = false) = Row(
+                        Modifier.fillMaxWidth().then(if (top) Modifier.drawBehind { drawLine(t.ink.copy(alpha = 0.08f), androidx.compose.ui.geometry.Offset(18.dp.toPx(), 0f), androidx.compose.ui.geometry.Offset(size.width - 18.dp.toPx(), 0f), 1.dp.toPx()) } else Modifier)
+                            .clickable { repo.prefs.toggle(key) }.padding(horizontal = 18.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -130,26 +139,29 @@ fun TodaySheet(open: Boolean, onDone: () -> Unit) {
                                 Spacer(Modifier.width(8.dp))
                                 Ico(Icons.chev, t.faint, 16.dp, 2f)
                             }
-                            sw("Soften photo", "todaySoften", "A little blur and grain")
+                            sw("Soften photo", "todaySoften", "A little blur and grain", top = true)
                         }
                         "Time of day" -> sw("Gently move", "todayMove")
                         else -> {
                             sw("Match app color", "todayMatch")
-                            if (!p.on("todayMatch")) Row(
-                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                TODAY_COLORS.forEach { h ->
-                                    val on = p.opt("todayColor").equals(h, ignoreCase = true)
-                                    Box(Modifier.size(36.dp).clip(CircleShape).background(hex(h)).then(if (on) Modifier.border(3.dp, t.ink.copy(alpha = 0.8f), CircleShape) else Modifier)
-                                        .clickable { repo.prefs.setOpt("todayColor", h) })
-                                }
-                            }
-                            sw("Gently move", "todayMove")
+                            sw("Gently move", "todayMove", top = true)
                         }
                     }
                 }
+                // Your own colors: one, or + a second that takes turns with it.
+                if ((mode == "Color" || mode == "Shifting") && !p.on("todayMatch")) {
+                    ColorChips(
+                        Draft("", if (two && mode == "Color") "duo" else "solid", null, false, cA.hsv(), cB.hsv()), if (two) slot else "a", two && mode == "Color",
+                        tile, panelBg, sel, t.ink, t.soft,
+                        onTint = null, onSlot = { slot = it },
+                        onAdd = { repo.prefs.setOpt("todayColor2", cB.hexString()); slot = "b" },
+                        onDrop = { repo.prefs.setOpt("todayColor2", ""); slot = "a" },
+                        onBlend = {}, blend = false,
+                    )
+                    PickerCard(cur, tile, ::edit) { hexOpen = true }
+                }
             }
         }
+        if (hexOpen) HexDialog(cur.color(), panelBg, tile, t.plusFlat, t.plusInk, t.ink, onCancel = { hexOpen = false }) { c -> edit(c.hsv()); hexOpen = false }
     }
 }

@@ -196,7 +196,7 @@ fun AppearanceScreen(nav: Nav) {
                 Hairline(72.dp)
                 // Where Pyng opens, and Today's background.
                 LookRow("Today", { todaySheet = true }) {
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))) { FlowBackground(p.opt("todayBg").let { if (it == "Photo" || it.isBlank()) "Your color" else it }, p, t, move = false) }
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))) { FlowBackground(todayMode(p).let { if (it == "Photo") "Color" else it }, p, t, move = false) }
                 }
                 Hairline(72.dp)
                 LookRow("App icon", { pick = "appIcon" }) { AppIconPreview(AppIcons.key(p.appIcon, AppIcons.colorFor(p, p.appIcon)), 40.dp) }

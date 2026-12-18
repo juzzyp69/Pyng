@@ -412,13 +412,13 @@ fun AppColorPage(onClose: () -> Unit) {
 @Composable
 internal fun ColorChips(
     d: Draft, slot: String, two: Boolean, tile: Color, panelBg: Color, sel: Color, ink: Color, soft: Color,
-    onTint: (() -> Unit)?, onSlot: (String) -> Unit, onAdd: () -> Unit, onDrop: () -> Unit, onBlend: () -> Unit,
+    onTint: (() -> Unit)?, onSlot: (String) -> Unit, onAdd: () -> Unit, onDrop: () -> Unit, onBlend: () -> Unit, blend: Boolean = true,
 ) {
     val A = d.a.color(); val B = d.b.color()
     val bW by animateDpAsState(if (two) 44.dp else 0.dp, Bounce, label = "bW")
     val bM by animateDpAsState(if (two) 10.dp else 0.dp, Bounce, label = "bM")
-    val blW by animateDpAsState(if (two) 112.dp else 0.dp, Bounce, label = "blW")
-    val blM by animateDpAsState(if (two) 12.dp else 0.dp, Bounce, label = "blM")
+    val blW by animateDpAsState(if (two && blend) 112.dp else 0.dp, Bounce, label = "blW")
+    val blM by animateDpAsState(if (two && blend) 12.dp else 0.dp, Bounce, label = "blM")
     val pW by animateDpAsState(if (two) 0.dp else 44.dp, Bounce, label = "pW")
     val pM by animateDpAsState(if (two) 0.dp else 10.dp, Bounce, label = "pM")
     val twoS by animateFloatAsState(if (two) 1f else 0.3f, BounceF, label = "twoS")
