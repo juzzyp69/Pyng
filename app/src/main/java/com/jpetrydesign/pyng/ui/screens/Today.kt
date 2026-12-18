@@ -220,7 +220,8 @@ fun TodayScreen(nav: Nav) {
                 item("hey") {
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 22.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            T(greeting(p.profileName, now), size = 34.sp, weight = FontWeight.Bold, letterSpacing = (-1.2).sp, lineHeight = 38.sp, maxLines = 1)
+                            // A longer greeting wraps onto two lines instead of being cut off.
+                            T(greeting(p.profileName, now).replace(", ", ",\n").let { g -> if (g.length <= 14) g.replace(",\n", ", ") else g }, size = 34.sp, weight = FontWeight.Bold, letterSpacing = (-1.2).sp, lineHeight = 38.sp, maxLines = 2)
                             Spacer(Modifier.height(6.dp))
                             T("HERE’S YOUR DAY", size = 11.sp, weight = FontWeight.SemiBold, letterSpacing = 3.sp, color = t.ink.copy(alpha = 0.72f))
                         }
@@ -460,7 +461,7 @@ private fun comingUp(ctx: android.content.Context, repo: Repo, now: Long): List<
                 val at = resolveWhen(w, m.ts) ?: return@let
                 if (at < now - 2 * 3600_000L || at > horizon) return@let
                 val title = if (c.group) "Plans with ${c.name}" else "Plans with ${c.name.substringBefore(' ')}"
-                if (seen.add(cid + "|" + at)) out += Upcoming(dayStart(at), at, title, SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(at)) + " · from your texts", "plan", cid)
+                if (seen.add(cid + "|" + at)) out += Upcoming(dayStart(at), at, title, SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(at)), "plan", cid)
             }
             if (d.track != null && m.ts > now - 3 * 86_400_000L && seen.add("pkg|" + d.track)) out += Upcoming(today, null, "Package on the way", "Tracking from ${if (m.fromMe) "your texts" else who}", "pkg", cid)
         }
@@ -521,11 +522,11 @@ private fun UpActions(u: Upcoming, nav: Nav, small: Boolean = false) {
     val added = u.id in Added.ids
     fun add() { addToCalendar(ctx, u); if (!added) Added.ids.add(u.id) }
     when (u.kind) {
-        "plan", "saved" -> if (small) Pill(if (added) "Added" else "Add", !added, if (added) Icons.check else null) { add() } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        "plan", "saved" -> if (small) Pill(if (added) "Added" else "Add", false, if (added) Icons.check else null) { add() } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(if (added) "Added" else "Add to calendar", !added, if (added) Icons.check else Icons.cal) { add() }
             Pill("Open message", false) { u.convId?.let { nav.openChat(it) } }
         }
-        "bday" -> Pill("Text", small) { u.person?.let { textPerson(repo, nav, it, "Happy birthday!") } }
+        "bday" -> Pill("Text", false) { u.person?.let { textPerson(repo, nav, it, "Happy birthday!") } }
         "pkg" -> Pill("Open", false) { u.convId?.let { nav.openChat(it) } }
     }
 }
