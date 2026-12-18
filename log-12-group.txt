@@ -1,0 +1,422 @@
+--------- beginning of main
+12-18 08:59:01.457 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:01.465 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name coverage
+12-18 08:59:01.465 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name color
+12-18 08:59:01.466 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 3 name localCoord
+12-18 08:59:01.641 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:01.641 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:01.641 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inShadowParams
+12-18 08:59:01.716 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:01.717 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:01.717 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name texSubset
+12-18 08:59:01.733 14337 14388 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-18 08:59:01.829 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:01.829 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:01.829 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:01.977 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:01.978 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:01.978 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:02.117 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:02.117 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:02.117 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:02.222 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:02.223 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:02.223 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:02.314 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:02.318 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:02.318 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name localCoord
+12-18 08:59:02.318 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 3 name texSubset
+12-18 08:59:02.454 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:02.456 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:02.457 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name texSubset
+12-18 08:59:02.542 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name radii_selector
+12-18 08:59:02.542 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name corner_and_radius_outsets
+12-18 08:59:02.542 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name aa_bloat_and_coverage
+12-18 08:59:02.542 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 3 name radii_x
+12-18 08:59:02.542 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 4 name radii_y
+12-18 08:59:02.542 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 5 name skew
+12-18 08:59:02.542 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 6 name translate_and_localrotate
+12-18 08:59:02.542 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 7 name localrect
+12-18 08:59:02.542 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 8 name color
+12-18 08:59:02.729 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:02.729 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:02.729 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inEllipseOffset
+12-18 08:59:02.729 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 3 name inEllipseRadii
+12-18 08:59:02.817 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:02.818 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:02.818 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inEllipseOffset
+12-18 08:59:02.818 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 3 name inEllipseRadii
+12-18 08:59:02.880 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:02.881 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:02.881 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inEllipseOffset
+12-18 08:59:02.881 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 3 name inEllipseRadii
+12-18 08:59:02.945 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:02.946 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inTextureCoords
+12-18 08:59:02.992 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inputPoint
+12-18 08:59:03.021 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name resolveLevel_and_idx
+12-18 08:59:03.021 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name p01
+12-18 08:59:03.021 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name p23
+--------- beginning of system
+12-18 08:59:03.044   524  3512 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-18 08:59:03.105 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:03.105 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:03.126 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:03.126 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:03.126 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:03.161 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:03.161 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:03.161 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name localCoord
+12-18 08:59:03.197 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:03.197 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:03.197 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name localCoord
+12-18 08:59:03.238 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:03.238 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:03.238 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name texSubset
+12-18 08:59:03.275 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:03.275 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:03.275 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:03.320 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:03.320 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:03.320 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:03.356 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:03.356 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:03.356 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:03.399 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:03.399 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:03.399 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:03.538 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:03.538 14337 14361 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:04.613 14397 14397 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-18 08:59:04.613 14397 14397 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-18 08:59:04.813   524   898 W ActivityTaskManager: Force removing ActivityRecord{37735f1 u0 com.jpetrydesign.pyng/.IconClassic t111 f}}: app died, no saved state
+12-18 08:59:04.826   524   539 W InputManager-JNI: Input channel object '382aa10 com.jpetrydesign.pyng/com.jpetrydesign.pyng.IconClassic (client)' was disposed without first being removed with the input manager!
+12-18 08:59:04.853   524   546 W WindowManager: Failed to deliver inset control state change to w=Window{382aa10 u0 com.jpetrydesign.pyng/com.jpetrydesign.pyng.IconClassic EXITING}
+12-18 08:59:04.853   524   546 W WindowManager: android.os.DeadObjectException
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.os.BinderProxy.transactNative(Native Method)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.view.IWindow$Stub$Proxy.insetsControlChanged(IWindow.java:479)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.wm.WindowState.notifyInsetsControlChanged(WindowState.java:3802)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.wm.InsetsStateController.lambda$notifyPendingInsetsControlChanged$3(InsetsStateController.java:343)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.wm.InsetsStateController.$r8$lambda$8yykPRG1GyNq_J17QvL9d5xANMc(InsetsStateController.java:0)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.wm.InsetsStateController$$ExternalSyntheticLambda2.run(R8$$SyntheticClass:0)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator.executeAfterPrepareSurfacesRunnables(WindowAnimator.java:294)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator.animate(WindowAnimator.java:202)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator.lambda$new$1(WindowAnimator.java:99)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator.$r8$lambda$aHNu1uhcqxihX5NZc4McDDQPAyw(WindowAnimator.java:0)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator$$ExternalSyntheticLambda1.doFrame(R8$$SyntheticClass:0)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:1337)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:1348)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.view.Choreographer.doCallbacks(Choreographer.java:952)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.view.Choreographer.doFrame(Choreographer.java:878)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.view.Choreographer$FrameDisplayEventReceiver.run(Choreographer.java:1322)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.os.Looper.loop(Looper.java:294)
+12-18 08:59:04.853   524   546 W WindowManager: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-18 08:59:04.853   524   546 W WindowManager: 	at com.android.server.ServiceThread.run(ServiceThread.java:46)
+12-18 08:59:04.906   524   546 W WindowManager: Failed to deliver inset control state change to w=Window{382aa10 u0 com.jpetrydesign.pyng/com.jpetrydesign.pyng.IconClassic EXITING}
+12-18 08:59:04.906   524   546 W WindowManager: android.os.DeadObjectException
+12-18 08:59:04.906   524   546 W WindowManager: 	at android.os.BinderProxy.transactNative(Native Method)
+12-18 08:59:04.906   524   546 W WindowManager: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-18 08:59:04.906   524   546 W WindowManager: 	at android.view.IWindow$Stub$Proxy.insetsControlChanged(IWindow.java:479)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.WindowState.notifyInsetsControlChanged(WindowState.java:3802)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.InsetsStateController.lambda$notifyPendingInsetsControlChanged$3(InsetsStateController.java:343)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.InsetsStateController.$r8$lambda$8yykPRG1GyNq_J17QvL9d5xANMc(InsetsStateController.java:0)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.InsetsStateController$$ExternalSyntheticLambda2.run(R8$$SyntheticClass:0)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator.executeAfterPrepareSurfacesRunnables(WindowAnimator.java:294)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.RootWindowContainer.performSurfacePlacementNoTrace(RootWindowContainer.java:811)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.RootWindowContainer.performSurfacePlacement(RootWindowContainer.java:756)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.WindowSurfacePlacer.performSurfacePlacementLoop(WindowSurfacePlacer.java:177)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.WindowSurfacePlacer.performSurfacePlacement(WindowSurfacePlacer.java:126)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.WindowSurfacePlacer.performSurfacePlacement(WindowSurfacePlacer.java:115)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.wm.WindowSurfacePlacer$Traverser.run(WindowSurfacePlacer.java:57)
+12-18 08:59:04.906   524   546 W WindowManager: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-18 08:59:04.906   524   546 W WindowManager: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-18 08:59:04.906   524   546 W WindowManager: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-18 08:59:04.906   524   546 W WindowManager: 	at android.os.Looper.loop(Looper.java:294)
+12-18 08:59:04.906   524   546 W WindowManager: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-18 08:59:04.906   524   546 W WindowManager: 	at com.android.server.ServiceThread.run(ServiceThread.java:46)
+12-18 08:59:04.935   524  2102 W ActivityTaskManager: callingPackage for (uid=2000, pid=14415) has no WPC
+12-18 08:59:05.019   524   546 W WindowManager: Failed to deliver inset control state change to w=Window{382aa10 u0 com.jpetrydesign.pyng/com.jpetrydesign.pyng.IconClassic EXITING}
+12-18 08:59:05.019   524   546 W WindowManager: android.os.DeadObjectException
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.os.BinderProxy.transactNative(Native Method)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.view.IWindow$Stub$Proxy.insetsControlChanged(IWindow.java:479)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.wm.WindowState.notifyInsetsControlChanged(WindowState.java:3802)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.wm.InsetsStateController.lambda$notifyPendingInsetsControlChanged$3(InsetsStateController.java:343)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.wm.InsetsStateController.$r8$lambda$8yykPRG1GyNq_J17QvL9d5xANMc(InsetsStateController.java:0)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.wm.InsetsStateController$$ExternalSyntheticLambda2.run(R8$$SyntheticClass:0)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator.executeAfterPrepareSurfacesRunnables(WindowAnimator.java:294)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator.animate(WindowAnimator.java:202)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator.lambda$new$1(WindowAnimator.java:99)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator.$r8$lambda$aHNu1uhcqxihX5NZc4McDDQPAyw(WindowAnimator.java:0)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.wm.WindowAnimator$$ExternalSyntheticLambda1.doFrame(R8$$SyntheticClass:0)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:1337)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:1348)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.view.Choreographer.doCallbacks(Choreographer.java:952)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.view.Choreographer.doFrame(Choreographer.java:878)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.view.Choreographer$FrameDisplayEventReceiver.run(Choreographer.java:1322)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.os.Looper.loop(Looper.java:294)
+12-18 08:59:05.019   524   546 W WindowManager: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-18 08:59:05.019   524   546 W WindowManager: 	at com.android.server.ServiceThread.run(ServiceThread.java:46)
+12-18 08:59:05.188  3485  3587 W Looper  : Slow delivery took 53ms wmshell.anim h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver@81e2a64 m=0
+12-18 08:59:05.193   524  2098 W WindowManager: Exception thrown during dispatchAppVisibility Window{382aa10 u0 com.jpetrydesign.pyng/com.jpetrydesign.pyng.IconClassic EXITING}
+12-18 08:59:05.193   524  2098 W WindowManager: android.os.DeadObjectException
+12-18 08:59:05.193   524  2098 W WindowManager: 	at android.os.BinderProxy.transactNative(Native Method)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at android.view.IWindow$Stub$Proxy.dispatchAppVisibility(IWindow.java:546)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.WindowState.sendAppVisibilityToClients(WindowState.java:3271)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.WindowContainer.sendAppVisibilityToClients(WindowContainer.java:1221)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.WindowToken.setClientVisible(WindowToken.java:409)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.ActivityRecord.setClientVisible(ActivityRecord.java:6946)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.ActivityRecord.postApplyAnimation(ActivityRecord.java:5637)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.ActivityRecord.commitVisibility(ActivityRecord.java:5580)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.Transition.finishTransition(Transition.java:1151)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.TransitionController.finishTransition(TransitionController.java:868)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.WindowOrganizerController.finishTransition(WindowOrganizerController.java:396)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at android.window.IWindowOrganizerController$Stub.onTransact(IWindowOrganizerController.java:286)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at com.android.server.wm.WindowOrganizerController.onTransact(WindowOrganizerController.java:181)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at android.os.Binder.execTransactInternal(Binder.java:1339)
+12-18 08:59:05.193   524  2098 W WindowManager: 	at android.os.Binder.execTransact(Binder.java:1275)
+12-18 08:59:05.198   524  2098 W WindowManager: Failed to deliver inset control state change to w=Window{382aa10 u0 com.jpetrydesign.pyng/com.jpetrydesign.pyng.IconClassic EXITING}
+12-18 08:59:05.198   524  2098 W WindowManager: android.os.DeadObjectException
+12-18 08:59:05.198   524  2098 W WindowManager: 	at android.os.BinderProxy.transactNative(Native Method)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at android.view.IWindow$Stub$Proxy.insetsControlChanged(IWindow.java:479)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowState.notifyInsetsControlChanged(WindowState.java:3802)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.InsetsStateController.lambda$notifyPendingInsetsControlChanged$3(InsetsStateController.java:343)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.InsetsStateController.$r8$lambda$8yykPRG1GyNq_J17QvL9d5xANMc(InsetsStateController.java:0)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.InsetsStateController$$ExternalSyntheticLambda2.run(R8$$SyntheticClass:0)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowAnimator.executeAfterPrepareSurfacesRunnables(WindowAnimator.java:294)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.RootWindowContainer.performSurfacePlacementNoTrace(RootWindowContainer.java:811)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.RootWindowContainer.performSurfacePlacement(RootWindowContainer.java:756)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowSurfacePlacer.performSurfacePlacementLoop(WindowSurfacePlacer.java:177)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowSurfacePlacer.performSurfacePlacement(WindowSurfacePlacer.java:126)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowSurfacePlacer.performSurfacePlacement(WindowSurfacePlacer.java:115)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowState.setupWindowForRemoveOnExit(WindowState.java:2538)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowState.removeIfPossible(WindowState.java:2498)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowToken.removeAllWindowsIfPossible(WindowToken.java:249)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.ActivityRecord.removeIfPossible(ActivityRecord.java:4259)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.ActivityRecord.handleCompleteDeferredRemoval(ActivityRecord.java:4266)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval(WindowContainer.java:1396)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.TaskFragment.handleCompleteDeferredRemoval(TaskFragment.java:2844)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval(WindowContainer.java:1396)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval(WindowContainer.java:1396)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval(WindowContainer.java:1396)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval(WindowContainer.java:1396)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval(WindowContainer.java:1396)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowContainer.handleCompleteDeferredRemoval(WindowContainer.java:1396)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.DisplayContent.handleCompleteDeferredRemoval(DisplayContent.java:3382)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.Transition.finishTransition(Transition.java:1322)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.TransitionController.finishTransition(TransitionController.java:868)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowOrganizerController.finishTransition(WindowOrganizerController.java:396)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at android.window.IWindowOrganizerController$Stub.onTransact(IWindowOrganizerController.java:286)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at com.android.server.wm.WindowOrganizerController.onTransact(WindowOrganizerController.java:181)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at android.os.Binder.execTransactInternal(Binder.java:1339)
+12-18 08:59:05.198   524  2098 W WindowManager: 	at android.os.Binder.execTransact(Binder.java:1275)
+12-18 08:59:05.204   524   545 W ActivityManager: setHasOverlayUi called on unknown pid: 14337
+12-18 08:59:05.249  3485  3587 W Looper  : Drained
+12-18 08:59:05.321 14418 14418 W etrydesign.pyng: Unexpected CPU variant for x86: x86_64.
+12-18 08:59:05.321 14418 14418 W etrydesign.pyng: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-18 08:59:05.330 14418 14418 E etrydesign.pyng: Not starting debugger since process cannot load the jdwp agent.
+12-18 08:59:05.480 14418 14418 W OpenGLRenderer: Unknown dataspace 0
+12-18 08:59:05.593   401   401 E BpTransactionCompletedListener: Failed to transact (-32)
+12-18 08:59:05.729 14418 14445 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-18 08:59:05.897 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:05.898 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:05.994 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:05.994 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:06.081 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name a_vertex
+12-18 08:59:06.157 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:06.157 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:06.253 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:06.253 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:06.333 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:06.333 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:06.440 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:06.440 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:06.440 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name localCoord
+12-18 08:59:06.482 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name resolveLevel_and_idx
+12-18 08:59:06.482 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name p01
+12-18 08:59:06.482 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name p23
+12-18 08:59:06.483 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name fanPointAttrib
+12-18 08:59:06.610 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:06.610 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:06.705 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name pos
+12-18 08:59:06.705 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:06.717 14418 14450 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[IconClassic]#0) as ready
+12-18 08:59:06.717 14418 14450 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[IconClassic]#1) as ready
+12-18 08:59:06.781 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name pos
+12-18 08:59:06.781 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:06.859 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:06.860 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:06.864 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name texSubset
+12-18 08:59:06.985 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name fillBounds
+12-18 08:59:06.986 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:06.986 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name locations
+12-18 08:59:07.057   524  2102 W InputManager-JNI: Input channel object '2d728c4 Splash Screen com.jpetrydesign.pyng (client)' was disposed without first being removed with the input manager!
+12-18 08:59:07.148 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:07.148 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:07.148 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inShadowParams
+12-18 08:59:07.231 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:07.231 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:07.315 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:07.315 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:07.409 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:07.409 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:07.409 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inTextureCoords
+12-18 08:59:07.411 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name radii_selector
+12-18 08:59:07.411 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name corner_and_radius_outsets
+12-18 08:59:07.411 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name aa_bloat_and_coverage
+12-18 08:59:07.411 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name radii_x
+12-18 08:59:07.411 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 4 name radii_y
+12-18 08:59:07.411 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 5 name skew
+12-18 08:59:07.411 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 6 name translate_and_localrotate
+12-18 08:59:07.411 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 7 name color
+12-18 08:59:07.536 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:07.536 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:07.584 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:07.584 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:07.585 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:07.646 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:07.646 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:07.646 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCoverage
+12-18 08:59:07.689 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:07.689 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:07.689 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name texSubset
+12-18 08:59:07.726 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:07.726 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:07.756 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:07.756 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:07.756 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:07.785 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:07.785 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:07.785 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name localCoord
+12-18 08:59:07.826 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:07.826 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:07.826 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCoverage
+12-18 08:59:07.876   524  2098 E ShortcutService: Invalid icon type in shortcut c1. Bitmaps are not allowed in long-lived shortcuts. Use Resource icons, or Uri-based icons instead.
+12-18 08:59:07.986 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:07.989 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:07.989 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inShadowParams
+12-18 08:59:08.088 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:08.088 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:08.089 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name texSubset
+12-18 08:59:08.125 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.125 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.126 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:08.183 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.184 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.184 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:08.206 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.206 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.206 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:08.230 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.230 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.230 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:08.265 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.266 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.266 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:08.304 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:08.304 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:08.304 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name localCoord
+12-18 08:59:08.304 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name texSubset
+12-18 08:59:08.365 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:08.366 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:08.366 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name texSubset
+12-18 08:59:08.439 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name radii_selector
+12-18 08:59:08.440 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name corner_and_radius_outsets
+12-18 08:59:08.440 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name aa_bloat_and_coverage
+12-18 08:59:08.440 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name radii_x
+12-18 08:59:08.440 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 4 name radii_y
+12-18 08:59:08.440 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 5 name skew
+12-18 08:59:08.440 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 6 name translate_and_localrotate
+12-18 08:59:08.441 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 7 name localrect
+12-18 08:59:08.441 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 8 name color
+12-18 08:59:08.546 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.547 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.547 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inEllipseOffset
+12-18 08:59:08.547 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name inEllipseRadii
+12-18 08:59:08.584 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.584 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.584 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inEllipseOffset
+12-18 08:59:08.584 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name inEllipseRadii
+12-18 08:59:08.631 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.631 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.631 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inEllipseOffset
+12-18 08:59:08.631 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name inEllipseRadii
+12-18 08:59:08.673 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:08.673 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:08.723 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.723 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.723 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:08.723 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name inClipPlane
+12-18 08:59:08.724 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 4 name inIsectPlane
+12-18 08:59:08.724 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 5 name inRoundCapCenters
+12-18 08:59:08.767 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.768 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.768 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:08.811 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.811 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.811 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:08.840 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:08.840 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:08.840 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:08.898 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:08.898 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name coverage
+12-18 08:59:08.898 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name color
+12-18 08:59:08.899 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name localCoord
+12-18 08:59:08.956   524  3512 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-18 08:59:08.972 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:08.972 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name color
+12-18 08:59:08.972 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name localCoord
+12-18 08:59:09.010 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:09.011 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inTextureCoords
+12-18 08:59:09.044 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:09.045 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:09.045 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name texSubset
+12-18 08:59:09.086 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name radii_selector
+12-18 08:59:09.086 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name corner_and_radius_outsets
+12-18 08:59:09.086 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name aa_bloat_and_coverage
+12-18 08:59:09.086 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name radii_x
+12-18 08:59:09.086 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 4 name radii_y
+12-18 08:59:09.086 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 5 name skew
+12-18 08:59:09.086 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 6 name translate_and_localrotate
+12-18 08:59:09.086 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 7 name localrect
+12-18 08:59:09.086 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 8 name color
+12-18 08:59:09.182 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name radii_selector
+12-18 08:59:09.182 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name corner_and_radius_outsets
+12-18 08:59:09.182 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name aa_bloat_and_coverage
+12-18 08:59:09.182 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name radii_x
+12-18 08:59:09.182 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 4 name radii_y
+12-18 08:59:09.182 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 5 name skew
+12-18 08:59:09.182 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 6 name translate_and_localrotate
+12-18 08:59:09.182 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 7 name color
+12-18 08:59:09.265 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:09.265 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:09.265 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inEllipseOffset
+12-18 08:59:09.265 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name inEllipseRadii
+12-18 08:59:09.355 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name position
+12-18 08:59:09.355 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name localCoord
+12-18 08:59:09.355 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name texSubset
+12-18 08:59:09.402 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:09.402 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:09.402 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:09.446 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:09.446 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:09.446 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:09.470 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:09.470 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:09.470 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:09.594 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 0 name inPosition
+12-18 08:59:09.594 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 1 name inColor
+12-18 08:59:09.594 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 2 name inCircleEdge
+12-18 08:59:09.594 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 3 name inClipPlane
+12-18 08:59:09.597 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 4 name inUnionPlane
+12-18 08:59:09.597 14418 14439 E GoLog   : s_glBindAttribLocation: bind attrib 5 name inRoundCapCenters
+12-18 08:59:10.933 14461 14461 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-18 08:59:10.933 14461 14461 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.

@@ -1,0 +1,59 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 1566552 Realtime: 1566552
+
+** MEMINFO in pid 19730 [com.jpetrydesign.pyng] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    17046    16992        4       52    18244    25964    20769     1677
+  Dalvik Heap     3488     3452        8      199     4324     9032     4532     4500
+ Dalvik Other     2046     1316        0       11     3032                           
+        Stack      684      684        0        0      692                           
+       Ashmem       18        0        0        0      552                           
+    Other dev       28        4       20        0      264                           
+     .so mmap     3336      264      144       23    36824                           
+    .jar mmap     1474        0       12        0    27488                           
+    .apk mmap    15835     1072    14452        0    17616                           
+    .ttf mmap      132        0        0        0      592                           
+    .dex mmap      337        4      316        0     1024                           
+    .oat mmap      781        0       20        0    13532                           
+    .art mmap     2931     2276       68      254    20416                           
+   Other mmap      142       40       36        0     1568                           
+      Unknown     2027     2020        0        0     2372                           
+        TOTAL    50844    28124    15080      539   148540    34996    25301     6177
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     5796                          24740
+         Native Heap:    16992                          18244
+                Code:    16304                          98556
+               Stack:      684                            692
+            Graphics:        0                              0
+       Private Other:     3428
+              System:     7640
+             Unknown:                                    6308
+ 
+           TOTAL PSS:    50844            TOTAL RSS:   148540       TOTAL SWAP PSS:      539
+ 
+ Objects
+               Views:        6         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       21        AssetManagers:        0
+       Local Binders:       17        Proxy Binders:       38
+       Parcel memory:        5         Parcel count:       23
+    Death Recipients:        0             WebViews:        0
+ 
+ SQL
+         MEMORY_USED:      305
+  PAGECACHE_OVERFLOW:       92          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104            123    10    51    12  /data/user/0/com.jpetrydesign.pyng/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             28     1    14     2  /data/user/0/com.jpetrydesign.pyng/no_backup/androidx.work.workdb (3)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             17           100           117  /data/user/0/com.jpetrydesign.pyng/no_backup/androidx.work.workdb
