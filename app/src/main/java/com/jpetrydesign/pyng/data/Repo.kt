@@ -1109,7 +1109,12 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     private var typingIdle: kotlinx.coroutines.Job? = null
 
     /** You're typing: tells the other side (at most every 4 seconds), and stops on its own after a quiet 6 seconds. */
+    private var lastWake = 0L
+
     fun typingPing(convId: String) {
+        // Typing means a send is coming: wake Google Messages now so its RCS is back by the time you tap send.
+        val n = System.currentTimeMillis()
+        if (n - lastWake > 20_000L) { lastWake = n; scope.launch { hub.io { it.wakePhone() } } }
         if (!prefs.state.on("typing")) return
         typingIdle?.cancel()
         typingIdle = scope.launch { delay(6000); typingStop(convId) }

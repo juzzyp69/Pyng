@@ -54,6 +54,8 @@ val RELEASES = listOf(
             "Camera opens in quick capture: take the photo, tap the check, and it's in your message at full quality",
         ),
         fixed = listOf(
+            "Texts no longer drop to SMS for one message while your phone's RCS wakes up\nPyng wakes Google Messages when you start typing, and reconnects first if the link dropped",
+            "A quick SMS-and-back no longer leaves two notes in the chat",
             "Today now uses your app's own background color, so dark navy stays navy",
             "Codes leave Today after 10 minutes",
             "Missed reads numbers as numbers, not names",

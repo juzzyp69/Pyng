@@ -55,6 +55,7 @@ type Messenger struct {
 	fg         atomic.Bool  // the app is on screen
 	lastActive atomic.Int64 // when the phone last said this session is the active one (unix ms)
 	nudging    atomic.Bool
+	heard      atomic.Int64 // when anything last arrived from the phone (unix ms)
 
 	// The key the saved session is sealed with (kept by the phone's secure hardware on the app's side).
 	key []byte
@@ -523,6 +524,60 @@ func ctx120() (context.Context, context.CancelFunc) {
 // Google Messages on the phone is talking to Pyng (it only serves one web session at a time).
 func (m *Messenger) SetForeground(on bool) {
 	m.fg.Store(on)
+}
+
+// WakePhone is called when you open a chat or start typing. If the phone has been quiet for a while,
+// Google Messages on it may be asleep with its RCS link down; asking it now gives RCS the few seconds
+// it needs to reconnect before you tap send, so the text doesn't drop to SMS.
+func (m *Messenger) WakePhone() {
+	if time.Now().UnixMilli()-m.heard.Load() < 45_000 {
+		return
+	}
+	go m.nudge("about to send")
+}
+
+// warm runs just before a send. It reconnects if the link to the phone has dropped, and if the phone
+// has been quiet, wakes it and waits briefly for it to answer, then gives its RCS a moment to come
+// back. All of it is capped at about ten seconds, so a send is never held long.
+func (m *Messenger) warm() {
+	defer m.guard("warm", nil)
+	deadline := time.Now().Add(10 * time.Second)
+	m.mu.Lock()
+	cli := m.client
+	m.mu.Unlock()
+	if cli == nil {
+		return
+	}
+	if !cli.IsConnected() {
+		m.log.Info().Msg("Link to the phone dropped, reconnecting before sending")
+		m.connectMu.Lock()
+		err := cli.Reconnect(context.Background())
+		m.connectMu.Unlock()
+		if err != nil {
+			m.log.Err(err).Msg("Reconnect before sending failed")
+			return
+		}
+	}
+	quiet := time.Now().UnixMilli()-m.heard.Load() > 60_000
+	if !quiet {
+		return
+	}
+	mark := time.Now().UnixMilli()
+	go m.nudge("sending after a quiet spell")
+	for time.Now().Before(deadline) {
+		time.Sleep(250 * time.Millisecond)
+		if m.heard.Load() >= mark || m.lastActive.Load() >= mark {
+			// The phone is awake; its RCS usually needs a moment longer to sign back in.
+			wait := time.Until(deadline)
+			if wait > 1800*time.Millisecond {
+				wait = 1800 * time.Millisecond
+			}
+			time.Sleep(wait)
+			m.log.Info().Int64("waited_ms", time.Now().UnixMilli()-mark).Msg("Phone woke before sending")
+			return
+		}
+	}
+	m.log.Warn().Msg("Phone didn't answer before sending; sending anyway")
 }
 
 // nudge asks the phone to treat Pyng as the active session. If the phone doesn't confirm within a

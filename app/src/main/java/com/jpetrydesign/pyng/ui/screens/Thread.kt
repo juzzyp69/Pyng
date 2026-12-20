@@ -311,7 +311,7 @@ fun ThreadScreen(nav: Nav, convId: String, highlight: String?, startSearch: Bool
             }
         }
     }
-    val folded = remember(raw) { com.jpetrydesign.pyng.data.Tapbacks.fold(raw) }
+    val folded = remember(raw) { quietSwitches(com.jpetrydesign.pyng.data.Tapbacks.fold(raw)) }
     val msgs = folded.filter { it.visible } + p.scheduled.filter { it.convId == convId }.sortedBy { it.at }.map { s ->
         Msg("", "sched-" + s.id, convId, "", "", "", true, "OUTGOING_SCHEDULED", s.label, s.text, emptyList(), s.at, emptyList(), "", 0, "text")
     }
@@ -894,6 +894,25 @@ private fun infoFor(m: Msg, c: Conv?, receipts: Boolean): Triple<String, String,
     m.delivered -> Triple("Delivered " + whenText(m.ts), Icons.read, false)
     else -> Triple("Sent " + whenText(m.ts), Icons.check, false)
 }.let { if (c?.rcs == false && it.first.startsWith("Read")) it.copy(first = it.first.replace("Read", "Delivered")) else it }
+
+/**
+ * Google adds a note each time a chat falls back to SMS and another when it's back on RCS. A quick
+ * dip and return (often just your phone's RCS reconnecting) left two notes for one SMS text, which the
+ * bubble's own "Sent as SMS" already says, so a pair within 15 minutes is left out. A switch that
+ * stays still shows.
+ */
+fun quietSwitches(list: List<Msg>): List<Msg> {
+    fun txt(m: Msg) = m.text.ifEmpty { m.status }
+    fun toSms(m: Msg) = m.isSys && (Regex("(?i)^texting with .*\\(sms/mms\\)$").matches(txt(m)) || Regex("(?i)switch.*(text|sms)").containsMatchIn(m.status))
+    fun toRcs(m: Msg) = m.isSys && (Regex("(?i)^(rcs chat|chatting) with ").containsMatchIn(txt(m)) || Regex("(?i)switch.*rcs").containsMatchIn(m.status))
+    val drop = HashSet<String>()
+    list.forEachIndexed { i, m ->
+        if (!toSms(m) || m.key in drop) return@forEachIndexed
+        val back = list.drop(i + 1).firstOrNull { toRcs(it) || toSms(it) }
+        if (back != null && toRcs(back) && back.ts - m.ts < 15 * 60_000L) { drop += m.key; drop += back.key }
+    }
+    return if (drop.isEmpty()) list else list.filter { it.key !in drop }
+}
 
 private fun sysText(status: String) = when (status) {
     "TOMBSTONE_PARTICIPANT_JOINED" -> "Someone joined"

@@ -188,6 +188,7 @@ func (m *Messenger) newRequest(conv *gmproto.Conversation, replyTo string) (*gmp
 }
 
 func (m *Messenger) send(req *gmproto.SendMessageRequest) error {
+	m.warm()
 	cli, err := m.ready()
 	if err != nil {
 		return err
@@ -839,6 +840,12 @@ func (m *Messenger) logOutgoingMedia(msg *gmproto.Message) {
 
 func (m *Messenger) handleEvent(evt any) {
 	defer m.guard(fmt.Sprintf("event %T", evt), nil)
+	// Anything that comes from the phone means it's awake (see warm, before sending).
+	switch evt.(type) {
+	case *events.ListenTemporaryError, *events.ListenFatalError, *events.NoDataReceived, *events.PhoneNotResponding:
+	default:
+		m.heard.Store(time.Now().UnixMilli())
+	}
 	switch e := evt.(type) {
 	case *libgm.WrappedMessage:
 		m.logOutgoingMedia(e.Message)
