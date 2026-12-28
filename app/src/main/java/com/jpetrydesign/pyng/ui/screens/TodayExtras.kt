@@ -272,10 +272,10 @@ fun SwipeRow(label: String, icon: String, onSwiped: () -> Unit, modifier: Modifi
                                     if (l && left != null) left.third() else onSwiped()
                                     dx.snapTo(0f)
                                 }
-                                else dx.animateTo(0f, tween(220))
+                                else dx.animateTo(0f, androidx.compose.animation.core.spring(0.6f, 600f))
                             }
                         },
-                        onDragCancel = { scope.launch { dx.animateTo(0f, tween(220)) } },
+                        onDragCancel = { scope.launch { dx.animateTo(0f, androidx.compose.animation.core.spring(0.6f, 600f)) } },
                     ) { ch, d -> ch.consume(); scope.launch { dx.snapTo(dx.value + d) } }
                 },
         ) { content() }

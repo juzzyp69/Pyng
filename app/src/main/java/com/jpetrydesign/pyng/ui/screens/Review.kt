@@ -185,7 +185,8 @@ private fun loadPhoto(path: String, maxSide: Int): Bitmap? = runCatching {
 
 /** Applies turns, tilt, crop and effect to a photo and saves it as a new JPEG. */
 private suspend fun renderPhoto(repo: Repo, src: Pending, e: MediaEdit): Pending? = withContext(Dispatchers.Default) {
-    val bmp = loadPhoto(src.path, 2560) ?: return@withContext null
+    // Edited photos keep their detail: up to 4096 px on the long side, saved at high quality.
+    val bmp = loadPhoto(src.path, 4096) ?: return@withContext null
     val odd = e.turns % 2 != 0
     val ew = if (odd) bmp.height else bmp.width
     val eh = if (odd) bmp.width else bmp.height
@@ -203,7 +204,7 @@ private suspend fun renderPhoto(repo: Repo, src: Pending, e: MediaEdit): Pending
     if (e.effect != "Original") paint.colorFilter = android.graphics.ColorMatrixColorFilter(effectMatrix(e.effect))
     c.drawBitmap(bmp, -bmp.width / 2f, -bmp.height / 2f, paint)
     val f = repo.newFile("jpg")
-    runCatching { f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 92, it) } }.getOrNull() ?: return@withContext null
+    runCatching { f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) } }.getOrNull() ?: return@withContext null
     Pending(f.path, "image/jpeg", src.name.substringBeforeLast('.') + ".jpg")
 }
 

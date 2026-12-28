@@ -363,6 +363,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         val now = System.currentTimeMillis()
         if (loading || demo || now - lastCatchUp < 10_000) return
         lastCatchUp = now
+        if (!trimmedOnce) { trimmedOnce = true; trimMedia() }
         scope.launch {
             hub.io { it.listConversations("inbox", 40) }.onSuccess { j ->
                 Conv.list(j).forEach { c ->
@@ -672,6 +673,8 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         mediaBusy[id] = true
         scope.launch {
             try {
+                // Already saved on the phone: show it right away, without waiting for the link to your phone.
+                hub.io { it.cachedMedia(id, if (thumb) "jpg" else ref.ext) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { media[id] = it; return@launch }
                 (if (manual) nowGate else if (background) tileGate else dlGate).withPermit {
                     kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!hub.engine.isConnected) delay(300) }
                     var tries = 0
@@ -681,7 +684,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
                         val r = kotlinx.coroutines.withTimeoutOrNull(limit) { hub.io { it.downloadMedia(id, key, if (thumb) "jpg" else ref.ext) } }
                             ?: Result.failure(IllegalStateException("timed out after ${limit / 1000}s"))
                         val path = r.getOrNull().orEmpty()
-                        if (path.isNotEmpty()) { media[id] = path; break }
+                        if (path.isNotEmpty()) { media[id] = path; if (++downloads % 25 == 0) trimMedia(); break }
                         tries++
                         val why = r.exceptionOrNull()?.message.orEmpty()
                         // A 4xx means Google doesn't have the file; trying again right away won't help.
@@ -701,6 +704,25 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
             } finally {
                 mediaBusy.remove(id)
             }
+        }
+    }
+
+    private var downloads = 0
+
+    /** Your storage limit for saved media, in bytes (0 = no limit). */
+    fun mediaLimit(): Long = when (prefs.state.opt("keepMedia")) { "1 GB" -> 1L shl 30; "No limit" -> 0L; else -> 5L shl 30 }
+
+    /** Keeps saved media under your limit, clearing what you haven't opened longest. */
+    private var trimmedOnce = false
+
+    /** Keeps saved media under the size picked in Settings → Storage, clearing the oldest first. */
+    fun trimMedia() {
+        val max = mediaLimit()
+        if (demo || max <= 0) return
+        scope.launch {
+            val freed = hub.io { it.trimCache(max) }.getOrDefault(0L)
+            // Forget paths whose files were just cleared, so they download again when opened.
+            if (freed > 0) withContext(Dispatchers.IO) { media.entries.filter { !java.io.File(it.value).exists() }.map { it.key } }.forEach { media.remove(it) }
         }
     }
 
@@ -1199,7 +1221,12 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
     // ---------- files ----------
 
     /** Copies a picked item into app storage, shrinking big photos per the quality setting (unless [full], for camera shots). */
-    suspend fun importUri(uri: Uri, full: Boolean = false): Pending? = withContext(Dispatchers.IO) {
+    /**
+     * Copies a picked file in for sending. Over RCS photos go as they are, at full quality (RCS carries
+     * files up to about 100 MB). Data saver, or a chat on SMS/MMS where carriers cap a message at about
+     * a megabyte, sends a smaller copy instead.
+     */
+    suspend fun importUri(uri: Uri, full: Boolean = false, mms: Boolean = false): Pending? = withContext(Dispatchers.IO) {
         runCatching {
             val cr = app.contentResolver
             var mime = cr.getType(uri) ?: "application/octet-stream"
@@ -1212,10 +1239,10 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
             val dir = File(app.cacheDir, "outgoing").apply { mkdirs() }
             val out = File(dir, UUID.randomUUID().toString() + "-" + name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
             cr.openInputStream(uri)!!.use { input -> FileOutputStream(out).use { input.copyTo(it) } }
-            val q = prefs.state.opt("quality")
-            if ((mime == "image/jpeg" || mime == "image/png" || mime == "image/heic" || mime == "image/webp") && q != "Original" && !full) {
-                val max = if (q == "Data saver") 1280 else 2304
-                shrink(out, max, if (q == "Data saver") 72 else 86)?.let { shrunk ->
+            val saver = prefs.state.opt("quality") == "Data saver"
+            if ((mime == "image/jpeg" || mime == "image/png" || mime == "image/heic" || mime == "image/webp") && (saver || mms) && (!full || mms)) {
+                val max = if (mms) 1280 else 1600
+                shrink(out, max, if (mms) 78 else 80)?.let { shrunk ->
                     out.delete()
                     mime = "image/jpeg"
                     name = name.substringBeforeLast('.') + ".jpg"
@@ -1260,7 +1287,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
             media.clear()
             avatars.clear(); avatarPending.clear()
             withContext(Dispatchers.IO) { avatarFile.delete() }
-            toast("Cache cleared")
+            toast("Saved media cleared")
             ensureAvatars(convs.values.flatMap { c -> c.others.map { it.id } }.distinct())
         }
     }

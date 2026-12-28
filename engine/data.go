@@ -1,6 +1,7 @@
 package core
 
 import (
+	"sort"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -649,6 +650,9 @@ func (m *Messenger) DownloadMedia(mediaID string, keyB64 string, ext string) (re
 	}
 	p := filepath.Join(m.cacheDir("media"), safeName(mediaID)+ext)
 	if st, statErr := os.Stat(p); statErr == nil && st.Size() > 0 {
+		// Touched on each use, so trimming to your storage limit clears what you haven't looked at longest.
+		now := time.Now()
+		_ = os.Chtimes(p, now, now)
 		return p, nil
 	}
 	cli, err := m.ready()
@@ -787,6 +791,55 @@ func (m *Messenger) CacheSize() int64 {
 		return nil
 	})
 	return total
+}
+
+// CachedMedia returns the saved copy of an attachment if there is one, without waiting for the phone.
+func (m *Messenger) CachedMedia(mediaID string, ext string) string {
+	if ext != "" && !strings.HasPrefix(ext, ".") {
+		ext = "." + ext
+	}
+	p := filepath.Join(m.cacheDir("media"), safeName(mediaID)+ext)
+	if st, err := os.Stat(p); err == nil && st.Size() > 0 {
+		return p
+	}
+	return ""
+}
+
+// TrimCache keeps saved media under maxBytes by clearing what was used longest ago. 0 means no limit.
+// Cleared files download again when you open them.
+func (m *Messenger) TrimCache(maxBytes int64) int64 {
+	if maxBytes <= 0 {
+		return 0
+	}
+	type f struct {
+		path string
+		size int64
+		at   time.Time
+	}
+	var files []f
+	var total int64
+	_ = filepath.Walk(filepath.Join(m.dir, "cache", "media"), func(path string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() {
+			files = append(files, f{path, info.Size(), info.ModTime()})
+			total += info.Size()
+		}
+		return nil
+	})
+	if total <= maxBytes {
+		return 0
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].at.Before(files[j].at) })
+	var freed int64
+	for _, x := range files {
+		if total-freed <= maxBytes*9/10 {
+			break
+		}
+		if os.Remove(x.path) == nil {
+			freed += x.size
+		}
+	}
+	m.log.Info().Int64("freed", freed).Int64("limit", maxBytes).Msg("Trimmed saved media")
+	return freed
 }
 
 // ClearCache deletes cached photos and attachments. They download again when needed.

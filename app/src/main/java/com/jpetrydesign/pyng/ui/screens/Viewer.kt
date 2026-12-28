@@ -548,17 +548,20 @@ private fun Thumbs(list: List<Pair<Msg, MediaRef>>, current: Int, onPick: (Int) 
     val repo = LocalRepo.current
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(current) { state.animateScrollToItem((current - 3).coerceAtLeast(0)) }
+    // Fetch the whole set's photos when the viewer opens, so the strip and swiping are sharp right away.
+    LaunchedEffect(list.size) { list.forEach { (_, r) -> if (!r.isVideo) repo.ensureMedia(r, background = true) } }
     androidx.compose.foundation.lazy.LazyRow(
         state = state, modifier = Modifier.height(56.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
         contentPadding = PaddingValues(horizontal = 4.dp),
     ) {
-        items(list.size) { i ->
+        items(list.size, key = { "${list[it].first.id}|${list[it].second.id}|$it" }) { i ->
             val r = list[i].second
             val on = i == current
             val sc by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.9f, spring(dampingRatio = Springs.SnapD, stiffness = Springs.SnapS), label = "thumb")
-            val pth = repo.media[r.thumbId].orEmpty().ifEmpty { r.previewPath }.ifEmpty { r.localPath.ifEmpty { repo.media[r.id].orEmpty() } }
+            // The full photo once it's saved; the small preview only until then (it's a few pixels wide, so it looked blocky).
+            val pth = r.localPath.ifEmpty { repo.media[r.id].orEmpty() }.ifEmpty { repo.media[r.thumbId].orEmpty().ifEmpty { r.previewPath } }
             val shape = RoundedCornerShape(13.dp)
             Box(
                 Modifier.size(46.dp).graphicsLayer { scaleX = sc; scaleY = sc; alpha = if (on) 1f else 0.88f }
@@ -568,7 +571,10 @@ private fun Thumbs(list: List<Pair<Msg, MediaRef>>, current: Int, onPick: (Int) 
                     .clickable { onPick(i) },
                 contentAlignment = Alignment.Center,
             ) {
-                if (pth.isNotEmpty()) AsyncImage(File(pth), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (pth.isNotEmpty()) AsyncImage(
+                    coil.request.ImageRequest.Builder(LocalContext.current).data(File(pth)).size(160).crossfade(160).build(), null,
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                )
                 if (r.isVideo) Ico(Icons.play, Color.White, 12.dp, 1f, fill = Color.White)
             }
         }

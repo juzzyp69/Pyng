@@ -36,7 +36,7 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
-        "0.9.9.8", "Dec 18, 2026",
+        "0.9.9.8", "Dec 28, 2026",
         highlights = listOf(
             Highlight("Reply from Today", "Tap someone in Missed to see their last few messages and reply right there, or open the chat. Swipe them right to mark read, left to snooze them until later.", "icon", covers = listOf(0, 1)),
             Highlight("Your Today", "Hold a card to hide it for today, turn it off or rearrange. Coming up can show your calendar, and dates you save from a message.", "icon", covers = listOf(2, 3, 4)),
@@ -52,6 +52,8 @@ val RELEASES = listOf(
             "Swipe left on Today to go to your chats",
             "When Pyng opens, new messages glow softly in turn",
             "Camera opens in quick capture: take the photo, tap the check, and it's in your message at full quality",
+            "Photos and videos you've opened stay saved, so they don't load again every time\nPick how much to keep in Settings, then Storage: 1 GB, 5 GB or no limit. The oldest clear first",
+            "Photos go over RCS at their original quality\nPick Data saver in Settings to send smaller ones. SMS chats still get a smaller copy so they go through",
         ),
         fixed = listOf(
             "Texts no longer drop to SMS for one message while your phone's RCS wakes up\nPyng wakes Google Messages when you start typing, and reconnects first if the link dropped",
@@ -59,6 +61,11 @@ val RELEASES = listOf(
             "Today now uses your app's own background color, so dark navy stays navy",
             "Codes leave Today after 10 minutes",
             "Missed reads numbers as numbers, not names",
+            "The photo strip in the viewer shows sharp photos instead of blurry squares",
+            "Edited photos keep more detail",
+            "Today opens and closes with a quicker, softer spring, and Coming up no longer holds up opening it",
+            "Swipes on Today and its cards spring back instead of sliding",
+            "The moving background uses less battery",
         ),
     ),
     Release(

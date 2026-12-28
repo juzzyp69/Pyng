@@ -844,7 +844,7 @@ private fun StatusLine(st: Triple<String, String, Boolean>?, face: Who?, t: Tok,
         exit = androidx.compose.animation.fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(220)),
     ) {
         val s = last ?: return@AnimatedVisibility
-        val ink by androidx.compose.animation.animateColorAsState(if (s.third) t.p else t.soft, tween(450), label = "statusInk")
+        val ink by androidx.compose.animation.animateColorAsState(if (s.third) t.p else t.soft, tween(220), label = "statusInk")
         androidx.compose.animation.AnimatedContent(
             targetState = s,
             transitionSpec = {

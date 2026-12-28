@@ -188,8 +188,10 @@ fun FlowBackground(mode: String, p: AppPrefs, t: Tok, move: Boolean, modifier: M
     var sec by remember { mutableFloatStateOf(still) }
     LaunchedEffect(move, mode) {
         if (!move) return@LaunchedEffect
+        // The drift is slow, so 30 updates a second looks the same as 120 and is far easier on the battery.
         val start = withFrameMillis { it } - (sec * 1000f).toLong()
-        while (true) withFrameMillis { now -> sec = (now - start) / 1000f }
+        var last = 0L
+        while (true) withFrameMillis { now -> if (now - last >= 33L) { last = now; sec = (now - start) / 1000f } }
     }
     val fs: Any? = remember { if (Build.VERSION.SDK_INT >= 33) FlowShader() else null }
     Canvas(modifier.fillMaxSize()) {

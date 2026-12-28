@@ -189,7 +189,7 @@ fun Composer(
         if (uris.isEmpty()) return
         busy = true
         scope.launch {
-            uris.take(10).forEach { u -> repo.importUri(u)?.let { attachments.add(it) } }
+            uris.take(10).forEach { u -> repo.importUri(u, mms = conv?.rcs == false)?.let { attachments.add(it) } }
             busy = false; panel = null
         }
     }
@@ -211,7 +211,7 @@ fun Composer(
         busy = true
         scope.launch {
             val first = attachments.size
-            uris.take(10).forEach { u -> repo.importUri(u)?.let { attachments.add(it) } }
+            uris.take(10).forEach { u -> repo.importUri(u, mms = conv?.rcs == false)?.let { attachments.add(it) } }
             busy = false; panel = null
             if (attachments.size > first) onReview(first)
         }
@@ -223,7 +223,7 @@ fun Composer(
         val f = camFile
         if (ok && f != null && f.length() > 0) {
             busy = true
-            scope.launch { repo.importUri(Uri.fromFile(f), full = true)?.let { attachments.add(it) }; busy = false; panel = null }
+            scope.launch { repo.importUri(Uri.fromFile(f), full = true, mms = conv?.rcs == false)?.let { attachments.add(it) }; busy = false; panel = null }
         }
     }
     // Pyng lists the camera permission (Google's sign-in can use it), and Android then refuses to open the
@@ -248,7 +248,7 @@ fun Composer(
             }
             busy = true
             val first = attachments.size
-            uris.forEach { u -> repo.importUri(u, full = true)?.let { attachments.add(it) } }
+            uris.forEach { u -> repo.importUri(u, full = true, mms = conv?.rcs == false)?.let { attachments.add(it) } }
             busy = false; panel = null
             if (attachments.size > first) onReview(first)
         }
@@ -467,8 +467,8 @@ fun Composer(
                         contentAlignment = Alignment.Center,
                     ) {
                         androidx.compose.animation.AnimatedContent(mode, label = "sendIcon", transitionSpec = {
-                            (fadeIn(tween(220, delayMillis = 60)) + androidx.compose.animation.scaleIn(spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS), initialScale = 0.4f)) togetherWith
-                                (fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(140), targetScale = 0.4f))
+                            (fadeIn(tween(220, delayMillis = 60)) + androidx.compose.animation.scaleIn(spring(dampingRatio = Springs.JellyD, stiffness = Springs.JellyS), initialScale = 0.7f)) togetherWith
+                                (fadeOut(tween(140)) + androidx.compose.animation.scaleOut(tween(140), targetScale = 0.7f))
                         }) { md -> Ico(if (md == 1) Icons.mic else Icons.send, if (md == 2) t.faint else t.plusInk, 21.dp, 2f) }
                     }
                     }

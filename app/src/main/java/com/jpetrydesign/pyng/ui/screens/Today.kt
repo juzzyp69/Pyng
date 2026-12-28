@@ -147,8 +147,8 @@ fun TodayLayer(nav: Nav) {
     val show = HomeView.today == true && todayOn(p)
     AnimatedVisibility(
         show,
-        enter = if (motion) fadeIn(tween(260, 40)) + scaleIn(tween(320), initialScale = 0.96f) else fadeIn(tween(120)),
-        exit = if (motion) fadeOut(tween(200)) + scaleOut(tween(260), targetScale = 0.96f) else fadeOut(tween(100)),
+        enter = if (motion) fadeIn(tween(200, 30)) + scaleIn(androidx.compose.animation.core.spring(0.8f, 420f), initialScale = 0.95f) else fadeIn(tween(120)),
+        exit = if (motion) fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.97f) else fadeOut(tween(100)),
     ) { TodayScreen(nav) }
     // On Chats after switching from Today, back goes to Today first.
     BackHandler(enabled = !show && todayOn(p) && p.opt("startOn") == "Today") { HomeView.today = true }
@@ -177,7 +177,10 @@ fun TodayScreen(nav: Nav) {
     val now = System.currentTimeMillis()
     val sig = repo.msgs.size to repo.convs.values.maxOfOrNull { it.ts }
     val missed = remember(sig, p.markedUnread, p.muted, p.opt("missedSnooze")) { missedOf(repo) }
-    val coming = remember(sig, Moments.today(), p.opt("todayDismissed"), p.opt("remembered"), p.on("todayCalendar")) { comingUp(ctx, repo, now) }
+    // Contacts and your calendar are read in the background, so opening Today never waits on them.
+    val coming by androidx.compose.runtime.produceState(emptyList<Upcoming>(), sig, Moments.today(), p.opt("todayDismissed"), p.opt("remembered"), p.on("todayCalendar")) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { comingUp(ctx, repo, now) }
+    }
     val shared = remember(sig) { sharedPhotos(repo, now) }
     val code = remember(sig) { latestCode(repo, now) }
     val list = rememberLazyListState()
@@ -190,8 +193,8 @@ fun TodayScreen(nav: Nav) {
         Modifier.fillMaxSize().background(look.ground)
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragEnd = { scope.launch { if (swipe.value < -size.width * 0.22f) HomeView.today = false; swipe.animateTo(0f, tween(220)) } },
-                    onDragCancel = { scope.launch { swipe.animateTo(0f, tween(220)) } },
+                    onDragEnd = { scope.launch { if (swipe.value < -size.width * 0.22f) HomeView.today = false; swipe.animateTo(0f, androidx.compose.animation.core.spring(0.75f, 500f)) } },
+                    onDragCancel = { scope.launch { swipe.animateTo(0f, androidx.compose.animation.core.spring(0.75f, 500f)) } },
                 ) { _, d -> if (d < 0 || swipe.value < 0) scope.launch { swipe.snapTo((swipe.value + d).coerceAtMost(0f)) } }
             }
             .graphicsLayer { translationX = swipe.value * 0.35f; alpha = 1f - (-swipe.value / size.width).coerceIn(0f, 0.4f) },
@@ -771,7 +774,7 @@ fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, modifi
                     AnimatedContent(
                         onToday,
                         transitionSpec = {
-                            if (motion) (fadeIn(tween(180, 60)) + scaleIn(tween(260), initialScale = 0.4f)) togetherWith (fadeOut(tween(140)) + scaleOut(tween(200), targetScale = 0.4f))
+                            if (motion) (fadeIn(tween(150, 40)) + scaleIn(androidx.compose.animation.core.spring(0.55f, 700f), initialScale = 0.7f)) togetherWith (fadeOut(tween(110)) + scaleOut(tween(140), targetScale = 0.7f))
                             else fadeIn(tween(90)) togetherWith fadeOut(tween(90))
                         },
                         label = "switch",

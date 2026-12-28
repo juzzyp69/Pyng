@@ -405,7 +405,7 @@ fun SectionScreen(nav: Nav, key: String) {
                 }
                 Group("Media & GIFs") {
                     SegRow("Auto-download media", "autoDl", listOf("Always", "Wi-Fi only", "Never")); Hairline()
-                    SegRow("Photo quality when sending", "quality", listOf("Original", "High", "Data saver")); Hairline()
+                    SegRow("Photo quality when sending", "quality", listOf("Original", "Data saver")); Hairline()
                     SegRow("GIF content rating", "gifRating", listOf("G", "PG", "PG-13"))
                 }
                 Group("Gestures & layout") {
@@ -554,9 +554,11 @@ fun SectionScreen(nav: Nav, key: String) {
             "storage" -> {
                 var size by remember { mutableStateOf(-1L) }
                 LaunchedEffect(Unit) { size = withContext(Dispatchers.IO) { repo.cacheBytes() } }
-                Group("Usage") {
-                    ListRow("Cached photos and files", icon = Icons.storage, trailing = { T(if (size < 0) "…" else sizeText(size).ifEmpty { "None" }, size = 14.sp, color = t.soft) }); Hairline()
-                    ListRow("Clear cache", onClick = { repo.clearCache(); size = 0 }, trailing = null)
+                // Photos and videos you've opened stay saved, so they show instantly next time.
+                Group("Saved media") {
+                    ListRow("Saved photos and files", icon = Icons.storage, trailing = { T(if (size < 0) "…" else sizeText(size).ifEmpty { "None" }, size = 14.sp, color = t.soft) }); Hairline()
+                    SegRow("Keep up to", "keepMedia", listOf("1 GB", "5 GB", "No limit")); Hairline()
+                    ListRow("Clear saved media", "Nothing leaves your chats; it downloads again when opened", onClick = { repo.clearCache(); size = 0 }, trailing = null)
                 }
                 val ctxB = LocalContext.current
                 val saveTo = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
