@@ -558,7 +558,7 @@ fun SectionScreen(nav: Nav, key: String) {
                 Group("Saved media") {
                     ListRow("Saved photos and files", icon = Icons.storage, trailing = { T(if (size < 0) "…" else sizeText(size).ifEmpty { "None" }, size = 14.sp, color = t.soft) }); Hairline()
                     SegRow("Keep up to", "keepMedia", listOf("1 GB", "5 GB", "No limit")); Hairline()
-                    ListRow("Clear saved media", "Nothing leaves your chats; it downloads again when opened", onClick = { repo.clearCache(); size = 0 }, trailing = null)
+                    ListRow("Clear saved media", "They download again when you open them", icon = Icons.refresh, onClick = { repo.clearCache(); size = 0 }, trailing = null)
                 }
                 val ctxB = LocalContext.current
                 val saveTo = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -588,7 +588,7 @@ fun SectionScreen(nav: Nav, key: String) {
                         }
                     })
                 }
-                Note("Your messages are backed up by Google Messages. Pyng only keeps its settings and a cache.")
+                Note("Your messages are backed up by Google Messages. Pyng keeps its settings and the photos and files you've opened.")
             }
             else -> {
                 Group(null) {
