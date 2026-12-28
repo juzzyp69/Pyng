@@ -141,8 +141,8 @@ fun WhoReacted(list: List<Reactor>, style: String, fit: MenuFit, t: Tok, onRemov
         val shown = list.filter { filter.isEmpty() || it.emoji == filter }
         when (style) {
             "Cards" -> {
-                val rowH = fit.li + 26.dp
-                Scroller(maxH = rowH * fit.rows + 6.dp * (fit.rows - 1), t = t) {
+                val rowH = with(androidx.compose.ui.platform.LocalDensity.current) { fit.li + fit.label.toDp() * 1.4f + 11.dp }
+                Scroller(maxH = if (kinds.size <= fit.rows && kinds.values.all { it.size <= 4 }) Dp.Infinity else rowH * fit.rows + 6.dp * (fit.rows - 1), t = t) {
                     kinds.entries.forEachIndexed { i, (e, ps) ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(t.edgeLine))
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -181,7 +181,10 @@ fun WhoReacted(list: List<Reactor>, style: String, fit: MenuFit, t: Tok, onRemov
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val cols = maxOf(1, ((maxWidth - 8.dp) / 58.dp).toInt())
                     val gap = 8.dp
-                    Scroller(maxH = fit.facesH * fit.rows + gap * (fit.rows - 1) + 8.dp, t = t) {
+                    // Only a list with more rows than fit gets a height limit (and scrolls); a short one takes the room it needs.
+                    val rowsN = (shown.size + cols - 1) / cols
+                    val rowH = with(androidx.compose.ui.platform.LocalDensity.current) { fit.em.toDp() * 1.25f + fit.badge * 0.6f + fit.label.toDp() * 1.4f + 4.dp }
+                    Scroller(maxH = if (rowsN <= fit.rows) Dp.Infinity else rowH * fit.rows + gap * fit.rows + 8.dp, t = t) {
                         Spacer(Modifier.height(8.dp))
                         if (shown.size == 1) {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { FaceCell(shown[0], fit, t, big = true, onRemoveMine) }
@@ -203,15 +206,24 @@ fun WhoReacted(list: List<Reactor>, style: String, fit: MenuFit, t: Tok, onRemov
 private fun FaceCell(r: Reactor, fit: MenuFit, t: Tok, big: Boolean, onRemoveMine: () -> Unit) {
     val em = if (big) (fit.em.value * 1.35f).sp else fit.em
     val badge = if (big) fit.badge + 6.dp else fit.badge
-    Box(Modifier.height(if (big) fit.facesH + 12.dp else fit.facesH).widthIn(min = 52.dp), contentAlignment = Alignment.TopCenter) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            T(r.emoji, size = em)
-            Box(Modifier.offset(y = -(badge * 0.5f))) {
-                Box(Modifier.border(1.5.dp, t.sheet, CircleShape).padding(1.5.dp)) { WhoAvatar(r.who, badge, (badge.value * 0.42f).sp) }
+    Box(contentAlignment = Alignment.TopCenter) {
+        // The photo tucks under the emoji and the name sits below it. Each part is measured, so any text size fits.
+        androidx.compose.ui.layout.Layout(content = {
+            Box { T(r.emoji, size = em) }
+            Box(Modifier.border(1.5.dp, t.sheet, CircleShape).padding(1.5.dp)) { WhoAvatar(r.who, badge, (badge.value * 0.42f).sp) }
+            Box { T(r.name, size = fit.label, color = t.soft, maxLines = 1) }
+        }) { parts, c ->
+            val loose = c.copy(minWidth = 0, minHeight = 0)
+            val e = parts[0].measure(loose); val a = parts[1].measure(loose)
+            val n = parts[2].measure(loose.copy(maxWidth = minOf(c.maxWidth, 64.dp.roundToPx())))
+            val ay = e.height - (a.height * 0.45f).toInt()
+            val ny = ay + a.height + 2.dp.roundToPx()
+            val w = maxOf(e.width, a.width, n.width)
+            layout(w, ny + n.height) {
+                e.place((w - e.width) / 2, 0); a.place((w - a.width) / 2, ay); n.place((w - n.width) / 2, ny)
             }
-            T(r.name, size = fit.label, color = t.soft, maxLines = 1, modifier = Modifier.offset(y = -(badge * 0.5f) + 2.dp).widthIn(max = 58.dp))
         }
-        if (r.mine) RemoveX(t, Modifier.align(Alignment.TopCenter).offset(x = 16.dp, y = (-6).dp), onRemoveMine)
+        if (r.mine) RemoveX(t, Modifier.align(Alignment.TopCenter).offset(x = (em.value * 0.6f).dp, y = (-6).dp), onRemoveMine)
     }
 }
 
@@ -258,37 +270,37 @@ fun Modifier.fadeEdges(s: ScrollState): Modifier = this.graphicsLayer { composit
 /** A tiny sketch of each who-reacted style, for the style pickers. */
 @Composable
 fun ReactMini(style: String, t: Tok) {
-    val tones = listOf(t.p.copy(alpha = 0.55f), t.p.copy(alpha = 0.38f), t.p.copy(alpha = 0.25f))
+    val tones = listOf(t.p.copy(alpha = 0.6f), t.p.copy(alpha = 0.38f))
     val line = t.ink.copy(alpha = 0.14f)
     Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
         when (style) {
-            "Cards" -> Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf("❤️" to 3, "😂" to 2).forEach { (e, n) ->
+            "Cards" -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("❤️" to 2, "😂" to 1).forEach { (e, n) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        T(e, size = 14.sp); Spacer(Modifier.width(6.dp))
-                        repeat(n) { i -> Box(Modifier.padding(end = 3.dp).size(14.dp).clip(CircleShape).background(tones[i])) }
+                        T(e, size = 18.sp); Spacer(Modifier.width(8.dp))
+                        repeat(n) { i -> Box(Modifier.padding(end = 4.dp).size(19.dp).clip(CircleShape).background(tones[i])) }
                     }
                 }
             }
-            "Tabs" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Box(Modifier.size(18.dp, 8.dp).clip(RoundedCornerShape(4.dp)).background(t.p))
-                    Box(Modifier.size(14.dp, 8.dp).clip(RoundedCornerShape(4.dp)).background(line))
-                    Box(Modifier.size(14.dp, 8.dp).clip(RoundedCornerShape(4.dp)).background(line))
+            "Tabs" -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.size(26.dp, 11.dp).clip(RoundedCornerShape(6.dp)).background(t.p))
+                    Box(Modifier.size(20.dp, 11.dp).clip(RoundedCornerShape(6.dp)).background(line))
+                    Box(Modifier.size(20.dp, 11.dp).clip(RoundedCornerShape(6.dp)).background(line))
                 }
                 listOf("❤️", "😂").forEachIndexed { i, e ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(12.dp).clip(CircleShape).background(tones[i])); Spacer(Modifier.width(5.dp))
-                        Box(Modifier.size(32.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(line)); Spacer(Modifier.width(5.dp))
-                        T(e, size = 10.sp)
+                        Box(Modifier.size(16.dp).clip(CircleShape).background(tones[i])); Spacer(Modifier.width(6.dp))
+                        Box(Modifier.size(32.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(line)); Spacer(Modifier.width(6.dp))
+                        T(e, size = 13.sp)
                     }
                 }
             }
-            else -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("❤️", "😂", "❤️").forEachIndexed { i, e ->
+            else -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf("❤️", "😂").forEachIndexed { i, e ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        T(e, size = 19.sp)
-                        Box(Modifier.offset(y = (-5).dp).size(10.dp).clip(CircleShape).background(tones[i]))
+                        T(e, size = 28.sp)
+                        Box(Modifier.offset(y = (-8).dp).size(16.dp).clip(CircleShape).background(androidx.compose.ui.graphics.lerp(t.sheet, t.p, tones[i].alpha)))
                     }
                 }
             }
@@ -296,22 +308,49 @@ fun ReactMini(style: String, t: Tok) {
     }
 }
 
-/** A live sample of the who-reacted popup in your chosen style, for Style studio and setup. */
+/** A live sample of the who-reacted popup in your chosen style, for Style studio and setup: your message, and who reacted to it. */
 @Composable
 fun ReactPreview() {
     val repo = com.jpetrydesign.pyng.ui.kit.LocalRepo.current
     val t = com.jpetrydesign.pyng.ui.theme.LocalTok.current
     val style = repo.prefs.state.opt("reactStyle").ifBlank { "Faces" }
-    val sample = remember(t) {
-        listOf("You" to "❤️", "Jasmine" to "❤️", "Ana" to "😂", "Mike" to "❤️", "Chase" to "😮", "Rachel" to "😂", "Kim" to "👍", "Josh" to "❤️", "Leo" to "😂")
+    val sample = remember(t, style) {
+        listOf("You" to "❤️", "Jasmine" to "❤️", "Ana" to "😂", "Chase" to "😂").take(if (style == "Tabs") 3 else 4)
             .mapIndexed { i, (n, e) ->
                 val (bg, ink) = if (i == 0) t.p to t.onFill else t.toneFor(n)
                 Reactor(n, n, Who(null, if (i == 0) "You" else n.take(2).uppercase(), bg, ink), e, i == 0)
             }
     }
-    Box(Modifier.fillMaxSize().padding(12.dp)) {
-        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-            WhoReacted(sample, style, menuFits(style)[1].copy(rows = if (style == "Faces") 2 else 3), t) {}
+    val fit = menuFits(style)[0].let { if (style == "Faces") it.copy(em = 36.sp, badge = 26.dp, label = 12.sp) else it }
+    FitFirst(Modifier.fillMaxSize().padding(14.dp), listOf(true, false).map { withMessage ->
+        @Composable {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+                if (withMessage) Box(Modifier.align(Alignment.End).clip(RoundedCornerShape(20.dp)).background(Brush.verticalGradient(listOf(t.outTop, t.outBottom))).padding(horizontal = 15.dp, vertical = 9.dp)) {
+                    T("We got the tickets!!", size = 14.5.sp, color = t.outInk, maxLines = 1)
+                }
+                WhoReacted(sample, style, fit, t) {}
+            }
         }
+    })
+}
+
+/**
+ * Shows the first option that fits the height it's given. If even the last one is too tall, that one is
+ * scaled down to fit, so a preview is never cut off, whatever the screen or text size.
+ */
+@Composable
+fun FitFirst(modifier: Modifier = Modifier, options: List<@Composable () -> Unit>) {
+    androidx.compose.ui.layout.SubcomposeLayout(modifier) { c ->
+        val tall = c.hasBoundedHeight
+        var pick: androidx.compose.ui.layout.Placeable? = null
+        for (i in options.indices) {
+            val p = subcompose(i, options[i]).first().measure(c.copy(minWidth = c.maxWidth, minHeight = if (tall) c.maxHeight else 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+            pick = p
+            if (!tall || p.height <= c.maxHeight) break
+        }
+        val p = pick ?: return@SubcomposeLayout layout(c.maxWidth, 0) {}
+        val h = if (tall) c.maxHeight else p.height
+        val s = if (p.height > h) h / p.height.toFloat() else 1f
+        layout(c.maxWidth, h) { p.placeWithLayer(0, (h - p.height) / 2) { scaleX = s; scaleY = s } }
     }
 }

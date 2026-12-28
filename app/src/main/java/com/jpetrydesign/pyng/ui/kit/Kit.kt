@@ -819,10 +819,7 @@ fun Sheet(visible: Boolean, onDismiss: () -> Unit, maxHeightFraction: Float = 0.
                             androidx.compose.foundation.gestures.Orientation.Vertical,
                             onDragStopped = { v -> settle(v) },
                         )
-                        .clip(shape).then(
-                            if (LocalGlass.current && !t.solid) Modifier.background(t.sheet.copy(alpha = if (t.dark) 0.86f else 0.84f))
-                            else Modifier.background(t.sheet),
-                        )
+                        .clip(shape).background(t.sheet.copy(alpha = 1f)) // solid: see-through without a blur lets the page's words ghost through
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                         .navigationBarsPadding().padding(bottom = 12.dp),
                 ) {

@@ -849,25 +849,33 @@ fun ChatStylePreview(compact: Boolean) {
         "Each bubble" -> Brush.verticalGradient(listOf(t.outTop, t.outBottom))
         else -> Brush.verticalGradient(listOf(at(slices[i].first), at(slices[i].second)))
     }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        val roomy = maxHeight >= 240.dp
+    Box(Modifier.fillMaxSize()) {
         if (!compact) Wallpaper(p.defWall, t)
-        Column(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)) {
-            @Composable fun out(i: Int, txt: String, prev: Boolean, next: Boolean) =
-                Box(Modifier.align(Alignment.End).clip(com.jpetrydesign.pyng.ui.screens.bubbleShape(true, prev, next, big * (if (compact) 0.7f else 1f), small)).background(outFill(i))
-                    .padding(horizontal = if (compact) 9.dp else 13.dp, vertical = if (compact) 5.dp else 8.dp)) {
-                    T(txt, size = fs.sp, color = t.outInk, maxLines = 1)
+        // With the photos when there's room, without them when there isn't, so the last message and its status always show.
+        FitFirst(Modifier.fillMaxSize().padding(pad), (if (compact) listOf(false) else listOf(true, false)).map { photos ->
+            @Composable {
+                val gap = if (compact) 3.dp else 5.dp
+                @Composable fun out(m: Modifier, i: Int, txt: String, prev: Boolean, next: Boolean) =
+                    Box(m.clip(bubbleShape(true, prev, next, big * (if (compact) 0.7f else 1f), small)).background(outFill(i))
+                        .padding(horizontal = if (compact) 9.dp else 13.dp, vertical = if (compact) 5.dp else 8.dp)) {
+                        T(txt, size = fs.sp, color = t.outInk, maxLines = 1)
+                    }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.fillMaxWidth().padding(bottom = gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                        out(Modifier.align(Alignment.End), 0, "Back from the trip!!", false, false)
+                        if (photos) { PhotoGroupMini("Stack", t, 1.05f); Spacer(Modifier.height(1.dp)) }
+                        Box(Modifier.clip(bubbleShape(false, false, false, big * (if (compact) 0.7f else 1f), small)).background(t.inBg).padding(horizontal = if (compact) 9.dp else 13.dp, vertical = if (compact) 5.dp else 8.dp)) {
+                            T("Ok these are so good", size = fs.sp, color = t.inInk, maxLines = 1)
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                        out(Modifier.align(Alignment.End), 1, "Right?? The light was perfect", false, true)
+                        out(Modifier.align(Alignment.End), 2, "How was the drive?", true, false)
+                        if (p.opt("statusStyle") != "Off") Box(Modifier.align(Alignment.End).padding(end = 4.dp)) { StatusSample(p.opt("statusStyle"), t, compact, real = true) }
+                    }
                 }
-            out(0, "Back from the trip!!", false, false)
-            if (!compact && roomy) { PhotoGroupMini("Stack", t, 1.15f); Spacer(Modifier.height(2.dp)) }
-            Box(Modifier.clip(com.jpetrydesign.pyng.ui.screens.bubbleShape(false, false, false, big * (if (compact) 0.7f else 1f), small)).background(t.inBg).padding(horizontal = if (compact) 9.dp else 13.dp, vertical = if (compact) 5.dp else 8.dp)) {
-                T("Ok these are so good", size = fs.sp, color = t.inInk, maxLines = 1)
             }
-            Spacer(Modifier.weight(1f))
-            out(1, "Right?? The light was perfect", false, true)
-            out(2, "How was the drive?", true, false)
-            if (p.opt("statusStyle") != "Off") Box(Modifier.align(Alignment.End)) { StatusSample(p.opt("statusStyle"), t, compact) }
-        }
+        })
     }
 }
 
@@ -1011,7 +1019,7 @@ private fun MiniPin(name: String, tone: Color, look: PinLook, av: Dp, hot: Boole
 
 /** What the status under your newest message looks like in each style. */
 @Composable
-fun StatusSample(style: String, t: Tok, compact: Boolean = false) {
+fun StatusSample(style: String, t: Tok, compact: Boolean = false, real: Boolean = false) {
     val fs = if (compact) 9.sp else 11.5.sp
     Row(verticalAlignment = Alignment.CenterVertically) {
         when (style) {
@@ -1021,7 +1029,8 @@ fun StatusSample(style: String, t: Tok, compact: Boolean = false) {
                 Spacer(Modifier.width(4.dp)); T("Read", size = fs, weight = FontWeight.Medium, color = t.soft)
             }
             "Checks" -> {
-                if (compact) Ico(Icons.read, t.ink.copy(alpha = 0.85f), 12.dp, 2.2f)
+                // In a chat you see one mark, the latest; the picker shows all three steps.
+                if (compact || real) Ico(Icons.read, t.ink.copy(alpha = 0.85f), if (compact) 12.dp else 15.dp, 2.2f)
                 else {
                     Ico(Icons.check, t.ink.copy(alpha = 0.32f), 15.dp, 2.2f); Spacer(Modifier.width(6.dp))
                     Ico(Icons.check, t.ink.copy(alpha = 0.85f), 15.dp, 2.2f); Spacer(Modifier.width(6.dp))
