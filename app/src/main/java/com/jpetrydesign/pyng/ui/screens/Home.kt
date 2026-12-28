@@ -589,8 +589,8 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                             val sc = 1f - 0.18f * k
                             scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                         })
-                        // "12 unread messages" or "You're all caught up" greets you, then tucks away after a few
-                        // seconds and the chats slide up into the space. Anything you need to act on stays.
+                        // What's unread lives in Today. With Today turned off, "12 unread messages" or "You're all caught up"
+                        // greets you here instead, then tucks away. Anything you need to act on always shows.
                         val status by repo.hub.connection.collectAsState()
                         var greet by remember { mutableStateOf(true) }
                         LaunchedEffect(Unit) { kotlinx.coroutines.delay(6500); greet = false }
@@ -601,7 +601,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                             }
                         }
                         androidx.compose.animation.AnimatedVisibility(
-                            greet || urgent,
+                            (greet && !todayOn(p)) || urgent,
                             enter = androidx.compose.animation.expandVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), expandFrom = Alignment.Top) + fadeIn(tween(220)),
                             exit = androidx.compose.animation.shrinkVertically(spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS), shrinkTowards = Alignment.Top) + fadeOut(tween(200)),
                         ) {

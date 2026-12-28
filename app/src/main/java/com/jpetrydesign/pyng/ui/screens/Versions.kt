@@ -36,6 +36,18 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9.9", "Dec 28, 2026",
+        added = listOf(
+            "What's unread now lives in Today, so Messages opens straight to your chats",
+        ),
+        fixed = listOf(
+            "Names under reactions are no longer cut off",
+            "Chat previews always show the whole conversation, status included",
+            "The Reactions preview shows a few people at a comfortable size, with your message above",
+            "Sheets no longer let the page's words show through",
+        ),
+    ),
+    Release(
         "0.9.9.8", "Dec 28, 2026",
         highlights = listOf(
             Highlight("Reply from Today", "Tap someone in Missed to see their last few messages and reply right there, or open the chat. Swipe them right to mark read, left to snooze them until later.", "icon", covers = listOf(0, 1)),
