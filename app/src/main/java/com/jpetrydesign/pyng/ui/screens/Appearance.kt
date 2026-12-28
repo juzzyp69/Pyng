@@ -254,7 +254,7 @@ private fun StylePreview() {
     val shape = RoundedCornerShape(22.dp)
     val mid = androidx.compose.ui.graphics.lerp(t.outTop, t.outBottom, 0.5f)
     Box(Modifier.fillMaxWidth().height(300.dp).clip(shape).background(t.bg)) {
-        // A photo runs under the header and the last bubble under the message box, so the glass has something to show.
+        // A photo runs under the header and another under the message box, so the glass has something to show.
         Column(
             Modifier.matchParentSize().glassSource(hz).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -264,8 +264,8 @@ private fun StylePreview() {
             Box(Modifier.clip(RoundedCornerShape(18.dp)).background(t.inBg).padding(horizontal = 13.dp, vertical = 8.dp)) { T("Back from the trip!!", size = 14.sp, color = t.inInk, maxLines = 1) }
             Spacer(Modifier.weight(1f))
             Box(Modifier.align(Alignment.End).clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(t.outTop, mid))).padding(horizontal = 13.dp, vertical = 8.dp)) { T("Ok these are so good", size = 14.sp, color = t.outInk, maxLines = 1) }
-            Box(Modifier.align(Alignment.End).clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(mid, t.outBottom))).padding(horizontal = 13.dp, vertical = 8.dp)) { T("How was the drive?", size = 14.sp, color = t.outInk, maxLines = 1) }
-            Spacer(Modifier.height(36.dp))
+            Box(Modifier.align(Alignment.End).size(150.dp, 64.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(t.outTop, mid, androidx.compose.ui.graphics.lerp(t.bg, t.outBottom, 0.6f)))))
+            Spacer(Modifier.height(20.dp))
         }
         androidx.compose.runtime.CompositionLocalProvider(com.jpetrydesign.pyng.ui.kit.LocalHaze provides hz) {
             Row(
