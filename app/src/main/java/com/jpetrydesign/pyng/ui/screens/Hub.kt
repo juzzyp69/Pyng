@@ -17,12 +17,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
@@ -115,6 +117,10 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 // ---------- who reached out: one person at a time ----------
+
+/** Today's list, so a card can move itself above the keyboard. */
+internal val LocalTodayList = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.foundation.lazy.LazyListState?> { null }
+
 
 /** Three dots that take turns hopping, in a small bubble. */
 @Composable
@@ -529,16 +535,28 @@ private fun Answer(r: Reacher, draft: String, onDraft: (String) -> Unit, nav: Na
     // Tapping Reply goes straight to typing. Tapping the message only opens it.
     LaunchedEffect(typeNow) { if (typeNow) { delay(140); runCatching { field.requestFocus() }; onTyping() } }
     // The keyboard rises over the bottom of the card, so the reply box slides up to sit right above it.
-    val bring = remember { BringIntoViewRequester() }
     var typing by remember { mutableStateOf(false) }
     val ime = WindowInsets.ime.getBottom(LocalDensity.current)
-    LaunchedEffect(typing, ime) { if (typing && ime > 0) { delay(50); bring.bringIntoView(); delay(300); bring.bringIntoView() } }
+    val view = LocalView.current
+    val list = LocalTodayList.current
+    val box = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val gap = with(LocalDensity.current) { 12.dp.toPx() }
+    LaunchedEffect(typing, ime) {
+        if (!typing || ime <= 0 || list == null) return@LaunchedEffect
+        // Once as the keyboard settles, and again after the card has finished opening.
+        for (wait in listOf(60L, 380L)) {
+            delay(wait)
+            val c = box[0]?.takeIf { it.isAttached } ?: continue
+            val over = c.localToWindow(Offset(0f, c.size.height.toFloat())).y + gap - (view.rootView.height - ime)
+            if (over > 1f) list.animateScrollBy(over)
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             if (!quiet && last != null) listOf("❤️", "😂").forEach { e -> Chip(e, chip) { onDone(null, last to e) } }
             (if (quiet) listOf("Hey, how have you been?", "Long time no talk 😄") else quickReplies(last?.text ?: c.preview)).forEach { q -> Chip(q, chip) { onDone(q, null) } }
         }
-        Row(Modifier.bringIntoViewRequester(bring).padding(horizontal = 10.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.onGloballyPositioned { box[0] = it }.padding(horizontal = 10.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(chip).press(0.9f) { nav.openChat(c.id) }, contentAlignment = Alignment.Center) { Ico(Icons.message, t.ink, 19.dp, 2f) }
             Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(chip).padding(horizontal = 17.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
                 if (draft.isEmpty()) T("Message ${faceName(c)}", size = 15.sp, color = t.soft, maxLines = 1)
