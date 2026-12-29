@@ -55,6 +55,7 @@ private val BODY: Path by lazy {
  */
 @Composable
 fun Buddy(width: Dp, asleep: Boolean = false, modifier: Modifier = Modifier) {
+    if ("buddy" in com.jpetrydesign.pyng.ui.kit.DebugFlags.off) { androidx.compose.foundation.layout.Box(modifier.width(width).aspectRatio(60f / 56f)); return }
     val t = LocalTok.current
     val motion = LocalMotion.current
     val top = lerp(Color.White, t.p, 0.10f); val low = lerp(Color.White, t.p, if (t.dark) 0.58f else 0.42f)

@@ -140,12 +140,13 @@ private val SEAS = mapOf(
 
 /** One soft line of swell across the water, [h] tall, slid sideways by [dx]. The strip repeats, so it never ends. */
 private fun DrawScope.swell(strip: ImageBitmap, y: Float, h: Float, dx: Float, a: Float, c: Color) {
+    if ("swell" in com.jpetrydesign.pyng.ui.kit.DebugFlags.off) return
     val x = ((dx % PW) + PW) % PW - PW
     withTransform({ translate(x, y - h / 2f); scale(1f, h / 48f, Offset.Zero) }) { pic(strip, 824, 48, a, c) }
 }
 
 private fun DrawScope.softSpot(x: Float, y: Float, rx: Float, ry: Float, c: Color, a: Float) {
-    if (a < 0.01f) return
+    if (a < 0.01f || "glints" in com.jpetrydesign.pyng.ui.kit.DebugFlags.off) return
     withTransform({ translate(x, y); scale(rx, ry, Offset.Zero) }) {
         drawRect(Brush.radialGradient(0f to c.copy(alpha = a), 0.45f to c.copy(alpha = a * 0.72f), 1f to c.copy(alpha = 0f), center = Offset.Zero, radius = 1f), Offset(-1f, -1f), Size(2f, 2f))
     }
@@ -153,7 +154,7 @@ private fun DrawScope.softSpot(x: Float, y: Float, rx: Float, ry: Float, c: Colo
 
 /** Light from above: a loose fan of soft rays that sways a degree or two and slowly brightens and fades. */
 private fun DrawScope.lightFrom(rays: ImageBitmap, s: Float, c: Color, a: Float) =
-    withTransform({ rotate(sin(s * 0.11f) * 1.7f, Offset(60f, -260f)); translate(-10f, 0f) }) {
+    if ("rays" in com.jpetrydesign.pyng.ui.kit.DebugFlags.off) Unit else withTransform({ rotate(sin(s * 0.11f) * 1.7f, Offset(60f, -260f)); translate(-10f, 0f) }) {
         pic(rays, 432, 960, a * (0.72f + 0.28f * sin(s * 0.37f)), c, BlendMode.Screen)
     }
 
@@ -286,7 +287,7 @@ fun Modifier.sceneFrost(f: SceneFrost, color: Color): Modifier = composed {
     var at by remember { mutableStateOf(Offset.Zero) }
     onGloballyPositioned { at = it.positionInRoot() }.drawBehind {
         val k = max(f.screen.width / PW, f.screen.height / PH)
-        withTransform({ translate((f.screen.width - PW * k) / 2f - at.x, f.screen.height - PH * k - at.y); scale(k * PW / f.img.width, k * PH / f.img.height, Offset.Zero) }) {
+        if ("frost" !in com.jpetrydesign.pyng.ui.kit.DebugFlags.off) withTransform({ translate((f.screen.width - PW * k) / 2f - at.x, f.screen.height - PH * k - at.y); scale(k * PW / f.img.width, k * PH / f.img.height, Offset.Zero) }) {
             drawImage(f.img, colorFilter = f.tint)
         }
         drawRect(veil(f.dark, -at.y, f.screen.height))
@@ -298,6 +299,7 @@ fun Modifier.sceneFrost(f: SceneFrost, color: Color): Modifier = composed {
 @Composable
 fun SceneBackground(scene: String, part: String, t: Tok, tint: Color?, move: Boolean, modifier: Modifier = Modifier, grain: Boolean = true) {
     val ctx = LocalContext.current
+    if ("scene" in com.jpetrydesign.pyng.ui.kit.DebugFlags.off) { Box(modifier.fillMaxSize().drawBehind { drawRect(sceneGround(part)) }); return }
     Box(modifier.fillMaxSize().clipToBounds()) {
         // When the part of the day changes, one picture melts into the next.
         Crossfade(scene to part, Modifier.washed(tint), animationSpec = tween(1400), label = "scene") { (sc, pt) ->
@@ -314,7 +316,7 @@ fun SceneBackground(scene: String, part: String, t: Tok, tint: Color?, move: Boo
         Canvas(Modifier.fillMaxSize()) {
             if (grain) {
                 drawRect(veil(t.dark, 0f, size.height))
-                drawRect(g)
+                if ("grain" !in com.jpetrydesign.pyng.ui.kit.DebugFlags.off) drawRect(g)
             }
         }
     }

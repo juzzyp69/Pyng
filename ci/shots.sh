@@ -70,6 +70,18 @@ cat ci-logs/voice.txt
 # A commit marked [voice] only needs this check.
 git log -1 --format=%s 2>/dev/null | grep -q "\[voice\]" && exit 0
 # 0.9.7.5 first: the color page, Appearance with Style open, the viewer dock and the editor.
+# Bisect: each shot turns one more piece on.
+WAIT=10 shot 000-b0-none --es start Today --es hour 18 --es mode Dark --es theme Blue --es dbg show,float,buddy,frost,grain,scene,swell,glints,rays
+WAIT=10 shot 000-b1-float --es start Today --es hour 18 --es mode Dark --es theme Blue --es dbg show,buddy,frost,grain,scene,swell,glints,rays
+WAIT=10 shot 000-b2-show --es start Today --es hour 18 --es mode Dark --es theme Blue --es dbg buddy,frost,grain,scene,swell,glints,rays
+WAIT=10 shot 000-b3-frost --es start Today --es hour 18 --es mode Dark --es theme Blue --es dbg buddy,grain,scene,swell,glints,rays
+WAIT=10 shot 000-b4-buddy --es start Today --es hour 18 --es mode Dark --es theme Blue --es dbg grain,scene,swell,glints,rays
+WAIT=10 shot 000-b5-scene --es start Today --es hour 18 --es mode Dark --es theme Blue --es dbg grain,swell,glints,rays
+WAIT=10 shot 000-b6-grain --es start Today --es hour 18 --es mode Dark --es theme Blue --es dbg swell,glints,rays
+WAIT=10 shot 000-b7-swell --es start Today --es hour 18 --es mode Dark --es theme Blue --es dbg glints,rays
+WAIT=10 shot 000-b8-glints --es start Today --es hour 18 --es mode Dark --es theme Blue --es dbg rays
+WAIT=10 shot 000-b9-rays --es start Today --es hour 18 --es mode Dark --es theme Blue
+# End bisect
 WAIT=8 shot 000-today-evening --es start Today --es hour 18 --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-morning --es start Today --es hour 7 --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-midday --es start Today --es hour 13 --es mode Dark --es theme Blue
