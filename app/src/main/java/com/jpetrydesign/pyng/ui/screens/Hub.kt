@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -307,7 +308,7 @@ private fun Deck(people: List<Reacher>, loop: Boolean, nav: Nav, on: Array<Strin
                         translationY = (drift?.value ?: 0f) * (if (p % 2 == 0) -4 else 4) * density
                         scaleX = size(a); scaleY = scaleX
                         alpha = (if (a <= 1f) 1f - 0.2f * a else 0.8f - (a - 1f) * 0.35f).coerceIn(0f, 1f) * ((reach - a) / 0.5f).coerceIn(0f, 1f)
-                    }.size(96.dp),
+                    }.requiredSize(136.dp).padding(20.dp),  // room for the badge: a see-through layer cuts off anything past its edge
                 ) {
                     Box(Modifier.shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.14f), spotColor = Color.Black.copy(alpha = 0.14f)).clip(CircleShape).press(0.94f) {
                         if (p == pager.currentPage) setOpen(!open) else if (kotlin.math.abs(far()) < reach) go(p)
