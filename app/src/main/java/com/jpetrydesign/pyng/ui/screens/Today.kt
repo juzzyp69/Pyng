@@ -325,7 +325,7 @@ fun TodayScreen(nav: Nav) {
         }
 
         CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null), LocalSceneFrost provides glass, LocalTok provides on) {
-            HomeDock(nav, onToday = true, showSwitch = true, bg = look.dock, ground = look.ground, modifier = Modifier.align(Alignment.BottomEnd))
+            HomeDock(nav, onToday = true, showSwitch = true, bg = if (look.frosted) look.dock else look.dock.copy(alpha = 0.94f), ground = look.ground, modifier = Modifier.align(Alignment.BottomEnd))
         }
 
         CardMenu(cardMenu, onRearrange = { settings = true }) { cardMenu = null }
@@ -636,7 +636,7 @@ private fun MissedSheet(open: Boolean, list: List<Missed>, nav: Nav, onSnooze: (
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 8.dp)) {
             val n = list.sumOf { it.count }
             T("$n new message" + if (n != 1) "s" else "", size = 24.sp, weight = FontWeight.Bold, letterSpacing = (-0.6).sp)
-            T("From ${list.size} " + (if (list.size == 1) "person" else "people"), size = 14.sp, color = t.soft)
+            T("From ${list.size} chat" + (if (list.size == 1) "" else "s"), size = 14.sp, color = t.soft)
             Spacer(Modifier.height(14.dp))
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 list.forEach { m ->

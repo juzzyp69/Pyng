@@ -442,7 +442,7 @@ fun StyleTiles(k: String, pickWall: () -> Unit) {
                         MotionMini(com.jpetrydesign.pyng.ui.kit.Mo.of(n), t)
                     }
                 } }
-                "reactStyle" -> { cols = 3; pvH = 84.dp; tiles = listOf("Faces" to "Big emoji, small photo", "Cards" to "Grouped by emoji", "Tabs" to "A list with tabs").map { (n, sub) ->
+                "reactStyle" -> { cols = 3; pvH = 84.dp; tiles = listOf("Faces" to "Big emoji", "Cards" to "Grouped by emoji", "Tabs" to "A list with tabs").map { (n, sub) ->
                     Tile(n, sub, p.opt("reactStyle").ifBlank { "Faces" } == n, { repo.prefs.setOpt("reactStyle", n) }) { ReactMini(n, t) }
                 } }
                 "statusStyle" -> { cols = 3; pvH = 72.dp; tiles = listOf("Icon and text" to "Check, then Read", "Face" to "Their photo", "Checks" to "Ticks only", "Text" to "Words only", "Off" to "Tap to see").map { (n, sub) ->
@@ -1029,7 +1029,7 @@ fun StatusSample(style: String, t: Tok, compact: Boolean = false, real: Boolean 
     val fs = if (compact) 9.sp else 11.5.sp
     Row(verticalAlignment = Alignment.CenterVertically) {
         when (style) {
-            "Off" -> T("Tap a message to see", size = fs, color = t.faint)
+            "Off" -> T("Tap a message to see", size = fs, color = t.faint, align = androidx.compose.ui.text.style.TextAlign.Center)
             "Face" -> {
                 Box(Modifier.size(if (compact) 10.dp else 15.dp).clip(CircleShape).background(t.p.copy(alpha = 0.45f)))
                 Spacer(Modifier.width(4.dp)); T("Read", size = fs, weight = FontWeight.Medium, color = t.soft)

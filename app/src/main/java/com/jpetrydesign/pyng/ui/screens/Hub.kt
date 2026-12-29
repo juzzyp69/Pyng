@@ -350,7 +350,7 @@ internal fun PhotoShow(list: List<SharedPhoto>, look: TodayLook, nav: Nav, modif
         Crossfade(cur, animationSpec = tween(if (motion) 900 else 150), label = "show") { s ->
             val path = pathOf(s)
             if (path.isNotEmpty()) AsyncImage(
-                coil.request.ImageRequest.Builder(ctx).data(File(path)).size(720).allowHardware(false).crossfade(false).build(), null, contentScale = ContentScale.Crop,
+                coil.request.ImageRequest.Builder(ctx).data(File(path)).size(1200).crossfade(false).build(), null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             ) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Ico(Icons.gallery, t.soft, 26.dp) }
         }
