@@ -36,7 +36,7 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
-        "0.9.9.10", "Dec 28, 2026",
+        "0.9.9.10", "Dec 29, 2026",
         highlights = listOf(
             Highlight("Slide through your messages", "One person at a time, big in the middle, with what they said filling the card. Swipe to the next, or reply, mark it read or dismiss it right there. Nothing is marked read until you do something with it.", "today", covers = listOf(0, 1)),
         ),
