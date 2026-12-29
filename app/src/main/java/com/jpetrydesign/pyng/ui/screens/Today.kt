@@ -211,7 +211,7 @@ fun TodayScreen(nav: Nav) {
     val code = remember(sig) { latestCode(repo, now) }
     val biz = remember(sig, p.markedUnread, p.muted, p.opt("todayDismissed")) { companyTexts(repo, now) }
     val asks = remember(sig, missed, p.opt("todayDismissed")) { waitingOn(repo, missed, now) }
-    val people = if (demo == "todayquiet") emptyList() else reachers(repo, missed, now)
+    val people = if (demo == "todayquiet") emptyList() else reachers(repo, missed, now).let { if (demo == "todaymany") it + getBackTo(repo, waitingOn(repo, missed, now), now) else it }
     // Nothing waiting: the same card suggests who to get back to.
     val back = remember(sig, people.isEmpty(), asks, p.opt("todayDismissed")) { if (people.isEmpty()) getBackTo(repo, if (cardShown(p, "waiting")) asks else emptyList(), now) else emptyList() }
     // The next big day has its own countdown, so Coming up doesn't repeat it.
@@ -295,7 +295,7 @@ fun TodayScreen(nav: Nav) {
                     item(id) {
                         val m = Modifier.animateItem().enterOnce("today:$id", i)
                         when (id) {
-                            "missed" -> ReachCard(people, back, look, nav, m.then(hold(id)), companies = biz.any { it.new } && demo != "todayquiet", startOpen = demo == "todayperson", startAt = if (demo == "todaysecond") 1 else 0) { missedOpen = true }
+                            "missed" -> ReachCard(people, back, look, nav, m.then(hold(id)), companies = biz.any { it.new } && demo != "todayquiet", startOpen = demo == "todayperson", startAt = if (demo == "todaysecond") 1 else if (demo == "todaymany") 7 else 0) { missedOpen = true }
                             "tiles" -> Tiles(m, if ("shared" in tileIds) shared else emptyList(), code.takeIf { "code" in tileIds }, count, look, nav, ::hold, onPhotos = { sharedOpen = true }) { comingOpen = true }
                             "coming" -> ComingCard(rest, look, nav, m.then(hold(id))) { comingOpen = true }
                             "companies" -> CompaniesCard(biz, look, m.then(hold(id))) { bizOpen = it }
@@ -746,7 +746,7 @@ private fun SharedSheet(open: Boolean, list: List<SharedPhoto>, nav: Nav, onClos
 // ---------- the bottom bar ----------
 
 /** One step off the page: lighter on dark, darker on light, so the bubble stands out even on a plain background. */
-private fun dockTint(t: Tok): Color = lerp(t.bg, t.ink, if (t.dark) 0.17f else 0.09f)
+private fun dockTint(t: Tok): Color = lerp(t.bg, lerp(t.ink, t.p, 0.4f), if (t.dark) 0.27f else 0.1f)
 
 /**
  * Bottom right: one frosted bubble holding the switch (a house on Today goes to Chats, a star on Chats goes
@@ -761,13 +761,16 @@ fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, ground
     fun fromBtn(c: androidx.compose.ui.layout.LayoutCoordinates?) = c?.takeIf { it.isAttached }?.boundsInRoot()?.let { com.jpetrydesign.pyng.ui.Morph(it, it.width / 2) }
     val pill = RoundedCornerShape(30.dp)
     // The + is your button color as frosted glass. Its icon switches to plain ink if the lighter tint stops it from standing out.
-    val plus = t.plusFlat.copy(alpha = if (t.solid) 1f else 0.7f)
+    // With nothing to blur with (a plain color behind Today), both stay solid, or shapes would show right through.
+    val blurs = !t.solid && (LocalSceneFrost.current != null || LocalHaze.current != null)
+    val plus = t.plusFlat.copy(alpha = if (blurs) 0.7f else 1f)
+    val bar = if (bg == null || blurs) bg else bg.copy(alpha = 1f)
     val seen = plus.compositeOver(ground ?: t.bg)
     fun gap(a: Color, b: Color): Float { val x = a.luminance() + 0.05f; val y = b.luminance() + 0.05f; return maxOf(x, y) / minOf(x, y) }
     val plusInk = if (gap(t.plusInk, seen) >= 3.6f) t.plusInk else listOf(t.plusInk, Color.White, Color(0xFF12151F)).maxBy { gap(it, seen) }
     Row(modifier.navigationBarsPadding().padding(end = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.height(60.dp).then(if (bg != null) Modifier.todayFrost(pill, bg, ground ?: bg) else Modifier.glassRim(pill).tintFrost(pill, dockTint(t), if (t.dark) 0.82f else 0.8f))
+            Modifier.height(60.dp).then(if (bar != null) Modifier.todayFrost(pill, bar, ground ?: bar) else Modifier.glassRim(pill).tintFrost(pill, dockTint(t), if (t.dark) 0.82f else 0.8f))
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

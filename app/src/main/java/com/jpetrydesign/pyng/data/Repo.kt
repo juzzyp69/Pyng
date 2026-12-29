@@ -1425,7 +1425,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
             conv("c14", "Chase Kim", listOf(person("p14", "Chase Kim", "(303) 555-0137")), "So when are we playing Smash?", 400),
             conv("c15", "Peyton Ellis", listOf(person("p15", "Peyton Ellis", "(303) 555-0148")), "Talk soon!", 13000),
             conv("c16", "Rachel Dunn", listOf(person("p16", "Rachel Dunn", "(720) 555-0121")), "That was so fun", 21000),
-            conv("c17", "Josh Park", listOf(person("p17", "Josh Park", "(720) 555-0109")), "Haha ok deal", 43000),
+            conv("c17", "Josh Park", listOf(person("p17", "Josh Park", "(720) 555-0109")), "https://www.tiktok.com/t/ZTe4pYng1/", 43000),
             conv("c10", "Chris Novak", listOf(person("p9", "Chris Novak", "(720) 555-0156")), "Haha that is perfect", 3000, status = "archived"),
         )
         list.forEach { convs[it.id] = it }

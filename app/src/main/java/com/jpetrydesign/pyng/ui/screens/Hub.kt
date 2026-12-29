@@ -239,7 +239,7 @@ private fun Carousel(now: List<Reacher>, title: String, nav: Nav, startOpen: Boo
     LaunchedEffect(pager.targetPage, many) { if (many) faces.animateScrollTo((slotPx * (pager.targetPage + 0.5f) - faces.viewportSize / 2f).toInt().coerceAtLeast(0)) }
 
     Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 16.dp)) {
-        Box(Modifier.padding(start = 18.dp, end = 12.dp)) { CardLabel(title, if (open) "Close" else if (onAll != null) "See all" else null) { if (open) { open = false; focus.clearFocus() } else onAll?.invoke() } }
+        Box(Modifier.padding(start = 16.dp, end = 10.dp)) { CardLabel(title, if (open) "Close" else if (onAll != null) "See all" else null) { if (open) { open = false; focus.clearFocus() } else onAll?.invoke() } }
         Spacer(Modifier.height(16.dp))
         // ---- faces ----
         val base = when (people.size) { 1 -> 92; 2 -> 84; 3 -> 78; 4 -> 66; else -> 58 }
