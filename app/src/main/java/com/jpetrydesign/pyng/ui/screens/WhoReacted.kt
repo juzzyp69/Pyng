@@ -121,7 +121,7 @@ fun WhoReacted(list: List<Reactor>, style: String, fit: MenuFit, t: Tok, onRemov
     if (filter.isNotEmpty() && filter !in kinds) filter = ""
     val total = list.size
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(popGlass(t)).border(1.dp, t.edgeLine, RoundedCornerShape(22.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(popGlass(t))
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
             .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -144,7 +144,7 @@ fun WhoReacted(list: List<Reactor>, style: String, fit: MenuFit, t: Tok, onRemov
                 val rowH = with(androidx.compose.ui.platform.LocalDensity.current) { fit.li + fit.label.toDp() * 1.4f + 11.dp }
                 Scroller(maxH = if (kinds.size <= fit.rows && kinds.values.all { it.size <= 4 }) Dp.Infinity else rowH * fit.rows + 6.dp * (fit.rows - 1), t = t) {
                     kinds.entries.forEachIndexed { i, (e, ps) ->
-                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(t.edgeLine))
+                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(t.hair))
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             T(e, size = (fit.em.value * 0.8f).sp, modifier = Modifier.width(32.dp), align = TextAlign.Center)
                             Spacer(Modifier.width(8.dp))
@@ -239,6 +239,8 @@ fun RemoveX(t: Tok, modifier: Modifier, onClick: () -> Unit) {
 /** A column that stops growing at [maxH] and scrolls, fading at the edges with a slim bar when there's more. */
 @Composable
 fun Scroller(maxH: Dp, t: Tok, content: @Composable () -> Unit) {
+    // No limit means everything fits: a plain column, which can also be measured with no height set (previews do that).
+    if (maxH == Dp.Infinity) { Column(Modifier.fillMaxWidth().padding(end = 8.dp)) { content() }; return }
     val s = rememberScrollState()
     Box {
         Column(Modifier.fillMaxWidth().heightIn(max = maxH).fadeEdges(s).verticalScroll(s).padding(end = 8.dp)) { content() }

@@ -2,6 +2,7 @@
 
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.litEdge
 import com.jpetrydesign.pyng.ui.kit.Springs
 
 import android.Manifest
@@ -318,7 +319,7 @@ fun Composer(
                         Box(
                             Modifier.budIn(i).height(36.dp).edge(RoundedCornerShape(18.dp), elevation = 3.dp).frost(RoundedCornerShape(18.dp), t.glassStrong, 14.dp)
                                 .background(chipFill, RoundedCornerShape(18.dp))
-                                .border(1.dp, t.edgeLine, RoundedCornerShape(18.dp))
+                                .litEdge(RoundedCornerShape(18.dp))
                                 .press(0.94f) { onSend(r) }.padding(horizontal = 15.dp),
                             contentAlignment = Alignment.Center,
                         ) { T(r, size = 13.5.sp, weight = FontWeight.Medium) }

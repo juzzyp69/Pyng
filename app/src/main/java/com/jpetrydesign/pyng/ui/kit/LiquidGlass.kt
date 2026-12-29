@@ -237,28 +237,3 @@ fun Modifier.liquidShine(shape: Shape): Modifier = if ("shine" in DebugFlags.off
         }
     }
 })
-
-/**
- * Frost's edge: frosted glass catching a little light, kept simple. A faint sheen falls from the top
- * left under the content, and a hairline is brighter along the top than the bottom. Bars along the top
- * or bottom of the screen only show the edge facing the content.
- */
-@androidx.compose.runtime.Composable
-fun Modifier.frostShine(shape: Shape): Modifier = if ("shine" in DebugFlags.off) this else this.then(Modifier.run {
-    val t = LocalTok.current
-    val sheen = Color.White.copy(alpha = if (t.dark) 0.05f else 0.22f)
-    val top = Color.White.copy(alpha = if (t.dark) 0.13f else 0.7f)
-    val bottom = Color.White.copy(alpha = if (t.dark) 0.03f else 0.25f)
-    this.drawWithContent {
-        val (r, topBar, bottomBar) = edges(shape)
-        val path = outlinePath(shape.createOutline(size, layoutDirection, this))
-        if (!topBar && !bottomBar) drawPath(path, Brush.linearGradient(0f to sheen, 0.55f to Color.Transparent, start = Offset.Zero, end = Offset(size.width * 0.7f, size.height)))
-        drawContent()
-        val line = 1.dp.toPx()
-        when {
-            topBar -> clipRect(top = size.height - r - line * 2) { clipPath(path) { drawPath(path, bottom.copy(alpha = (bottom.alpha * 2f).coerceAtMost(1f)), style = Stroke(line * 2)) } }
-            bottomBar -> clipRect(bottom = r + line * 2) { clipPath(path) { drawPath(path, top, style = Stroke(line * 2)) } }
-            else -> clipPath(path) { drawPath(path, Brush.verticalGradient(listOf(top, bottom)), style = Stroke(line * 2)) }
-        }
-    }
-})

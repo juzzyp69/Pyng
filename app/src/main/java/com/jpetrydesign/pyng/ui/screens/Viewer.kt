@@ -483,13 +483,12 @@ private fun DockAction(label: String, icon: String, emoji: String? = null, onCli
     }
 }
 
-/** The viewer's frosted glass: the photo behind blurred and darkened, with a fine bright edge. */
+/** The viewer's frosted glass: the photo behind blurred and darkened, no edge. */
 @OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
 internal fun Modifier.vFrost(hz: dev.chrisbanes.haze.HazeState, shape: androidx.compose.ui.graphics.Shape): Modifier =
     this.hazeEffect(hz, dev.chrisbanes.haze.HazeStyle(backgroundColor = VBg, tint = dev.chrisbanes.haze.HazeTint(Color(0x611E2028)), blurRadius = 28.dp, noiseFactor = 0f)) {
         inputScale = dev.chrisbanes.haze.HazeInputScale.Auto
     }
-        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.08f))), shape)
 
 private fun viewerTime(ts: Long): String {
     if (ts <= 0) return ""
@@ -567,7 +566,6 @@ private fun Thumbs(list: List<Pair<Msg, MediaRef>>, current: Int, onPick: (Int) 
                 Modifier.size(46.dp).graphicsLayer { scaleX = sc; scaleY = sc; alpha = if (on) 1f else 0.88f }
                     .then(if (on) Modifier.shadow(6.dp, shape).border(2.5.dp, VInk, shape) else Modifier)
                     .clip(shape).background(VGlass)
-                    .then(if (on) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), shape))
                     .clickable { onPick(i) },
                 contentAlignment = Alignment.Center,
             ) {

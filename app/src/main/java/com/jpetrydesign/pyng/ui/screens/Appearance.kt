@@ -852,7 +852,7 @@ fun ChatStylePreview(compact: Boolean) {
     Box(Modifier.fillMaxSize()) {
         if (!compact) Wallpaper(p.defWall, t)
         // With the photos when there's room, without them when there isn't, so the last message and its status always show.
-        FitFirst(Modifier.fillMaxSize().padding(pad), (if (compact) listOf(false) else listOf(true, false)).map { photos ->
+        FitFirst(Modifier.fillMaxSize().padding(pad), (if (compact) listOf(0f) else listOf(1.05f, 0.72f, 0f)).map { photos ->
             @Composable {
                 val gap = if (compact) 3.dp else 5.dp
                 @Composable fun out(m: Modifier, i: Int, txt: String, prev: Boolean, next: Boolean) =
@@ -863,7 +863,7 @@ fun ChatStylePreview(compact: Boolean) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.fillMaxWidth().padding(bottom = gap), verticalArrangement = Arrangement.spacedBy(gap)) {
                         out(Modifier.align(Alignment.End), 0, "Back from the trip!!", false, false)
-                        if (photos) { PhotoGroupMini("Stack", t, 1.05f); Spacer(Modifier.height(1.dp)) }
+                        if (photos > 0f) { PhotoGroupMini("Stack", t, photos); Spacer(Modifier.height(1.dp)) }
                         Box(Modifier.clip(bubbleShape(false, false, false, big * (if (compact) 0.7f else 1f), small)).background(t.inBg).padding(horizontal = if (compact) 9.dp else 13.dp, vertical = if (compact) 5.dp else 8.dp)) {
                             T("Ok these are so good", size = fs.sp, color = t.inInk, maxLines = 1)
                         }

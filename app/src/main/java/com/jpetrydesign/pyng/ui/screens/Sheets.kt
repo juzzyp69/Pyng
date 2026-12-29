@@ -1,5 +1,6 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.litEdge
 import com.jpetrydesign.pyng.ui.kit.Springs
 
 import android.content.Intent
@@ -205,7 +206,7 @@ fun MessageMenu(
             if (canReact) {
                 Row(
                     Modifier.clip(RoundedCornerShape(32.dp)).background(glass)
-                        .border(1.dp, t.edgeLine, RoundedCornerShape(32.dp)).then(swallow).padding(4.dp),
+                        .litEdge(RoundedCornerShape(32.dp)).then(swallow).padding(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     p.quickReacts.forEachIndexed { i, e ->
@@ -313,7 +314,7 @@ fun MessageMenu(
             val shape = RoundedCornerShape(if (f.strip) 22.dp else 22.dp)
             Column(
                 (if (f.strip) Modifier.fillMaxWidth() else Modifier.width(220.dp)).clip(shape).background(glass)
-                    .border(1.dp, t.edgeLine, shape).then(swallow),
+                    .litEdge(shape).then(swallow),
             ) {
                 if (f.strip) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp)) {

@@ -1,5 +1,6 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.litEdge
 import com.jpetrydesign.pyng.ui.kit.Springs
 import com.jpetrydesign.pyng.ui.kit.introFade
 
@@ -1078,7 +1079,7 @@ private fun UnknownBanner(t: Tok, c: Conv?, onDismiss: () -> Unit, onAdd: () -> 
     val shape = RoundedCornerShape(26.dp)
     Row(
         Modifier.padding(horizontal = 4.dp).padding(bottom = 6.dp).fillMaxWidth().budIn(0).clip(shape).background(t.glassStrong)
-            .border(1.dp, t.edgeLine, shape).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            .litEdge(shape).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(30.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) { Ico(Icons.shield, t.p, 16.dp, 2f) }

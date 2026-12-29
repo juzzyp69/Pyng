@@ -225,10 +225,9 @@ fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = this
             .liquidLens(hz, shape, light.copy(alpha = light.alpha * 0.7f), blur * 0.07f * gb)
             .liquidShine(shape)
     } else if (hz != null && !t.solid) {
-        // Frost: mostly blur with a lighter tint, so what's behind shows through softly, and a slight reflection.
+        // Frost: just blur and a light tint, so what's behind shows through softly. No lit edge and no sheen.
         // A lighter tint than before (it used to be nearly opaque), so the blur behind actually reads as frosted glass.
         this.clip(shape).hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(tint.copy(alpha = (tint.alpha * 0.72f * gs).coerceAtMost(0.8f))), blurRadius = blur * 1.6f * gb, noiseFactor = 0f)) { inputScale = HazeInputScale.Auto }
-            .frostShine(shape)
     } else if (!t.solid && LocalGlass.current) {
         this.clip(shape).background(tint.copy(alpha = tint.alpha * 0.7f)).liquidShine(shape)
     } else {
@@ -238,7 +237,7 @@ fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = this
 
 /**
  * A card, panel or tile, drawn in the glass look you picked: Liquid Glass is clear with a lit rim;
- * Frost is soft and blurred with a slight reflection; Solid is plain.
+ * Frost is soft and blurred with no edge; Solid is plain.
  */
 @androidx.compose.runtime.Composable
 fun Modifier.pane(shape: Shape): Modifier = this.then(Modifier.run {
@@ -253,17 +252,23 @@ fun Modifier.pane(shape: Shape): Modifier = this.then(Modifier.run {
     }
 })
 
-/** The soft floating shadow plus the bright inner edge used on glass controls. */
+/** A very light floating shadow for a touch of depth. Only Liquid Glass adds a bright edge. */
 @androidx.compose.runtime.Composable
 fun Modifier.edge(shape: Shape, primary: Boolean = false, elevation: Dp = 12.dp): Modifier = this.then(Modifier.run {
     val t = LocalTok.current
     this
-        .shadow(elevation, shape, clip = false, ambientColor = if (primary) t.shadowP else t.shadow, spotColor = if (primary) t.shadowP else t.shadow)
-        .border(1.dp, if (primary) Color.White.copy(alpha = if (t.dark) 0.14f else 0.35f) else t.edgeLine, shape)
+        .shadow(minOf(elevation, 8.dp), shape, clip = false, ambientColor = if (primary) t.shadowP else t.shadow, spotColor = if (primary) t.shadowP else t.shadow)
+        .then(if (LocalGlass.current && !t.solid) Modifier.border(1.dp, if (primary) Color.White.copy(alpha = if (t.dark) 0.14f else 0.35f) else t.edgeLine, shape) else Modifier)
+})
+
+/** The hairline of light around a floating card, for Liquid Glass only. */
+@androidx.compose.runtime.Composable
+fun Modifier.litEdge(shape: Shape): Modifier = this.then(Modifier.run {
+    if (LocalGlass.current && !LocalTok.current.solid) this.border(1.dp, LocalTok.current.edgeLine, shape) else this
 })
 
 @androidx.compose.runtime.Composable
-fun Modifier.cardEdge(shape: Shape): Modifier = this.then(Modifier.run { this.border(1.dp, LocalTok.current.cardEdge, shape) })
+fun Modifier.cardEdge(shape: Shape): Modifier = this.then(Modifier.run { if (LocalGlass.current && !LocalTok.current.solid) this.border(1.dp, LocalTok.current.cardEdge, shape) else this })
 
 /** Gentle shrink while pressed, springing back on release. */
 @androidx.compose.runtime.Composable

@@ -45,6 +45,7 @@ val RELEASES = listOf(
             "Chat previews always show the whole conversation, status included",
             "The Reactions preview shows a few people at a comfortable size, with your message above",
             "Sheets no longer let the page's words show through",
+            "Frosted pieces have no light edges or outlines anymore, just the blur and a very light shadow",
         ),
     ),
     Release(

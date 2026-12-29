@@ -1058,14 +1058,11 @@ class DragHolder {
     var onDrop: () -> Unit = {}
 }
 
-/** A thin bright edge and a soft, light shadow: reads as glass rather than a solid disc. */
+/** A very light shadow under a floating control. Liquid Glass lights its own edge; Frost and Solid have none. */
 @androidx.compose.runtime.Composable
 internal fun Modifier.glassRim(shape: androidx.compose.ui.graphics.Shape): Modifier = this.then(Modifier.run {
     val t = LocalTok.current
-    // Liquid Glass and Frost light their own edge.
-    if (!t.solid) return@run this.shadow(3.dp, shape, clip = false, ambientColor = t.shadow, spotColor = t.shadow)
     this.shadow(3.dp, shape, clip = false, ambientColor = t.shadow, spotColor = t.shadow)
-        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = if (t.dark) 0.28f else 0.75f), Color.White.copy(alpha = if (t.dark) 0.06f else 0.2f))), shape)
 })
 
 private class PinCtl(
@@ -1965,7 +1962,6 @@ private fun ProfileCard(anchor: androidx.compose.ui.geometry.Rect, nav: Nav, tra
                     }
                     .shadow(18.dp, shape, ambientColor = t.shadow, spotColor = t.shadow)
                     .frost(shape, if (t.solid) t.sheet else t.sheet.copy(alpha = if (t.dark) 0.46f else 0.56f), 32.dp)
-                    .then(if (com.jpetrydesign.pyng.ui.kit.LocalGlass.current || t.solid) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = if (t.dark) 0.08f else 0.6f), shape))
                     .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { }
                     .padding(vertical = 6.dp),
             ) {

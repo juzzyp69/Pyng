@@ -1,5 +1,6 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.litEdge
 import com.jpetrydesign.pyng.ui.kit.Springs
 
 import android.media.MediaMetadataRetriever
@@ -365,7 +366,7 @@ private fun ReactionPill(text: String, t: Tok, modifier: Modifier, onClick: (() 
         modifier.graphicsLayer { scaleX = k.value; scaleY = k.value }
             .shadow(4.dp, RoundedCornerShape(13.dp), clip = false, ambientColor = t.shadow, spotColor = t.shadow)
             .height(26.dp).widthIn(min = 26.dp).clip(RoundedCornerShape(13.dp)).background(if (t.dark) Color(0xFF2A2D36) else Color.White)
-            .border(1.dp, t.edgeLine, RoundedCornerShape(13.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 6.dp),
+            .litEdge(RoundedCornerShape(13.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) { T(text, size = 12.5.sp, color = t.ink, maxLines = 1) }
 }

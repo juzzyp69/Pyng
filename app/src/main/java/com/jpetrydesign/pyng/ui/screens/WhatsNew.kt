@@ -1,5 +1,6 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import com.jpetrydesign.pyng.ui.kit.litEdge
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.draw.drawBehind
@@ -166,7 +167,7 @@ private fun HeroCard(h: Highlight, t: Tok, modifier: Modifier) {
         Row(
             modifier.fillMaxSize().clip(shape)
                 .background(Brush.verticalGradient(listOf(t.p.copy(alpha = if (t.dark) 0.26f else 0.16f), t.surface)))
-                .border(1.dp, t.edgeLine, shape).padding(18.dp),
+                .litEdge(shape).padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(52.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) { Ico(Icons.spark, t.p, 24.dp, 1.9f) }
@@ -181,7 +182,7 @@ private fun HeroCard(h: Highlight, t: Tok, modifier: Modifier) {
     Column(
         modifier.fillMaxSize().clip(shape)
             .background(Brush.verticalGradient(listOf(t.p.copy(alpha = if (t.dark) 0.26f else 0.16f), t.surface)))
-            .border(1.dp, t.edgeLine, shape),
+            .litEdge(shape),
     ) {
         Box(
             Modifier.fillMaxWidth().weight(1f).padding(10.dp).clip(RoundedCornerShape(20.dp))
@@ -322,7 +323,7 @@ private fun GroupNameArt(t: Tok) {
     LaunchedEffect(Unit) { while (true) { delay(2200); i = (i + 1) % names.size } }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(t.sheet).border(1.dp, t.edgeLine, RoundedCornerShape(26.dp)).padding(10.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(t.sheet).litEdge(RoundedCornerShape(26.dp)).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Three faces, overlapped like a group photo.
