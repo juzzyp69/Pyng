@@ -18,6 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.ColorMatrix
@@ -98,6 +103,12 @@ private fun still(scene: String, part: String): Int = when (scene) {
     "Mountain" -> when (part) { "Morning" -> R.drawable.scene_mountain_morning; "Midday" -> R.drawable.scene_mountain_midday; "Evening" -> R.drawable.scene_mountain_evening; else -> R.drawable.scene_mountain_night }
     "City" -> when (part) { "Morning" -> R.drawable.scene_city_morning; "Midday" -> R.drawable.scene_city_midday; "Evening" -> R.drawable.scene_city_evening; else -> R.drawable.scene_city_night }
     else -> when (part) { "Morning" -> R.drawable.scene_ocean_morning; "Midday" -> R.drawable.scene_ocean_midday; "Evening" -> R.drawable.scene_ocean_evening; else -> R.drawable.scene_ocean_night }
+}
+
+private fun frosted(scene: String, part: String): Int = when (scene) {
+    "Mountain" -> when (part) { "Morning" -> R.drawable.scene_mountain_morning_frost; "Midday" -> R.drawable.scene_mountain_midday_frost; "Evening" -> R.drawable.scene_mountain_evening_frost; else -> R.drawable.scene_mountain_night_frost }
+    "City" -> when (part) { "Morning" -> R.drawable.scene_city_morning_frost; "Midday" -> R.drawable.scene_city_midday_frost; "Evening" -> R.drawable.scene_city_evening_frost; else -> R.drawable.scene_city_night_frost }
+    else -> when (part) { "Morning" -> R.drawable.scene_ocean_morning_frost; "Midday" -> R.drawable.scene_ocean_midday_frost; "Evening" -> R.drawable.scene_ocean_evening_frost; else -> R.drawable.scene_ocean_night_frost }
 }
 
 /** Every picture is drawn on a 412 × 915 page that fills the screen's width and rests on its bottom edge. */
@@ -230,18 +241,56 @@ private fun slowClock(run: Boolean): State<Float> {
     return sec
 }
 
-/** Washes everything drawn inside with one color: each spot keeps how light it was and takes the color's hue. */
-private fun Modifier.washed(c: Color?): Modifier {
-    if (c == null) return this
+/** A filter that washes a picture with one color: each spot keeps how light it was and takes the color's hue. */
+private fun washFilter(c: Color): ColorFilter {
     val lum = 0.3f * c.red + 0.59f * c.green + 0.11f * c.blue
     val k = 0.86f; val o = 1f - k
     fun row(self: Int, v: Float) = floatArrayOf(0.3f * k + (if (self == 0) o else 0f), 0.59f * k + (if (self == 1) o else 0f), 0.11f * k + (if (self == 2) o else 0f), 0f, (v - lum) * k * 255f)
-    val m = ColorMatrix(row(0, c.red) + row(1, c.green) + row(2, c.blue) + floatArrayOf(0f, 0f, 0f, 1f, 0f))
-    val paint = Paint().apply { colorFilter = ColorFilter.colorMatrix(m) }
+    return ColorFilter.colorMatrix(ColorMatrix(row(0, c.red) + row(1, c.green) + row(2, c.blue) + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
+}
+
+private fun Modifier.washed(c: Color?): Modifier {
+    if (c == null) return this
+    val paint = Paint().apply { colorFilter = washFilter(c) }
     return drawWithContent {
         drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), paint) }
         drawContent()
         drawIntoCanvas { it.restore() }
+    }
+}
+
+/** The light veil over a scene that keeps words readable: a little shade in dark mode, a milky wash in light mode. */
+private fun veil(dark: Boolean, top: Float, height: Float): Brush {
+    val c = if (dark) Color(0xFF0A0A1C) else Color.White
+    val a = if (dark) listOf(0.26f, 0.12f, 0.10f) else listOf(0.58f, 0.42f, 0.34f)
+    return Brush.verticalGradient(0f to c.copy(alpha = a[0]), 0.45f to c.copy(alpha = a[1]), 1f to c.copy(alpha = a[2]), startY = top, endY = top + height)
+}
+
+/**
+ * The frosted glass of Today's cards. The scenes are soft to begin with, so instead of blurring the live
+ * screen behind every card many times a second, each card shows its own spot of an already-blurred copy.
+ * It looks the same and costs next to nothing.
+ */
+class SceneFrost(val img: ImageBitmap, val tint: ColorFilter?, val dark: Boolean, val screen: Size)
+
+val LocalSceneFrost = androidx.compose.runtime.staticCompositionLocalOf<SceneFrost?> { null }
+
+@Composable
+fun rememberSceneFrost(scene: String, part: String, t: Tok, tint: Color?, screen: Size): SceneFrost {
+    val ctx = LocalContext.current
+    return remember(scene, part, t.dark, tint, screen) { SceneFrost(SceneArt.get(ctx, frosted(scene, part)), tint?.let { washFilter(it) }, t.dark, screen) }
+}
+
+/** Fills with the blurred scene exactly as it lies behind this spot on the screen, then [color] over it. */
+fun Modifier.sceneFrost(f: SceneFrost, color: Color): Modifier = composed {
+    var at by remember { mutableStateOf(Offset.Zero) }
+    onGloballyPositioned { at = it.positionInRoot() }.drawBehind {
+        val k = max(f.screen.width / PW, f.screen.height / PH)
+        withTransform({ translate((f.screen.width - PW * k) / 2f - at.x, f.screen.height - PH * k - at.y); scale(k * PW / f.img.width, k * PH / f.img.height, Offset.Zero) }) {
+            drawImage(f.img, colorFilter = f.tint)
+        }
+        drawRect(veil(f.dark, -at.y, f.screen.height))
+        drawRect(color)
     }
 }
 
@@ -263,10 +312,8 @@ fun SceneBackground(scene: String, part: String, t: Tok, tint: Color?, move: Boo
         }
         val g = rememberGrain(androidx.compose.ui.platform.LocalDensity.current.density)
         Canvas(Modifier.fillMaxSize()) {
-            // A light veil keeps words readable: a little shade in dark mode, a milky wash in light mode.
             if (grain) {
-                if (t.dark) drawRect(Brush.verticalGradient(0f to Color(0xFF0A0A1C).copy(alpha = 0.26f), 0.45f to Color(0xFF0A0A1C).copy(alpha = 0.12f), 1f to Color(0xFF0A0A1C).copy(alpha = 0.10f)))
-                else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.58f), 0.45f to Color.White.copy(alpha = 0.42f), 1f to Color.White.copy(alpha = 0.34f)))
+                drawRect(veil(t.dark, 0f, size.height))
                 drawRect(g)
             }
         }

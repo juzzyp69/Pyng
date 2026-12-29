@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -149,6 +150,7 @@ private fun todayLook(t: Tok, mode: String, p: AppPrefs, part: String): TodayLoo
 @OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
 @Composable
 internal fun Modifier.todayFrost(shape: androidx.compose.ui.graphics.Shape, tint: Color, ground: Color): Modifier {
+    LocalSceneFrost.current?.let { return this.shadow(5.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.10f)).clip(shape).sceneFrost(it, tint) }
     val hz = LocalHaze.current ?: return this.clip(shape).background(tint)
     return this.shadow(5.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.10f)).clip(shape)
         .hazeEffect(state = hz, style = dev.chrisbanes.haze.HazeStyle(backgroundColor = ground, tint = dev.chrisbanes.haze.HazeTint(tint), blurRadius = 30.dp, noiseFactor = 0f)) { inputScale = dev.chrisbanes.haze.HazeInputScale.Auto }
@@ -184,6 +186,8 @@ fun TodayScreen(nav: Nav) {
     // Over a scene or photo, words are plain white (or your dark ink in light mode) so they read on any color.
     val on = if (t.dark && look.frosted) t.copy(ink = Color.White, soft = Color.White.copy(alpha = 0.76f), faint = Color.White.copy(alpha = 0.55f)) else if (look.frosted) t.copy(soft = t.ink.copy(alpha = 0.66f)) else t
     val haze = remember { HazeState() }
+    var full by remember { mutableStateOf(with(ctx.resources.displayMetrics) { androidx.compose.ui.geometry.Size(widthPixels.toFloat(), heightPixels.toFloat()) }) }
+    val glass = if (look.scene) rememberSceneFrost(mode, part, t, sceneTint(p, t), full) else null
     // Screenshots can open the sheets (sample data only); read before Home clears it.
     val demo = remember { repo.demoOpen }
     var missedOpen by remember { mutableStateOf(demo == "todaymissed") }
@@ -228,7 +232,7 @@ fun TodayScreen(nav: Nav) {
             .graphicsLayer { translationX = swipe.value * 0.35f; alpha = 1f - (-swipe.value / size.width).coerceIn(0f, 0.4f) },
     ) {
         // The background: your photo (softened if you like), or the moving color.
-        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+        Box(Modifier.fillMaxSize().onSizeChanged { full = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }.then(if (look.photo) Modifier.hazeSource(haze) else Modifier)) {
             if (look.photo) {
                 val soft = p.on("todaySoften")
                 AsyncImage(
@@ -243,7 +247,7 @@ fun TodayScreen(nav: Nav) {
         // A soft wash behind the greeting, so it reads even when a bright patch drifts under it.
         if (!look.scene) Box(Modifier.fillMaxWidth().height(260.dp).background(Brush.verticalGradient(listOf(look.ground.copy(alpha = if (t.dark) 0.62f else 0.55f), look.ground.copy(alpha = 0f)))))
 
-        CompositionLocalProvider(LocalHaze provides (if (look.frosted) haze else null), LocalTok provides on) {
+        CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null), LocalSceneFrost provides glass, LocalTok provides on) {
             // On a wide (unfolded) screen the cards keep a comfortable width in the middle.
             val side = maxOf(12.dp, (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 640.dp) / 2)
             LazyColumn(
@@ -306,7 +310,7 @@ fun TodayScreen(nav: Nav) {
         // The slim bar, matching Messages.
         AnimatedVisibility(collapsed, enter = fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(220)) { -it / 3 }, exit = fadeOut(tween(140))) {
             val shape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
-            CompositionLocalProvider(LocalHaze provides (if (look.frosted) haze else null), LocalTok provides on) {
+            CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null), LocalSceneFrost provides glass, LocalTok provides on) {
                 Row(
                     Modifier.fillMaxWidth().then(if (look.frosted) Modifier.todayFrost(shape, look.dock, look.ground) else Modifier.clip(shape).background(look.dock.copy(alpha = if (t.dark) 0.86f else 0.9f)))
                         .statusBarsPadding().padding(start = 24.dp, end = 18.dp, top = 8.dp, bottom = 12.dp),
@@ -320,7 +324,7 @@ fun TodayScreen(nav: Nav) {
             }
         }
 
-        CompositionLocalProvider(LocalHaze provides (if (look.frosted) haze else null), LocalTok provides on) {
+        CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null), LocalSceneFrost provides glass, LocalTok provides on) {
             HomeDock(nav, onToday = true, showSwitch = true, bg = look.dock, ground = look.ground, modifier = Modifier.align(Alignment.BottomEnd))
         }
 
