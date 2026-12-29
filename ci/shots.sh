@@ -25,7 +25,7 @@ shot() {
   # A commit marked [today] only shoots Today, the icons and the style previews.
   if [ -n "$ONLY" ] && ! echo "$name" | grep -qE "$ONLY"; then return; fi
   # If the emulator itself has quit, there's nothing left to shoot: end the run instead of waiting on it.
-  if ! timeout 10 adb get-state > /dev/null 2>&1; then sleep 10; timeout 10 adb get-state > /dev/null 2>&1 || { echo "emulator gone before: $name" >> ci-logs/crashes.txt; exit 0; }; fi
+  if ! timeout 10 adb get-state > /dev/null 2>&1; then sleep 10; timeout 10 adb get-state > /dev/null 2>&1 || { { echo "emulator gone before: $name"; sudo dmesg | tail -15; free -m; } >> ci-logs/crashes.txt; exit 0; }; fi
   timeout 20 adb shell am force-stop $PKG
   timeout 10 adb logcat -b crash -c
   timeout 40 adb shell am start -W -n $PKG/.IconClassic --ez demo true "$@" > /dev/null || echo "start timed out: $name" >> ci-logs/crashes.txt
@@ -70,6 +70,11 @@ cat ci-logs/voice.txt
 # A commit marked [voice] only needs this check.
 git log -1 --format=%s 2>/dev/null | grep -q "\[voice\]" && exit 0
 # 0.9.7.5 first: the color page, Appearance with Style open, the viewer dock and the editor.
+WAIT=6 shot 000-today-settings --es route appearance --es open today --es mode Dark --es theme Blue
+WAIT=6 shot 000-whatsnew --ez whatsnew true --es mode Dark --es theme Blue
+WAIT=6 shot 000-icons --es route appearance --es open pick:appIcon --es mode Dark --es theme Blue
+WAIT=6 shot 00a3-status-dark --es route appearance --es open studio:chat:statusStyle --es mode Dark
+WAIT=6 shot 00a3-react-styles --es route appearance --es open studio:chat:reactStyle --es mode Dark
 WAIT=8 shot 000-today-evening --es start Today --es hour 18 --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-morning --es start Today --es hour 7 --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-midday --es start Today --es hour 13 --es mode Dark --es theme Blue
@@ -83,10 +88,8 @@ WAIT=8 shot 000-today-city --es start Today --es hour 23 --es todaybg City --es 
 WAIT=8 shot 000-today-tint --es start Today --es hour 18 --es todaytint app --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-color --es start Today --es todaybg Color --es mode Light --es theme d:Merlot
 WAIT=8 shot 000-today-missed --es start Today --es open todaymissed --es mode Light --es theme Blue
+WAIT=6 shot 00a-home-dark2 --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-coming --es start Today --es open todaycoming --es mode Dark --es theme Blue
-WAIT=6 shot 000-today-settings --es route appearance --es open today --es mode Dark --es theme Blue
-WAIT=6 shot 000-whatsnew --ez whatsnew true --es mode Dark --es theme Blue
-WAIT=6 shot 000-icons --es route appearance --es open pick:appIcon --es mode Dark --es theme Blue
 WAIT=8 shot 00a0-color --es open strip --es mode Light --es theme Blue
 WAIT=6 shot 00a0-color-dark --es open strip --es mode Dark
 WAIT=8 shot 00a0-color-merlot --es open strip --es theme d:Merlot --es mode Light
@@ -103,8 +106,6 @@ WAIT=6 shot 00a2-studio-news --es route appearance --es open studio:home:news
 WAIT=6 shot 00a2-studio-list --es route appearance --es open studio:home:list
 WAIT=6 shot 00a2-contact --es route contact:c1
 WAIT=6 shot 00a3-status-styles --es route appearance --es open studio:chat:statusStyle --es mode Light --es theme Blue
-WAIT=6 shot 00a3-status-dark --es route appearance --es open studio:chat:statusStyle --es mode Dark
-WAIT=6 shot 00a3-react-styles --es route appearance --es open studio:chat:reactStyle --es mode Dark
 WAIT=6 shot 00a3-text-pinch --es route appearance --es open studio:chat:textSize
 WAIT=6 shot 00a3-group-contact --es route contact:c3
 WAIT=10 shot 00a3-viewer --es route thread:c9 --es open viewer
