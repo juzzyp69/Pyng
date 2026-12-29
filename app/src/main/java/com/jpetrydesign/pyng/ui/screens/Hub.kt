@@ -17,6 +17,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
@@ -383,7 +389,7 @@ private fun Deck(people: List<Reacher>, loop: Boolean, nav: Nav, on: Array<Strin
     }
 
     // ---- what you can do, and where you are ----
-    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 20.dp, top = 3.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 20.dp, top = if (open) 0.dp else 3.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             AnimatedVisibility(!open) { Act(if (cur.doneId.startsWith("hi|")) "Say hi" else "Reply", Icons.reply) { typeNow = true; setOpen(true) } }
             if (cur.count > 0) Act("Mark read") {
@@ -522,16 +528,21 @@ private fun Answer(r: Reacher, draft: String, onDraft: (String) -> Unit, nav: Na
     val field = remember { FocusRequester() }
     // Tapping Reply goes straight to typing. Tapping the message only opens it.
     LaunchedEffect(typeNow) { if (typeNow) { delay(140); runCatching { field.requestFocus() }; onTyping() } }
+    // The keyboard rises over the bottom of the card, so the reply box slides up to sit right above it.
+    val bring = remember { BringIntoViewRequester() }
+    var typing by remember { mutableStateOf(false) }
+    val ime = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(typing, ime) { if (typing && ime > 0) { delay(50); bring.bringIntoView(); delay(300); bring.bringIntoView() } }
     Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             if (!quiet && last != null) listOf("❤️", "😂").forEach { e -> Chip(e, chip) { onDone(null, last to e) } }
             (if (quiet) listOf("Hey, how have you been?", "Long time no talk 😄") else quickReplies(last?.text ?: c.preview)).forEach { q -> Chip(q, chip) { onDone(q, null) } }
         }
-        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.bringIntoViewRequester(bring).padding(horizontal = 10.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(chip).press(0.9f) { nav.openChat(c.id) }, contentAlignment = Alignment.Center) { Ico(Icons.message, t.ink, 19.dp, 2f) }
             Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(chip).padding(horizontal = 17.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
                 if (draft.isEmpty()) T("Message ${faceName(c)}", size = 15.sp, color = t.soft, maxLines = 1)
-                BasicTextField(draft, onDraft, textStyle = TextStyle(fontFamily = Geist, fontSize = 15.sp, color = t.ink), cursorBrush = SolidColor(t.ink), maxLines = 4, modifier = Modifier.fillMaxWidth().focusRequester(field))
+                BasicTextField(draft, onDraft, textStyle = TextStyle(fontFamily = Geist, fontSize = 15.sp, color = t.ink), cursorBrush = SolidColor(t.ink), maxLines = 4, modifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { typing = it.isFocused })
             }
             Box(Modifier.size(46.dp).clip(CircleShape).background(if (draft.isBlank()) chip else t.plusFlat).press(0.9f) { if (draft.isNotBlank()) onDone(draft.trim(), null) }, contentAlignment = Alignment.Center) {
                 Ico("M12 19V6M6 11l6-6 6 6", if (draft.isBlank()) t.faint else t.plusInk, 19.dp, 2.2f)
