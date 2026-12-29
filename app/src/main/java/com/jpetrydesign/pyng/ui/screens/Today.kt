@@ -295,7 +295,7 @@ fun TodayScreen(nav: Nav) {
                     item(id) {
                         val m = Modifier.animateItem().enterOnce("today:$id", i)
                         when (id) {
-                            "missed" -> ReachCard(people, back, look, nav, m.then(hold(id)), companies = biz.any { it.new } && demo != "todayquiet", startOpen = demo == "todayperson", startAt = if (demo == "todaysecond") 1 else if (demo == "todaymany") 7 else 0) { missedOpen = true }
+                            "missed" -> ReachCard(people, back, look, nav, m.then(hold(id)), companies = biz.any { it.new } && demo != "todayquiet", startOpen = demo == "todayperson", startAt = if (demo == "todaysecond") 1 else if (demo == "todaymany") 7 else 0, desktop = demo == "todaydesktop") { missedOpen = true }
                             "tiles" -> Tiles(m, if ("shared" in tileIds) shared else emptyList(), code.takeIf { "code" in tileIds }, count, look, nav, ::hold, onPhotos = { sharedOpen = true }) { comingOpen = true }
                             "coming" -> ComingCard(rest, look, nav, m.then(hold(id))) { comingOpen = true }
                             "companies" -> CompaniesCard(biz, look, m.then(hold(id))) { bizOpen = it }
