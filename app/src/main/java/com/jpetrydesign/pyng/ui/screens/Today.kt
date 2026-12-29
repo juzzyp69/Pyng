@@ -65,13 +65,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -102,7 +103,7 @@ import com.jpetrydesign.pyng.ui.kit.Sheet
 import com.jpetrydesign.pyng.ui.kit.T
 import com.jpetrydesign.pyng.ui.kit.edge
 import com.jpetrydesign.pyng.ui.kit.enterOnce
-import com.jpetrydesign.pyng.ui.kit.frost
+import com.jpetrydesign.pyng.ui.kit.tintFrost
 import com.jpetrydesign.pyng.ui.kit.press
 import com.jpetrydesign.pyng.ui.theme.LocalTok
 import com.jpetrydesign.pyng.ui.theme.Tok
@@ -131,8 +132,8 @@ internal class TodayLook(val card: Color, val dock: Color, val ground: Color, va
 
 @Composable
 private fun todayLook(t: Tok, mode: String, p: AppPrefs, part: String): TodayLook {
-    if (mode in SCENES) return if (t.dark) TodayLook(Color(0xFF121426).copy(alpha = 0.34f), Color(0xFF121426).copy(alpha = 0.42f), sceneGround(part), photo = false, scene = true)
-        else TodayLook(Color.White.copy(alpha = 0.52f), Color.White.copy(alpha = 0.62f), lerp(sceneGround(part), Color.White, 0.6f), photo = false, scene = true)
+    if (mode in SCENES) return if (t.dark) TodayLook(Color(0xFF121426).copy(alpha = 0.34f), Color(0xFF121426).copy(alpha = 0.6f), sceneGround(part), photo = false, scene = true)
+        else TodayLook(Color.White.copy(alpha = 0.52f), Color.White.copy(alpha = 0.74f), lerp(sceneGround(part), Color.White, 0.6f), photo = false, scene = true)
     val r = todayRamp(mode, p, t, 3f)
     val photo = mode == "Photo" && p.opt("todayPhoto").isNotEmpty()
     return if (t.dark) TodayLook(
@@ -211,7 +212,8 @@ fun TodayScreen(nav: Nav) {
     val biz = remember(sig, p.markedUnread, p.muted, p.opt("todayDismissed")) { companyTexts(repo, now) }
     val asks = remember(sig, missed, p.opt("todayDismissed")) { waitingOn(repo, missed, now) }
     val people = if (demo == "todayquiet") emptyList() else reachers(repo, missed, now)
-    val friends = remember(sig, people.isEmpty()) { if (people.isEmpty()) quietFriends(repo, now) else emptyList() }
+    // Nothing waiting: the same card suggests who to get back to.
+    val back = remember(sig, people.isEmpty(), asks, p.opt("todayDismissed")) { if (people.isEmpty()) getBackTo(repo, if (cardShown(p, "waiting")) asks else emptyList(), now) else emptyList() }
     // The next big day has its own countdown, so Coming up doesn't repeat it.
     val big = nextBigDay(coming)
     val rest = coming.filter { it !== big }
@@ -258,8 +260,6 @@ fun TodayScreen(nav: Nav) {
                 item("top") { Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)) }
                 item("hey") {
                     Box {
-                    // The little character peeks over the first card. It naps inside that card when you're caught up.
-                    if (people.isNotEmpty()) Box(Modifier.align(Alignment.BottomEnd).padding(end = 84.dp).offset(y = 10.dp).size(66.dp, 54.dp).clipToBounds()) { Buddy(66.dp, modifier = Modifier.offset(y = 6.dp)) }
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 22.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             // A longer greeting wraps onto two lines instead of being cut off.
@@ -280,7 +280,7 @@ fun TodayScreen(nav: Nav) {
                 // turn it off, or rearrange. A code that just arrived brings its row to the top.
                 val has = { id: String -> cardShown(p, id) && when (id) {
                     "coming" -> rest.isNotEmpty(); "shared" -> shared.isNotEmpty(); "code" -> code != null
-                    "companies" -> biz.isNotEmpty(); "waiting" -> asks.isNotEmpty(); "hi" -> friends.size >= 2; else -> true
+                    "companies" -> biz.isNotEmpty(); "waiting" -> asks.isNotEmpty() && (people.isNotEmpty() || !cardShown(p, "missed")); else -> true
                 } }
                 val count = big?.takeIf { cardShown(p, "coming") }
                 // Photos, the code and the countdown share one row of tiles.
@@ -295,12 +295,11 @@ fun TodayScreen(nav: Nav) {
                     item(id) {
                         val m = Modifier.animateItem().enterOnce("today:$id", i)
                         when (id) {
-                            "missed" -> ReachCard(people, look, nav, m.then(hold(id)), companies = biz.any { it.new } && demo != "todayquiet", startOpen = demo == "todayperson") { missedOpen = true }
+                            "missed" -> ReachCard(people, back, look, nav, m.then(hold(id)), companies = biz.any { it.new } && demo != "todayquiet", startOpen = demo == "todayperson", startAt = if (demo == "todaysecond") 1 else 0) { missedOpen = true }
                             "tiles" -> Tiles(m, if ("shared" in tileIds) shared else emptyList(), code.takeIf { "code" in tileIds }, count, look, nav, ::hold, onPhotos = { sharedOpen = true }) { comingOpen = true }
                             "coming" -> ComingCard(rest, look, nav, m.then(hold(id))) { comingOpen = true }
                             "companies" -> CompaniesCard(biz, look, m.then(hold(id))) { bizOpen = it }
                             "waiting" -> WaitingCard(asks, look, nav, m.then(hold(id)))
-                            "hi" -> SayHiCard(friends, look, nav, m.then(hold(id)))
                         }
                     }
                 }
@@ -346,7 +345,8 @@ private fun Tiles(
 ) {
     val small = listOfNotNull(code, day)
     @Composable fun tile(x: Any, m: Modifier) { if (x is Code) CodeTile(x, look, m.then(hold("code"))) else if (x is Upcoming) CountTile(x, look, m.then(hold("coming")), onDay) }
-    if (photos.isEmpty()) Row(modifier.fillMaxWidth().height(93.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { small.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
+    if (photos.isEmpty() && code == null && day != null) CountRow(day, look, modifier.then(hold("coming")), onDay)
+    else if (photos.isEmpty()) Row(modifier.fillMaxWidth().height(93.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { small.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
     else Row(modifier.fillMaxWidth().height(if (small.isEmpty()) 230.dp else 196.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PhotoShow(photos, look, nav, Modifier.weight(1.12f).fillMaxHeight().then(hold("shared")), onPhotos)
         if (small.isNotEmpty()) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) { small.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
@@ -745,6 +745,9 @@ private fun SharedSheet(open: Boolean, list: List<SharedPhoto>, nav: Nav, onClos
 
 // ---------- the bottom bar ----------
 
+/** One step off the page: lighter on dark, darker on light, so the bubble stands out even on a plain background. */
+private fun dockTint(t: Tok): Color = lerp(t.bg, t.ink, if (t.dark) 0.17f else 0.09f)
+
 /**
  * Bottom right: one frosted bubble holding the switch (a house on Today goes to Chats, a star on Chats goes
  * to Today) and Search, beside the + bubble. With Today turned off, the bubble holds only Search.
@@ -757,9 +760,14 @@ fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, ground
     val newAt = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     fun fromBtn(c: androidx.compose.ui.layout.LayoutCoordinates?) = c?.takeIf { it.isAttached }?.boundsInRoot()?.let { com.jpetrydesign.pyng.ui.Morph(it, it.width / 2) }
     val pill = RoundedCornerShape(30.dp)
+    // The + is your button color as frosted glass. Its icon switches to plain ink if the lighter tint stops it from standing out.
+    val plus = t.plusFlat.copy(alpha = if (t.solid) 1f else 0.7f)
+    val seen = plus.compositeOver(ground ?: t.bg)
+    fun gap(a: Color, b: Color): Float { val x = a.luminance() + 0.05f; val y = b.luminance() + 0.05f; return maxOf(x, y) / minOf(x, y) }
+    val plusInk = if (gap(t.plusInk, seen) >= 3.6f) t.plusInk else listOf(t.plusInk, Color.White, Color(0xFF12151F)).maxBy { gap(it, seen) }
     Row(modifier.navigationBarsPadding().padding(end = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.height(60.dp).then(if (bg != null) Modifier.todayFrost(pill, bg, ground ?: bg) else Modifier.glassRim(pill)).then(if (bg != null) Modifier else Modifier.frost(pill, if (t.solid) t.fab else t.fab.copy(alpha = if (t.dark) 0.14f else 0.2f), 9.dp))
+            Modifier.height(60.dp).then(if (bg != null) Modifier.todayFrost(pill, bg, ground ?: bg) else Modifier.glassRim(pill).tintFrost(pill, dockTint(t), if (t.dark) 0.82f else 0.8f))
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -792,9 +800,10 @@ fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, ground
             }
         }
         Box(
-            Modifier.size(60.dp).onGloballyPositioned { newAt[0] = it }.shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
-                .clip(CircleShape).background(t.plusFlat).press(0.9f) { nav.go(Route.NewChat(), fromBtn(newAt[0])) },
+            Modifier.size(60.dp).onGloballyPositioned { newAt[0] = it }
+                .then(if (bg != null) Modifier.todayFrost(CircleShape, plus, ground ?: bg) else Modifier.glassRim(CircleShape).tintFrost(CircleShape, t.plusFlat, plus.alpha))
+                .press(0.9f) { nav.go(Route.NewChat(), fromBtn(newAt[0])) },
             contentAlignment = Alignment.Center,
-        ) { SolidCompose(t.plusInk, t.plusFlat, 27.dp) }
+        ) { SolidCompose(plusInk, t.plusFlat, 27.dp) }
     }
 }

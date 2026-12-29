@@ -36,6 +36,25 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.9.10", "Dec 28, 2026",
+        highlights = listOf(
+            Highlight("Slide through your messages", "Faces on top, what they said below. Swipe to the next person, or tap the message to answer. Nothing is marked read until you do something with it.", "today", covers = listOf(0, 1)),
+        ),
+        added = listOf(
+            "Who reached out shows each person's new messages in one bubble you can swipe through\nTap it to see more, react, reply or mark it read",
+            "Looking never marks anything read\nOnly answering, reacting, Mark read or opening the chat does",
+            "When you're all caught up, the same card shows who to get back to: questions you haven't answered, then people you haven't talked to in a while",
+            "The new message button is tinted frosted glass",
+        ),
+        fixed = listOf(
+            "The bubble with the star and search stands out on plain backgrounds",
+            "A message that's only a link says where it goes, like TikTok link",
+            "People without a name show the end of their number too",
+            "More kinds of sales are recognized in From companies",
+            "A countdown on its own is one slim line",
+        ),
+    ),
+    Release(
         "0.9.9.9", "Dec 28, 2026",
         highlights = listOf(
             Highlight("Today is a hub", "People float in as bubbles, and more waiting makes a bigger one. Tap someone to read and answer right there, then swipe to the next person.", "today", covers = listOf(0)),

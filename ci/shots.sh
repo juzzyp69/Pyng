@@ -81,6 +81,7 @@ WAIT=8 shot 000-today-midday --es start Today --es hour 13 --es mode Dark --es t
 WAIT=8 shot 000-today-night --es start Today --es hour 23 --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-light --es start Today --es hour 13 --es mode Light --es theme Blue
 WAIT=8 shot 000-today-person --es start Today --es hour 18 --es open todayperson --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-second --es start Today --es hour 18 --es open todaysecond --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-quiet --es start Today --es hour 23 --es open todayquiet --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-companies --es start Today --es hour 18 --es open todaycompanies --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-mountain --es start Today --es hour 7 --es todaybg Mountain --es mode Dark --es theme Blue

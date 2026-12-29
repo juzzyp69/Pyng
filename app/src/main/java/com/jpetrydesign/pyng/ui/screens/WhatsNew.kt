@@ -243,10 +243,20 @@ private fun HeroArt(art: String, t: Tok) {
                 }
             }
         }
-        // The real ocean, rolling, with the little character on top.
+        // The real ocean, rolling, with a few faces and what one of them said.
         "today" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             SceneBackground("Ocean", "Evening", t, null, move = LocalMotion.current, grain = false)
-            Buddy(104.dp)
+            androidx.compose.foundation.layout.Column(Modifier.width(212.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    listOf("#F2B08A" to "#C9636B", "#8FD0C2" to "#3F8F93", "#B9A6F0" to "#6A58B8").forEachIndexed { i, (a, b) ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Box(Modifier.size(if (i == 0) 58.dp else 46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Brush.verticalGradient(listOf(com.jpetrydesign.pyng.ui.theme.hex(a), com.jpetrydesign.pyng.ui.theme.hex(b))))) }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp, 22.dp, 22.dp, 22.dp)).background(Color.White.copy(alpha = 0.22f)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1f, 0.62f).forEach { w -> Box(Modifier.fillMaxWidth(w).height(9.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.85f))) }
+                }
+            }
         }
         "scenes" -> Row(Modifier.fillMaxSize()) {
             listOf("Ocean" to "Morning", "Mountain" to "Evening", "City" to "Night").forEach { (s, part) -> Box(Modifier.weight(1f).fillMaxHeight()) { SceneBackground(s, part, t, null, move = false, grain = false) } }

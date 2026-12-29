@@ -85,10 +85,10 @@ private fun todayKey(now: Long = System.currentTimeMillis()) = SimpleDateFormat(
 
 // ---------- cards: order, on/off, hidden for today ----------
 
-val CARD_IDS = listOf("missed", "waiting", "shared", "code", "companies", "coming", "hi")
+val CARD_IDS = listOf("missed", "waiting", "shared", "code", "companies", "coming")
 fun cardName(id: String) = when (id) {
     "missed" -> "Who reached out"; "waiting" -> "Waiting on you"; "shared" -> "Photos"; "code" -> "Codes"
-    "companies" -> "From companies"; "coming" -> "Coming up"; else -> "Say hi"
+    "companies" -> "From companies"; else -> "Coming up"
 }
 
 /** Your card order, with any card added later slotted in after the ones that come before it. */

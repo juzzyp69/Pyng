@@ -210,6 +210,16 @@ fun Modifier.barFrost(shape: Shape, tint: Color, blur: Dp = 20.dp): Modifier = t
     } else this.clip(shape).background(tint)
 })
 
+/** Frost in exactly the color and strength you give it, for a floating button that has to stand out. */
+@androidx.compose.runtime.Composable
+fun Modifier.tintFrost(shape: Shape, color: Color, strength: Float, blur: Dp = 18.dp): Modifier = this.then(Modifier.run {
+    val t = LocalTok.current
+    val hz = LocalHaze.current
+    if (hz != null && !t.solid && "haze" !in DebugFlags.off)
+        this.clip(shape).hazeEffect(state = hz, style = HazeStyle(backgroundColor = t.bg, tint = HazeTint(color.copy(alpha = strength)), blurRadius = blur * LocalGlassTune.current.second, noiseFactor = 0f)) { inputScale = HazeInputScale.Auto }
+    else this.clip(shape).background(if (t.solid) color else color.copy(alpha = maxOf(strength, 0.94f)))
+})
+
 /** Frosted glass: blurs what's behind (when a haze source exists) and tints it. */
 @androidx.compose.runtime.Composable
 fun Modifier.frost(shape: Shape, tint: Color, blur: Dp = 26.dp): Modifier = this.then(Modifier.run {

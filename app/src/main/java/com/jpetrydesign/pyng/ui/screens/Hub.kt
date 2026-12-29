@@ -15,16 +15,32 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.key
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,7 +74,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -87,7 +102,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
-// ---------- who reached out: people as floating bubbles ----------
+// ---------- who reached out: faces on top, what they said below ----------
 
 /** Three dots that take turns hopping, in a small bubble. */
 @Composable
@@ -110,18 +125,11 @@ private fun Count(n: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Where each bubble floats: center across (0–1), center down, and size. The first is always the biggest. */
-private class Spot(val x: Float, val y: Int, val d: Int)
-private fun spotsFor(n: Int): Pair<Int, List<Spot>> = when {
-    n <= 1 -> 226 to listOf(Spot(0.20f, 128, 112))
-    n == 2 -> 238 to listOf(Spot(0.20f, 132, 112), Spot(0.74f, 164, 82))
-    n == 3 -> 276 to listOf(Spot(0.20f, 132, 112), Spot(0.80f, 142, 74), Spot(0.52f, 196, 78))
-    n == 4 -> 304 to listOf(Spot(0.20f, 132, 112), Spot(0.82f, 128, 72), Spot(0.51f, 193, 78), Spot(0.80f, 236, 60))
-    else -> 304 to listOf(Spot(0.20f, 132, 112), Spot(0.82f, 128, 72), Spot(0.51f, 193, 78), Spot(0.80f, 236, 60), Spot(0.19f, 252, 46))
-}
-
-/** Someone in the card: their chat, how many messages are waiting, and whether they're typing now. */
-internal class Reacher(val conv: Conv, val count: Int, val typing: Boolean)
+/**
+ * Someone in the card: their chat, how many messages are waiting, and whether they're typing now.
+ * [why] is set for people worth getting back to once nothing is waiting; [doneId] is what clears them.
+ */
+internal class Reacher(val conv: Conv, val count: Int, val typing: Boolean, val why: String = "", val doneId: String = "")
 
 /** People first by how much is waiting, then by who wrote last. Anyone typing joins in, even with nothing unread. */
 internal fun reachers(repo: Repo, missed: List<Missed>, now: Long): List<Reacher> {
@@ -132,170 +140,257 @@ internal fun reachers(repo: Repo, missed: List<Missed>, now: Long): List<Reacher
     return list + live.filter { it !in have }.mapNotNull { repo.convs[it] }.filter { it.status == "active" }.map { Reacher(it, 0, true) }
 }
 
+/** When nothing's waiting: questions you haven't answered, then people you haven't talked to in a while. */
+internal fun getBackTo(repo: Repo, asks: List<Ask>, now: Long): List<Reacher> {
+    val a = asks.take(3).map { Reacher(it.conv, 0, false, "Asked " + when (val d = daysAgo(it.conv.ts, now)) { 0 -> "today"; 1 -> "yesterday"; else -> "$d days ago" }, it.id) }
+    val have = a.map { it.conv.id }.toSet()
+    return (a + quietFriends(repo, now).filter { it.id !in have }.map { c ->
+        val d = daysAgo(c.ts, now)
+        Reacher(c, 0, false, (if (d < 14) "$d days" else if (d < 60) "${d / 7} weeks" else "${d / 30} months") + " since you talked", quietId(c))
+    }).take(5)
+}
+
+private fun daysAgo(ts: Long, now: Long): Int {
+    val z = java.time.ZoneId.systemDefault()
+    fun day(x: Long) = java.time.Instant.ofEpochMilli(x).atZone(z).toLocalDate()
+    return java.time.temporal.ChronoUnit.DAYS.between(day(ts), day(now)).toInt().coerceAtLeast(0)
+}
+
+private fun quietId(c: Conv) = "hi|${c.id}|${c.ts}"
+
+/** A name short enough for under a face. A number with no name keeps its ending, so two from one area code differ. */
+private fun faceName(c: Conv): String {
+    if (c.group || c.shortTitle.any { it.isLetter() }) return c.shortTitle
+    val d = c.number.filter(Char::isDigit).takeLast(10)
+    return if (d.length == 10) "(${d.take(3)})…${d.takeLast(4)}" else c.number.ifBlank { c.title }
+}
+
+private val Sites = listOf(
+    "tiktok.com" to "TikTok", "youtube.com" to "YouTube", "youtu.be" to "YouTube", "instagram.com" to "Instagram", "facebook.com" to "Facebook", "fb.watch" to "Facebook",
+    "x.com" to "X", "twitter.com" to "X", "reddit.com" to "Reddit", "redd.it" to "Reddit", "spotify.com" to "Spotify", "spotify.link" to "Spotify", "amazon.com" to "Amazon", "a.co" to "Amazon",
+    "maps.app.goo.gl" to "Google Maps", "music.apple.com" to "Apple Music", "netflix.com" to "Netflix", "pinterest.com" to "Pinterest", "pin.it" to "Pinterest", "threads.net" to "Threads", "zillow.com" to "Zillow", "etsy.com" to "Etsy",
+)
+
+private fun hostOf(url: String) = url.substringAfter("://").substringBefore('/').substringBefore('?').lowercase().removePrefix("www.")
+private fun siteOf(url: String): String? = hostOf(url).let { h -> Sites.firstOrNull { h == it.first || h.endsWith("." + it.first) }?.second }
+
+/** A message that's nothing but a link, in words ("TikTok link"), with where it goes. */
+private fun onlyLink(text: String): Pair<String, String>? {
+    val s = text.trim()
+    val (range, url) = WebLinks.find(s).singleOrNull() ?: return null
+    if (s.length - (range.last - range.first + 1) > 1) return null
+    return (siteOf(url)?.let { "$it link" } ?: hostOf(url)) to url
+}
+
+/** Long links inside a message become the site's name, so the words around them stay readable. */
+private fun shortLinks(text: String): String =
+    WebLinks.find(text).sortedByDescending { it.first.first }.fold(text.trimEnd()) { s, (r, url) -> if (r.last < s.length) s.replaceRange(r, siteOf(url) ?: hostOf(url)) else s }
+
 @Composable
-internal fun ReachCard(people: List<Reacher>, look: TodayLook, nav: Nav, modifier: Modifier, companies: Boolean, startOpen: Boolean = false, onAll: () -> Unit) {
-    var openId by remember { mutableStateOf(if (startOpen) people.firstOrNull()?.conv?.id else null) }
-    val open = people.firstOrNull { it.conv.id == openId }
+internal fun ReachCard(people: List<Reacher>, back: List<Reacher>, look: TodayLook, nav: Nav, modifier: Modifier, companies: Boolean, startOpen: Boolean = false, startAt: Int = 0, onAll: () -> Unit) {
     val motion = LocalMotion.current
     TodayCard(look, modifier, radius = 32) {
         AnimatedContent(
-            if (people.isEmpty()) "" else open?.conv?.id ?: "all",
+            if (people.isNotEmpty()) "missed" else if (back.isNotEmpty()) "back" else "",
             transitionSpec = {
-                val e = if (motion) fadeIn(tween(200, 60)) + scaleIn(spring(0.78f, 420f), initialScale = 0.92f) else fadeIn(tween(120))
-                val x = if (motion) fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.97f) else fadeOut(tween(90))
-                (e togetherWith x) using SizeTransform(clip = false) { _, _ -> spring(0.82f, 420f) }
+                (if (motion) fadeIn(tween(220, 80)) + scaleIn(spring(0.8f, 420f), initialScale = 0.95f) else fadeIn(tween(120))) togetherWith fadeOut(tween(110)) using
+                    SizeTransform(clip = false) { _, _ -> spring(0.86f, 420f) }
             }, label = "reach",
-        ) { id ->
-            when (id) {
-                "" -> Quiet(companies)
-                "all" -> Bubbles(people, onAll) { openId = it }
-                else -> people.firstOrNull { it.conv.id == id }?.let { r ->
-                    OpenPerson(r, people, nav, onPick = { openId = it }) { openId = null }
-                } ?: Spacer(Modifier.fillMaxWidth().height(1.dp))
+        ) { mode ->
+            val caught = if (companies) "Nothing new from people" else "You’re all caught up"
+            when (mode) {
+                "" -> Box(Modifier.fillMaxWidth().padding(vertical = 34.dp), contentAlignment = Alignment.Center) { T(caught, size = 20.sp, weight = FontWeight.Bold, letterSpacing = (-0.5).sp) }
+                "missed" -> Carousel(people, "Who reached out", nav, startOpen, startAt, onAll)
+                else -> Carousel(back, caught, nav, startOpen, startAt, null)
             }
         }
     }
 }
 
+/**
+ * Faces on top and one message bubble below, its tail pointing at whoever is talking. Swipe the bubble or tap a
+ * face to move between people; tap the bubble to open it up and answer. Looking never marks anything read: only
+ * answering, reacting, "Mark read" or opening the chat does.
+ */
 @Composable
-private fun Bubbles(people: List<Reacher>, onAll: () -> Unit, onOpen: (String) -> Unit) {
+private fun Carousel(now: List<Reacher>, title: String, nav: Nav, startOpen: Boolean, startAt: Int, onAll: (() -> Unit)?) {
+    // While the card fades to its next state the list is already empty, so the last one stays on screen.
+    val kept = remember { arrayOf(now) }
+    if (now.isNotEmpty()) kept[0] = now
+    val people = kept[0]
+    val live by rememberUpdatedState(people)
     val repo = LocalRepo.current
     val t = LocalTok.current
     val motion = LocalMotion.current
-    val (h, spots) = spotsFor(people.size)
-    val tr = rememberInfiniteTransition(label = "float")
-    Box(Modifier.fillMaxWidth().height(h.dp)) {
-        Box(Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp)) {
-            val unread = people.any { it.count > 0 }
-            CardLabel("Who reached out", if (unread) (if (people.size > spots.size) "See all ${people.size}" else "See all") else null, onAll)
-        }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val w = maxWidth
-            people.take(spots.size).forEachIndexed { i, r ->
-                val s = spots[i]
-                val left = (w * s.x - (s.d / 2).dp).coerceIn(10.dp, w - s.d.dp - 10.dp)
-                // Each bubble drifts a few points at its own pace. Only its layer moves, so nothing is laid out again.
-                val k = if (motion) tr.animateFloat(0f, 1f, infiniteRepeatable(tween(2700 + i * 420, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "f$i") else null
-                val dx = listOf(4, -5, 4, 3, -3)[i]; val dy = listOf(-6, 5, 7, -6, 5)[i]
-                val drift = Modifier.graphicsLayer { val v = k?.value ?: 0f; translationX = dx * v * density; translationY = dy * v * density }
-                Box(Modifier.offset(x = left, y = (s.y - s.d / 2).dp).then(drift).size(s.d.dp)) {
-                    Box(Modifier.shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.14f), spotColor = Color.Black.copy(alpha = 0.14f)).clip(CircleShape).press(0.93f) { onOpen(r.conv.id) }) {
-                        WhoAvatar(whoOf(r.conv, repo, t), s.d.dp, (s.d * 0.32f).sp)
+    val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    val pager = rememberPagerState(startAt.coerceIn(0, people.lastIndex)) { live.size }
+    val faces = rememberScrollState()
+    var open by remember { mutableStateOf(startOpen) }
+    val drafts = remember { mutableStateMapOf<String, String>() }
+    val heights = remember { mutableStateMapOf<String, Int>() }
+    val at = pager.currentPage.coerceIn(0, people.lastIndex)
+    val cur = people[at]
+    val many = people.size > 5
+    val slot = 76.dp
+    androidx.activity.compose.BackHandler(open) { open = false }
+    LaunchedEffect(cur.conv.id) { focus.clearFocus() }
+    val slotPx = with(LocalDensity.current) { slot.toPx() }
+    LaunchedEffect(pager.targetPage, many) { if (many) faces.animateScrollTo((slotPx * (pager.targetPage + 0.5f) - faces.viewportSize / 2f).toInt().coerceAtLeast(0)) }
+
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 16.dp)) {
+        Box(Modifier.padding(start = 18.dp, end = 12.dp)) { CardLabel(title, if (open) "Close" else if (onAll != null) "See all" else null) { if (open) { open = false; focus.clearFocus() } else onAll?.invoke() } }
+        Spacer(Modifier.height(16.dp))
+        // ---- faces ----
+        val base = when (people.size) { 1 -> 92; 2 -> 84; 3 -> 78; 4 -> 66; else -> 58 }
+        val float = rememberInfiniteTransition(label = "float")
+        Row((if (many) Modifier.fillMaxWidth().horizontalScroll(faces) else Modifier.fillMaxWidth()).padding(horizontal = 16.dp)) {
+            people.forEachIndexed { i, r ->
+                key(r.conv.id) {
+                    val sel = i == at
+                    val grow by animateFloatAsState(if (sel) 1f else 0.84f, if (motion) spring(0.6f, 420f) else tween(90), label = "face")
+                    // Each face drifts a few points at its own pace. Only its layer moves, so nothing is laid out again.
+                    val k = if (motion && i < 6) float.animateFloat(0f, 1f, infiniteRepeatable(tween(2700 + (i % 5) * 420, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "f$i") else null
+                    val dy = if (i % 2 == 0) -5 else 4
+                    Column(if (many) Modifier.width(slot) else Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.graphicsLayer { translationY = (k?.value ?: 0f) * dy * density; scaleX = grow; scaleY = grow }.size(base.dp)) {
+                            Box(Modifier.shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.14f), spotColor = Color.Black.copy(alpha = 0.14f)).clip(CircleShape).press(0.93f) {
+                                if (sel) open = !open else scope.launch { if (motion) pager.animateScrollToPage(i, animationSpec = spring(0.86f, 340f)) else pager.scrollToPage(i) }
+                            }) { WhoAvatar(whoOf(r.conv, repo, t), base.dp, (base * 0.32f).sp) }
+                            if (r.typing) Box(Modifier.align(Alignment.TopEnd).offset(12.dp, (-8).dp).clip(RoundedCornerShape(14.dp, 14.dp, 14.dp, 5.dp)).background(t.plusFlat).padding(horizontal = 9.dp, vertical = 8.dp)) { TypingDots(t.plusInk, 5.dp) }
+                            else if (r.count > 0) Count(r.count, Modifier.align(Alignment.TopEnd).offset(if (base < 70) 7.dp else 3.dp, (-3).dp))
+                        }
+                        Spacer(Modifier.height(7.dp))
+                        T(faceName(r.conv), size = 13.5.sp, weight = FontWeight.SemiBold, color = if (sel) t.ink else t.soft, maxLines = 1, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp))
                     }
-                    if (r.typing) Box(Modifier.align(Alignment.TopEnd).offset(x = 14.dp, y = (-10).dp).clip(RoundedCornerShape(16.dp, 16.dp, 16.dp, 6.dp)).background(t.plusFlat).padding(horizontal = 11.dp, vertical = 10.dp)) { TypingDots(t.plusInk) }
-                    else if (r.count > 0) Count(r.count, if (s.d > 100) Modifier.align(Alignment.BottomEnd).offset((-2).dp, (-2).dp) else Modifier.align(Alignment.TopEnd).offset(if (s.d < 50) 11.dp else 5.dp, if (s.d < 50) (-8).dp else 0.dp))
-                }
-                // The name sits still under the drifting bubble.
-                Box(Modifier.offset(x = left - 24.dp, y = (s.y + s.d / 2 + 6).dp).width(s.d.dp + 48.dp), contentAlignment = Alignment.Center) {
-                    T(if (r.conv.group) r.conv.title else r.conv.shortTitle, size = 13.5.sp, weight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
-            // What the first person said, from their bubble.
-            val first = people.firstOrNull()
-            if (first != null && first.count > 0 && !first.typing) {
-                val s = spots[0]
-                val x = w * s.x + (s.d / 2 - 14).dp
-                val next = if (spots.size > 1) w * spots[1].x - (spots[1].d / 2).dp - 4.dp else w - 14.dp
-                val text = repo.previewOf(first.conv).ifBlank { "Sent something" }
-                Box(
-                    Modifier.offset(x = x, y = if (spots.size == 1) 86.dp else 62.dp).widthIn(max = (next - x).coerceIn(110.dp, 300.dp))
-                        .clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 7.dp)).background(t.ink).clickable { onOpen(first.conv.id) }.padding(horizontal = 14.dp, vertical = 10.dp),
-                ) { T(text, size = 14.sp, weight = FontWeight.Medium, lineHeight = 18.sp, color = if (t.dark) Color(0xFF1A1E34) else Color.White, maxLines = if (spots.size == 1) 3 else 2) }
+        }
+        Spacer(Modifier.height(5.dp))
+        // ---- what they said ----
+        val fill = t.ink.copy(alpha = if (t.dark) 0.13f else 0.07f)
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).drawBehind {
+                // The bubble and its tail are one shape, so the see-through color never doubles up.
+                val top = 10.dp.toPx(); val r = 24.dp.toPx(); val w = 13.dp.toPx()
+                val pos = pager.currentPage + pager.currentPageOffsetFraction + 0.5f
+                val x = (if (many) slot.toPx() * pos - faces.value else size.width / people.size * pos).coerceIn(r + w * 0.6f, size.width - r - w * 0.6f)
+                drawPath(Path().apply {
+                    moveTo(r, top); lineTo(x - w, top)
+                    cubicTo(x - w * 0.45f, top, x - w * 0.3f, 0f, x, 0f)
+                    cubicTo(x + w * 0.3f, 0f, x + w * 0.45f, top, x + w, top)
+                    lineTo(size.width - r, top)
+                    arcTo(androidx.compose.ui.geometry.Rect(size.width - 2 * r, top, size.width, top + 2 * r), -90f, 90f, false)
+                    arcTo(androidx.compose.ui.geometry.Rect(size.width - 2 * r, size.height - 2 * r, size.width, size.height), 0f, 90f, false)
+                    arcTo(androidx.compose.ui.geometry.Rect(0f, size.height - 2 * r, 2 * r, size.height), 90f, 90f, false)
+                    arcTo(androidx.compose.ui.geometry.Rect(0f, top, 2 * r, top + 2 * r), 180f, 90f, false)
+                    close()
+                }, fill)
+            }.padding(top = 10.dp),
+        ) {
+            HorizontalPager(
+                pager,
+                Modifier.fillMaxWidth().layout { m, c ->
+                    // As tall as the person you're on, easing toward the next one's height as you slide.
+                    val pos = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, live.lastIndex.coerceAtLeast(0).toFloat())
+                    fun h(i: Int) = live.getOrNull(i)?.let { heights[it.conv.id] } ?: 84.dp.roundToPx()
+                    val a = pos.toInt(); val f = pos - a
+                    val hh = (h(a) + (h((a + 1).coerceAtMost(live.lastIndex.coerceAtLeast(0))) - h(a)) * f).toInt().coerceAtLeast(1)
+                    val p = m.measure(c.copy(minHeight = hh, maxHeight = hh))
+                    layout(p.width, hh) { p.place(0, 0) }
+                }.clip(RoundedCornerShape(24.dp)),
+                beyondViewportPageCount = 1, userScrollEnabled = people.size > 1, verticalAlignment = Alignment.Top,
+                key = { live.getOrNull(it)?.conv?.id ?: it },
+            ) { page ->
+                val r = live.getOrNull(page) ?: return@HorizontalPager
+                Said(r, open, nav, Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).onSizeChanged { heights[r.conv.id] = it.height }.then(if (motion) Modifier.animateContentSize(spring(0.86f, 420f)) else Modifier)) { open = !open }
             }
+        }
+        // ---- answer ----
+        AnimatedVisibility(open, enter = expandVertically(spring(0.86f, 420f)) + fadeIn(tween(180, 40)), exit = shrinkVertically(spring(0.95f, 500f)) + fadeOut(tween(110))) {
+            Answer(cur, drafts[cur.conv.id].orEmpty(), { drafts[cur.conv.id] = it }, nav, fill) { drafts.remove(cur.conv.id); focus.clearFocus(); open = false }
         }
     }
 }
 
-/** One person opened in place: their latest messages, quick replies and a reply box. Swipe sideways for the next person. */
+/** What one person said: the new messages, or the last thing between you. Opened, it shows more, and holding one reacts. */
 @Composable
-private fun OpenPerson(r: Reacher, people: List<Reacher>, nav: Nav, onPick: (String) -> Unit, onClose: () -> Unit) {
+private fun Said(r: Reacher, open: Boolean, nav: Nav, modifier: Modifier, onTap: () -> Unit) {
     val repo = LocalRepo.current
     val t = LocalTok.current
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val uri = LocalUriHandler.current
     val c = r.conv
-    val dx = remember { Animatable(0f) }
     LaunchedEffect(c.id) { if (repo.msgs[c.id].isNullOrEmpty()) repo.loadMessages(c.id) }
-    val at = people.indexOfFirst { it.conv.id == c.id }
-    val chip = t.ink.copy(alpha = if (t.dark) 0.14f else 0.07f)
-    fun next(): String? = people.getOrNull(at + 1)?.conv?.id ?: people.firstOrNull { it.conv.id != c.id }?.conv?.id
-    fun sent() { repo.markRead(c.id); repo.toast("Sent to ${c.shortTitle}"); onClose() }
-    Column(
-        Modifier.fillMaxWidth().graphicsLayer { translationX = dx.value; alpha = 1f - (kotlin.math.abs(dx.value) / size.width).coerceIn(0f, 0.5f) }
-            .pointerInput(c.id, people.size) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        val far = kotlin.math.abs(dx.value) > size.width * 0.18f
-                        val to = if (dx.value < 0) people.getOrNull(at + 1) else people.getOrNull(at - 1)
-                        if (far && to != null) onPick(to.conv.id)
-                        scope.launch { dx.animateTo(0f, spring(0.7f, 500f)) }
-                    },
-                    onDragCancel = { scope.launch { dx.animateTo(0f, spring(0.7f, 500f)) } },
-                ) { ch, d -> ch.consume(); scope.launch { dx.snapTo(dx.value + d * 0.6f) } }
-            }.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.clip(CircleShape).press(0.94f) { nav.openChat(c.id) }) { WhoAvatar(whoOf(c, repo, t), 58.dp, 19.sp) }
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f)) {
-                T(if (c.group) c.title else c.shortTitle, size = 20.sp, weight = FontWeight.Bold, letterSpacing = (-0.4).sp, maxLines = 1)
-                T(if (r.typing) "Typing…" else if (r.count > 0) "${r.count} new · ${listTime(c.ts)}" else listTime(c.ts), size = 13.5.sp, color = t.soft, maxLines = 1)
-            }
-            @Composable fun round(icon: String, go: () -> Unit) = Box(Modifier.size(42.dp).clip(CircleShape).background(chip).press(0.9f, go), contentAlignment = Alignment.Center) { Ico(icon, t.ink, 18.dp, 2f) }
-            round(Icons.message) { nav.openChat(c.id) }
-            Spacer(Modifier.width(8.dp))
-            round(Icons.close, onClose)
+    val all = (repo.msgs[c.id] ?: emptyList()).filter { it.visible && !it.isSys }
+    val list = if (open) all.takeLast(r.count.coerceIn(4, 8)) else if (r.count > 0) all.filter { !it.fromMe }.takeLast(r.count.coerceAtMost(3)) else all.takeLast(1)
+    var reactOn by remember(open) { mutableStateOf<String?>(null) }
+    val soft = t.ink.copy(alpha = if (t.dark) 0.14f else 0.08f)
+    Column(modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onTap).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (list.isEmpty()) {
+            val text = repo.previewOf(c)
+            if (text.isNotBlank() || !r.typing) T((if (c.fromMe) "You: " else "") + (onlyLink(text)?.first ?: shortLinks(text)).ifBlank { "Sent something" }, size = 16.sp, lineHeight = 22.sp, maxLines = 4)
         }
-        // Everything new from them (up to four), or the last few if you're caught up.
-        val all = (repo.msgs[c.id] ?: emptyList()).filter { it.visible && !it.isSys }
-        val list = all.takeLast(r.count.coerceIn(2, 4))
-        var reactOn by remember { mutableStateOf<String?>(null) }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (list.isEmpty()) T(repo.previewOf(c), size = 15.5.sp, lineHeight = 21.sp, maxLines = 6, modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(chip).padding(horizontal = 16.dp, vertical = 10.dp))
-            list.forEachIndexed { i, m ->
-                Column(Modifier.align(if (m.fromMe) Alignment.End else Alignment.Start)) {
-                    val pic = m.media.firstOrNull { it.isImage || it.isVideo }
-                    if (pic != null) MediaTile(m, pic, c.copy(group = false), Modifier.size(168.dp, 118.dp), radius = 20) { openMedia(ctx, repo, nav, pic) }
-                    if (m.text.isNotBlank() || pic == null) T(
-                        if (m.text.isNotBlank()) m.text else msgPreview(m), size = 15.5.sp, lineHeight = 21.sp, color = if (m.fromMe) t.outInk else t.ink, maxLines = 6,
-                        modifier = Modifier.padding(top = if (pic != null) 5.dp else 0.dp).widthIn(max = 300.dp).clip(if (i == list.lastIndex && !m.fromMe) RoundedCornerShape(22.dp, 22.dp, 22.dp, 8.dp) else RoundedCornerShape(22.dp))
-                            .background(if (m.fromMe) Brush.verticalGradient(listOf(t.outTop, t.outBottom)) else SolidColor(chip))
-                            .pointerInput(m.key) { detectTapGestures(onLongPress = { reactOn = if (reactOn == m.key) null else m.key }, onTap = { reactOn = null }) }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                    AnimatedVisibility(reactOn == m.key) {
-                        Row(Modifier.padding(top = 4.dp).clip(RoundedCornerShape(20.dp)).background(chip).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                            listOf("❤️", "😂", "👍", "😮", "😢", "🙏").forEach { e -> T(e, size = 20.sp, modifier = Modifier.clip(CircleShape).clickable { repo.react(m, e); reactOn = null }.padding(6.dp)) }
-                        }
+        var before = ""
+        list.forEachIndexed { i, m ->
+            val sender = if (m.fromMe) "" else c.people.firstOrNull { it.id == m.participantId }?.short ?: m.senderFirst
+            val named = c.group && sender.isNotBlank() && sender != before
+            before = sender
+            val lines = if (open) 12 else if (list.size == 1) 4 else 2
+            Column(if (m.fromMe && open) Modifier.align(Alignment.End) else Modifier) {
+                if (named) T(sender, size = 13.sp, weight = FontWeight.SemiBold, color = t.soft, maxLines = 1, modifier = Modifier.padding(bottom = 1.dp))
+                val pic = m.media.firstOrNull { it.isImage || it.isVideo }
+                // Closed, only the newest picture shows, so the bubble stays easy to scan.
+                if (pic != null && (open || i == list.lastIndex)) MediaTile(m, pic, c.copy(group = false), Modifier.size(if (open) 188.dp else 148.dp, if (open) 134.dp else 104.dp), radius = 16) { if (open) openMedia(ctx, repo, nav, pic) else onTap() }
+                val link = onlyLink(m.text)
+                val hold = if (open) Modifier.pointerInput(m.key) { detectTapGestures(onLongPress = { reactOn = if (reactOn == m.key) null else m.key }, onTap = { if (reactOn != null) reactOn = null else onTap() }) } else Modifier
+                if (link != null) Row(
+                    Modifier.padding(top = if (pic != null) 6.dp else 0.dp).clip(RoundedCornerShape(14.dp)).background(soft).then(if (open) Modifier.clickable { runCatching { uri.openUri(if ("://" in link.second) link.second else "https://" + link.second) } } else Modifier).padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) { Ico(Icons.link, t.ink, 16.dp, 2f); T(link.first, size = 15.sp, weight = FontWeight.SemiBold, maxLines = 1) }
+                else if (m.text.isNotBlank() || pic == null) {
+                    val text = shortLinks(m.text.ifBlank { msgPreview(m) })
+                    val pad = Modifier.padding(top = if (pic != null) 6.dp else 0.dp)
+                    if (m.fromMe && open) T(text, size = 15.5.sp, lineHeight = 21.sp, color = t.outInk, maxLines = lines, modifier = pad.widthIn(max = 260.dp).clip(RoundedCornerShape(20.dp)).background(Brush.verticalGradient(listOf(t.outTop, t.outBottom))).then(hold).padding(horizontal = 14.dp, vertical = 8.dp))
+                    else T(if (m.fromMe) "You: $text" else text, size = 16.sp, lineHeight = 22.sp, maxLines = lines, modifier = pad.then(hold))
+                }
+                AnimatedVisibility(reactOn == m.key) {
+                    Row(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(20.dp)).background(soft).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                        listOf("❤️", "😂", "👍", "😮", "😢", "🙏").forEach { e -> T(e, size = 20.sp, modifier = Modifier.clip(CircleShape).clickable { repo.react(m, e); reactOn = null }.padding(6.dp)) }
                     }
                 }
             }
         }
-        val last = all.lastOrNull { !it.fromMe }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            quickReplies(last?.text ?: c.preview).forEach { q -> Chip(q, chip) { repo.send(c.id, q); sent() } }
-            if (last != null) listOf("❤️", "😂").forEach { e -> Chip(e, chip) { repo.react(last, e); repo.markRead(c.id); onClose() } }
+        if (r.typing) Box(Modifier.padding(vertical = 6.dp)) { TypingDots(t.ink, 7.dp) }
+        T(if (r.typing) "Typing now" else r.why.ifBlank { listTime(c.ts) }, size = 13.sp, color = t.soft, maxLines = 1)
+    }
+}
+
+/** Quick replies, a heart, "Mark read" and a reply box for whoever you're on. */
+@Composable
+private fun Answer(r: Reacher, draft: String, onDraft: (String) -> Unit, nav: Nav, chip: Color, onDone: () -> Unit) {
+    val repo = LocalRepo.current
+    val t = LocalTok.current
+    val c = r.conv
+    val last = (repo.msgs[c.id] ?: emptyList()).lastOrNull { it.visible && !it.isSys && !it.fromMe }
+    val quiet = r.doneId.startsWith("hi|")
+    fun clear() { if (r.count > 0) repo.markRead(c.id); if (r.doneId.isNotEmpty()) dismissUpcoming(repo, r.doneId) }
+    fun send(text: String) { repo.send(c.id, text); clear(); repo.toast("Sent to ${faceName(c)}"); onDone() }
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (!quiet && last != null) listOf("❤️", "😂").forEach { e -> Chip(e, chip) { repo.react(last, e); clear(); onDone() } }
+            (if (quiet) listOf("Hey, how have you been?", "Long time no talk 😄") else quickReplies(last?.text ?: c.preview)).forEach { q -> Chip(q, chip) { send(q) } }
+            if (r.count > 0) Chip("Mark read", chip) { clear(); onDone() }
+            else if (r.doneId.isNotEmpty()) Chip(if (quiet) "Not now" else "Done", chip) { clear(); onDone() }
         }
-        var text by remember(c.id) { mutableStateOf("") }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(46.dp).clip(CircleShape).background(chip).press(0.9f) { nav.openChat(c.id) }, contentAlignment = Alignment.Center) { Ico(Icons.message, t.ink, 19.dp, 2f) }
             Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(chip).padding(horizontal = 17.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                if (text.isEmpty()) T("Message ${if (c.group) c.title else c.shortTitle}", size = 15.sp, color = t.soft, maxLines = 1)
-                BasicTextField(text, { text = it }, textStyle = TextStyle(fontFamily = Geist, fontSize = 15.sp, color = t.ink), cursorBrush = SolidColor(t.ink), maxLines = 4, modifier = Modifier.fillMaxWidth())
+                if (draft.isEmpty()) T("Message ${faceName(c)}", size = 15.sp, color = t.soft, maxLines = 1)
+                BasicTextField(draft, onDraft, textStyle = TextStyle(fontFamily = Geist, fontSize = 15.sp, color = t.ink), cursorBrush = SolidColor(t.ink), maxLines = 4, modifier = Modifier.fillMaxWidth())
             }
-            Box(Modifier.size(46.dp).clip(CircleShape).background(if (text.isBlank()) chip else t.plusFlat).press(0.9f) { if (text.isNotBlank()) { repo.send(c.id, text.trim()); sent() } }, contentAlignment = Alignment.Center) {
-                Ico("M12 19V6M6 11l6-6 6 6", if (text.isBlank()) t.faint else t.plusInk, 19.dp, 2.2f)
-            }
-        }
-        // Everyone else waits below; tap a face to switch.
-        val rest = people.filter { it.conv.id != c.id }
-        if (rest.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, start = 2.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            rest.forEach { o ->
-                Box {
-                    Box(Modifier.clip(CircleShape).press(0.92f) { onPick(o.conv.id) }) { WhoAvatar(whoOf(o.conv, repo, t), 46.dp) }
-                    if (o.typing) Box(Modifier.align(Alignment.TopEnd).offset(10.dp, (-6).dp).clip(RoundedCornerShape(10.dp)).background(t.plusFlat).padding(horizontal = 7.dp, vertical = 6.dp)) { TypingDots(t.plusInk, 4.dp) }
-                    else if (o.count > 0) Count(o.count, Modifier.align(Alignment.TopEnd).offset(8.dp, (-6).dp).graphicsLayer { scaleX = 0.84f; scaleY = 0.84f })
-                }
+            Box(Modifier.size(46.dp).clip(CircleShape).background(if (draft.isBlank()) chip else t.plusFlat).press(0.9f) { if (draft.isNotBlank()) send(draft.trim()) }, contentAlignment = Alignment.Center) {
+                Ico("M12 19V6M6 11l6-6 6 6", if (draft.isBlank()) t.faint else t.plusInk, 19.dp, 2.2f)
             }
         }
     }
@@ -306,30 +401,6 @@ internal fun quickReplies(text: String): List<String> = if (text.trim().endsWith
 @Composable
 private fun Chip(text: String, bg: Color, ink: Color = LocalTok.current.ink, onClick: () -> Unit) =
     Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(bg).press(0.94f, onClick).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(text, size = 14.sp, weight = FontWeight.SemiBold, color = ink, maxLines = 1) }
-
-/** Nothing waiting: the little character naps. */
-@Composable
-private fun Quiet(companies: Boolean) {
-    val t = LocalTok.current
-    val motion = LocalMotion.current
-    Column(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box {
-            Buddy(132.dp, asleep = true)
-            if (motion) {
-                val tr = rememberInfiniteTransition(label = "zz")
-                repeat(3) { i ->
-                    val k by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(3600, easing = androidx.compose.animation.core.LinearEasing), initialStartOffset = androidx.compose.animation.core.StartOffset(i * 1200)), label = "z$i")
-                    T("z", size = (16 + i * 3).sp, weight = FontWeight.Bold, color = t.ink, modifier = Modifier.align(Alignment.TopEnd).graphicsLayer {
-                        translationX = (6f + 14f * k) * density; translationY = (18f - 34f * k) * density
-                        alpha = (if (k < 0.3f) k / 0.3f else (1f - k) / 0.7f) * 0.75f
-                    })
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        T(if (companies) "Nothing new from people" else "You’re all caught up", size = 20.sp, weight = FontWeight.Bold, letterSpacing = (-0.5).sp)
-    }
-}
 
 // ---------- photos people sent, as a slow slideshow ----------
 
@@ -419,6 +490,20 @@ internal fun CountTile(u: Upcoming, look: TodayLook, modifier: Modifier, onClick
     }
 }
 
+/** The countdown on its own, with no photos or code beside it: one slim line instead of a mostly empty card. */
+@Composable
+internal fun CountRow(u: Upcoming, look: TodayLook, modifier: Modifier, onClick: () -> Unit) {
+    val t = LocalTok.current
+    TodayCard(look, modifier, onClick = onClick, radius = 24) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(u.title, size = 15.5.sp, weight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            val n = daysTo(u.day)
+            T(if (n <= 0) "Today" else if (n == 1) "Tomorrow" else "$n days", size = 15.5.sp, weight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
 // ---------- waiting on you: questions you've read but haven't answered ----------
 
 internal class Ask(val conv: Conv, val text: String) { val id get() = "ask|${conv.id}|${conv.ts}" }
@@ -468,7 +553,7 @@ internal fun WaitingCard(list: List<Ask>, look: TodayLook, nav: Nav, modifier: M
 internal class Biz(val conv: Conv, val brand: String, val kind: String, val head: String, val sub: String, val code: String = "", val step: Int = 0, val url: String = "", val new: Boolean = false, val soon: Boolean = false, val text: String = "")
 
 private val BrandRx = Regex("^\\s*\\[?([A-Z0-9][\\w&'’. -]{1,22}?)\\]?\\s*[:|]\\s")
-private val OffRx = Regex("(?i)\\b(?:up to )?(\\d{1,2})\\s?% off|\\$(\\d{1,3}) off|\\b(free shipping|free delivery|buy one,? get one|bogo)\\b")
+private val OffRx = Regex("(?i)\\b(?:up to )?(\\d{1,2})\\s?% off|\\$(\\d{1,3}) off|\\b(free shipping|free delivery|buy (?:one|1),? get (?:one|1)|bogo)\\b|\\bsave (?:up to )?(\\d{1,2})\\s?%")
 private val EndsRx = Regex("(?i)\\b(ends? (?:tonight|today|tomorrow|soon|sunday|monday|tuesday|wednesday|thursday|friday|saturday)|today only|tonight only|last day|last chance|final hours|(?:until|thru|through|expires|exp\\.?) (?:midnight|tonight|today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\\d{1,2}/\\d{1,2}))\\b")
 private val PromoRx = Regex("(?:(?i:code|promo|use|enter)):?\\s+[\"“']?([A-Z][A-Z0-9]{3,13})\\b")
 
@@ -500,7 +585,7 @@ internal fun companyTexts(repo: Repo, now: Long): List<Biz> {
             else -> null
         }
         order ?: OffRx.find(text)?.let { m ->
-            val head = when { m.groupValues[1].isNotEmpty() -> "${m.groupValues[1]}% off"; m.groupValues[2].isNotEmpty() -> "$${m.groupValues[2]} off"; else -> m.groupValues[3].lowercase().replaceFirstChar { it.uppercase() }.let { if (it.startsWith("Bogo") || it.startsWith("Buy")) "Buy one, get one" else it } }
+            val head = when { m.groupValues[4].isNotEmpty() -> "${m.groupValues[4]}% off"; m.groupValues[1].isNotEmpty() -> "${m.groupValues[1]}% off"; m.groupValues[2].isNotEmpty() -> "$${m.groupValues[2]} off"; else -> m.groupValues[3].lowercase().replaceFirstChar { it.uppercase() }.let { if (it.startsWith("Bogo") || it.startsWith("Buy")) "Buy one, get one" else it } }
             val e = EndsRx.find(text)?.value.orEmpty()
             val ends = e.lowercase().replaceFirstChar { it.uppercase() }.replace(Regex("^(Thru|Through)"), "Until").replace(Regex("(sun|mon|tues|wednes|thurs|fri|satur)day")) { d -> d.value.replaceFirstChar { it.uppercase() } }
             biz("deal", head, ends.ifBlank { listTime(c.ts) }, PromoRx.find(text)?.groupValues?.get(1).orEmpty(), soon = Regex("(?i)tonight|today|last|final|midnight").containsMatchIn(e))
@@ -624,35 +709,13 @@ internal fun CompaniesSheet(open: String?, list: List<Biz>, nav: Nav, onClose: (
     }
 }
 
-// ---------- say hi: people you haven't talked to in a while ----------
+// ---------- people you haven't talked to in a while ----------
 
 internal fun quietFriends(repo: Repo, now: Long): List<Conv> {
     val p = repo.prefs.state
     val trashed = repo.trashedChats()
+    val gone = p.lines("todayDismissed").toSet()
     return repo.convs.values.filter { c ->
-        c.status == "active" && !c.group && c.known && !automated(c, c.preview) && !p.isMuted(c.id) && c.id !in trashed && now - c.ts in 5 * 86_400_000L..150 * 86_400_000L
+        c.status == "active" && !c.group && c.known && !automated(c, c.preview) && !p.isMuted(c.id) && c.id !in trashed && now - c.ts in 5 * 86_400_000L..150 * 86_400_000L && quietId(c) !in gone
     }.sortedWith(compareByDescending<Conv> { it.id in p.pinned || it.id in p.favs }.thenByDescending { it.ts }).take(4)
-}
-
-@Composable
-internal fun SayHiCard(list: List<Conv>, look: TodayLook, nav: Nav, modifier: Modifier) {
-    val repo = LocalRepo.current
-    val t = LocalTok.current
-    TodayCard(look, modifier) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-            CardLabel("Say hi")
-            Row(Modifier.fillMaxWidth()) {
-                list.forEach { c ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).press(0.95f) { nav.openChat(c.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        WhoAvatar(whoOf(c, repo, t), 58.dp, 19.sp)
-                        Spacer(Modifier.height(7.dp))
-                        T(c.shortTitle, size = 13.5.sp, weight = FontWeight.SemiBold, maxLines = 1)
-                        val d = ((System.currentTimeMillis() - c.ts) / 86_400_000L).toInt()
-                        T(if (d < 14) "$d days" else if (d < 60) "${d / 7} weeks" else "${d / 30} months", size = 12.5.sp, color = t.soft, maxLines = 1)
-                    }
-                }
-                repeat((4 - list.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
 }
