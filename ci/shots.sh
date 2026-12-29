@@ -24,6 +24,8 @@ shot() {
   local name="$1"; shift
   # A commit marked [today] only shoots Today, the icons and the style previews.
   if [ -n "$ONLY" ] && ! echo "$name" | grep -qE "$ONLY"; then return; fi
+  # If the emulator itself has quit, there's nothing left to shoot: end the run instead of waiting on it.
+  if ! timeout 10 adb get-state > /dev/null 2>&1; then sleep 10; timeout 10 adb get-state > /dev/null 2>&1 || { echo "emulator gone before: $name" >> ci-logs/crashes.txt; exit 0; }; fi
   timeout 20 adb shell am force-stop $PKG
   timeout 10 adb logcat -b crash -c
   timeout 40 adb shell am start -W -n $PKG/.IconClassic --ez demo true "$@" > /dev/null || echo "start timed out: $name" >> ci-logs/crashes.txt
@@ -344,3 +346,5 @@ WAIT=6 shot 00x-liquid-settings --es route settings --es glass "'Liquid Glass'"
 WAIT=6 shot 00y-liquid-appearance --es route appearance --es glass "'Liquid Glass'"
 WAIT=6 shot 00za-liquid-home --es glass "'Liquid Glass'"
 shot 09g-home-liquid --es glass "'Liquid Glass'"
+# Last, because drawing moving water without a graphics chip is hard on the emulator.
+WAIT=8 shot 000-today-moving --ez move true --es start Today --es hour 18 --es mode Dark --es theme Blue

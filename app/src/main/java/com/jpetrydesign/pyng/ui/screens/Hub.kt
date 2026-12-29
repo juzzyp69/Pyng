@@ -445,7 +445,7 @@ internal fun WaitingCard(list: List<Ask>, look: TodayLook, nav: Nav, modifier: M
     TodayCard(look, modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CardLabel("Waiting on you")
-            list.take(2).forEach { a ->
+            list.take(2).forEachIndexed { i, a ->
                 SwipeRow("Done", Icons.check, { dismissUpcoming(repo, a.id) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Row(verticalAlignment = Alignment.Bottom) {
@@ -453,7 +453,8 @@ internal fun WaitingCard(list: List<Ask>, look: TodayLook, nav: Nav, modifier: M
                             Spacer(Modifier.width(10.dp))
                             T(a.text, size = 15.5.sp, lineHeight = 21.sp, maxLines = 3, modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(22.dp, 22.dp, 22.dp, 8.dp)).background(chip).clickable { nav.openChat(a.conv.id) }.padding(horizontal = 16.dp, vertical = 10.dp))
                         }
-                        Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        // Quick answers for the newest one; tap an older one to open it.
+                        if (i == 0) Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             listOf("Yes!", "Let me check").forEach { q -> Chip(q, chip) { repo.send(a.conv.id, q); repo.toast("Sent to ${a.conv.shortTitle}") } }
                             Box(Modifier.size(36.dp).clip(CircleShape).background(chip).press(0.9f) { nav.openChat(a.conv.id) }, contentAlignment = Alignment.Center) { Ico(Icons.message, t.ink, 16.dp, 2f) }
                         }
