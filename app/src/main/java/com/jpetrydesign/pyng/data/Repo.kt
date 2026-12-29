@@ -1414,11 +1414,18 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
             conv("c2", "Mom", listOf(mom), "Dinner Sunday at 5:00 PM? Bring the good salad", 20, unread = true),
             conv("c3", "Design crew", listOf(marcus, nina, ava), "The pinned grid looks so clean", 45, group = true),
             conv("c4", "Ava Morales", listOf(ava), "Yes!! Can not wait", 70, fromMe = false),
-            conv("c5", "227767", listOf(person("p6", "227767", "227767", false)), "Your verification code is 118895. It expires in 10 minutes.", 90, unread = true, rcs = false),
+            conv("c5", "227767", listOf(person("p6", "227767", "227767", false)), "Your verification code is 118895. It expires in 10 minutes.", 5, unread = true, rcs = false),
             conv("c6", "Priya Shah", listOf(person("p7", "Priya Shah", "(303) 555-0185")), "Sounds good, see you then", 130, fromMe = true, read = true),
             conv("c7", "Marcus Reed", listOf(marcus), "Game night Friday at 7:00 PM?", 600),
             conv("c8", "(855) 410-2291", listOf(person("p8", "", "(855) 410-2291", false)), "USPS: Your package is on hold due to an unpaid \$1.95 redelivery fee. Pay now: https://usps-redelivery-help.top/track", 700, rcs = false),
             conv("c9", "Nina Kask", listOf(nina), "Look who claimed my spot on the couch", 1500),
+            conv("c11", "58291", listOf(person("p11", "58291", "58291", false)), "Bean Bar: 25% off every bag, ends tonight. Use code BREW25 at beanbar.example", 55, unread = true, rcs = false),
+            conv("c12", "74410", listOf(person("p12", "74410", "74410", false)), "Fernway: \$10 off your next plant through Friday. Code FERN10", 240, unread = true, rcs = false),
+            conv("c13", "62045", listOf(person("p13", "62045", "62045", false)), "Parcelo: Your package is out for delivery and will arrive by 8 PM", 300, unread = true, rcs = false),
+            conv("c14", "Chase Kim", listOf(person("p14", "Chase Kim", "(303) 555-0137")), "So when are we playing Smash?", 400),
+            conv("c15", "Peyton Ellis", listOf(person("p15", "Peyton Ellis", "(303) 555-0148")), "Talk soon!", 13000),
+            conv("c16", "Rachel Dunn", listOf(person("p16", "Rachel Dunn", "(720) 555-0121")), "That was so fun", 21000),
+            conv("c17", "Josh Park", listOf(person("p17", "Josh Park", "(720) 555-0109")), "Haha ok deal", 43000),
             conv("c10", "Chris Novak", listOf(person("p9", "Chris Novak", "(720) 555-0156")), "Haha that is perfect", 3000, status = "archived"),
         )
         list.forEach { convs[it.id] = it }
@@ -1449,6 +1456,7 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
             msg("c2", false, "Dinner Sunday at 5:00 PM? Bring the good salad", 20),
         )
         msgs["c8"] = listOf(msg("c8", false, convs["c8"]!!.preview, 700))
+        listOf("c5" to 5L, "c11" to 55L, "c12" to 240L, "c13" to 300L, "c14" to 400L).forEach { (id, ago) -> msgs[id] = listOf(msg(id, false, convs[id]!!.preview, ago)) }
         // A sample photo and a shared contact, so the photo viewer and contact card can be checked.
         runCatching {
             val dir = File(app.cacheDir, "demo").apply { mkdirs() }

@@ -85,13 +85,18 @@ private fun todayKey(now: Long = System.currentTimeMillis()) = SimpleDateFormat(
 
 // ---------- cards: order, on/off, hidden for today ----------
 
-val CARD_IDS = listOf("missed", "coming", "shared", "code")
-fun cardName(id: String) = when (id) { "missed" -> "Missed"; "coming" -> "Coming up"; "shared" -> "Shared with you"; else -> "Codes" }
+val CARD_IDS = listOf("missed", "waiting", "shared", "code", "companies", "coming", "hi")
+fun cardName(id: String) = when (id) {
+    "missed" -> "Who reached out"; "waiting" -> "Waiting on you"; "shared" -> "Photos"; "code" -> "Codes"
+    "companies" -> "From companies"; "coming" -> "Coming up"; else -> "Say hi"
+}
 
-/** Your card order, with any card added later slotted in at the end. */
+/** Your card order, with any card added later slotted in after the ones that come before it. */
 fun cardOrder(p: AppPrefs): List<String> {
-    val saved = p.opt("todayCards").split(',').filter { it in CARD_IDS }
-    return saved + CARD_IDS.filter { it !in saved }
+    val out = p.opt("todayCards").split(',').filter { it in CARD_IDS }.toMutableList()
+    if (out.isEmpty()) return CARD_IDS
+    CARD_IDS.forEachIndexed { i, id -> if (id !in out) out.add(out.indexOf(CARD_IDS.take(i).lastOrNull { it in out }) + 1, id) }
+    return out
 }
 
 fun cardShown(p: AppPrefs, id: String): Boolean =

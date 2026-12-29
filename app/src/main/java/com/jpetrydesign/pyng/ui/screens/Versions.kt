@@ -37,15 +37,27 @@ data class Release(val version: String, val date: String, val added: List<String
 val RELEASES = listOf(
     Release(
         "0.9.9.9", "Dec 28, 2026",
+        highlights = listOf(
+            Highlight("Today is a hub", "People float in as bubbles, and more waiting makes a bigger one. Tap someone to read and answer right there, then swipe to the next person.", "today", covers = listOf(0)),
+            Highlight("Scenes", "Ocean, Mountain and City change through the day with your phone's clock. Ocean rolls in slowly, with a little light on the water.", "icon", covers = listOf(1)),
+        ),
         added = listOf(
-            "What's unread now lives in Today, so Messages opens straight to your chats",
+            "Who reached out: people as bubbles on Today\nTap one for their messages, quick replies and a reply box. Dots show when someone's typing",
+            "Ocean, Mountain and City backgrounds for Today, each with a morning, midday, evening and night\nTint them any color, or turn off Follow the time of day to keep one",
+            "Photos people sent play as a slow slideshow\nTap the heart to love one",
+            "From companies: deals with their codes and end dates, orders and how far along they are, and everything else",
+            "Waiting on you: questions you've read but haven't answered\nSwipe one away when it's done",
+            "A countdown to the next birthday, holiday or date you saved",
+            "Say hi: people you haven't talked to in a while, when you're all caught up",
+            "Eight new app icons: Buddy, Buddy night, Besties, Kitty, Pup, Dozy, Jelly and Ink",
+            "What's unread now lives in Today, so Messages opens straight to your chats\nA dot on the star says something's waiting",
         ),
         fixed = listOf(
+            "Frosted pieces have no light edges or outlines anymore, just the blur and a very light shadow",
             "Names under reactions are no longer cut off",
             "Chat previews always show the whole conversation, status included",
             "The Reactions preview shows a few people at a comfortable size, with your message above",
             "Sheets no longer let the page's words show through",
-            "Frosted pieces have no light edges or outlines anymore, just the blur and a very light shadow",
         ),
     ),
     Release(

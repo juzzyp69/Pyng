@@ -88,8 +88,9 @@ fun rampOf(c: Color, dark: Boolean, ground: Color? = null): Ramp {
     else Ramp(g, lerp(g, c, 0.42f), lerp(c, Color.White, 0.12f))
 }
 
-/** Today's background mode, with the older names folded in. */
-fun todayMode(p: AppPrefs): String = when (val m = p.opt("todayBg")) { "Shifting", "Time of day", "Photo" -> m; else -> "Color" }
+/** Today's background: a scene, your color, or your photo. */
+val TODAY_MODES = SCENES + listOf("Color", "Shifting", "Photo")
+fun todayMode(p: AppPrefs): String = p.opt("todayBack").takeIf { it in TODAY_MODES } ?: "Ocean"
 
 /** The one or two colors Today is built from: your app's, or the ones you picked for Today. */
 fun todayColors(p: AppPrefs, t: Tok): Pair<Color, Color?> {
@@ -101,31 +102,6 @@ fun todayColors(p: AppPrefs, t: Tok): Pair<Color, Color?> {
     val a = runCatching { hex(p.opt("todayColor")) }.getOrDefault(t.p)
     val b = p.opt("todayColor2").takeIf { it.isNotEmpty() }?.let { runCatching { hex(it) }.getOrNull() }
     return a to b
-}
-
-private val TIME_L = listOf(
-    Ramp(hex("#FBF1EC"), hex("#F7B9A0"), hex("#E88AA5")), // morning
-    Ramp(hex("#EDF3FB"), hex("#9CC8F2"), hex("#4F86F0")), // midday
-    Ramp(hex("#F4EEF8"), hex("#C9A2E8"), hex("#F08A6E")), // evening
-    Ramp(hex("#E9ECF6"), hex("#8E9BD8"), hex("#3B4FB8")), // night
-)
-private val TIME_D = listOf(
-    Ramp(hex("#0B0508"), hex("#8A3A4A"), hex("#F4A07E")),
-    Ramp(hex("#03060D"), hex("#1E5FD8"), hex("#7FC4F0")),
-    Ramp(hex("#08040C"), hex("#5A2A9A"), hex("#F07C5C")),
-    Ramp(hex("#020309"), hex("#151F66"), hex("#5468D8")),
-)
-
-/** Morning 5–10, midday 10–17, evening 17–21, night after; each eases into the next over its last hour. */
-private fun timeRamp(dark: Boolean, nowMs: Long): Ramp {
-    val list = if (dark) TIME_D else TIME_L
-    val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
-    val h = cal.get(java.util.Calendar.HOUR_OF_DAY) + cal.get(java.util.Calendar.MINUTE) / 60f
-    val starts = floatArrayOf(5f, 10f, 17f, 21f)
-    val i = when { h >= 21f || h < 5f -> 3; h >= 17f -> 2; h >= 10f -> 1; else -> 0 }
-    val next = starts[(i + 1) % 4]
-    val left = ((next - h) + 24f) % 24f
-    return if (left < 1f) list[i].mixWith(list[(i + 1) % 4], 1f - left) else list[i]
 }
 
 /** The three colors for this moment. [sec] is the running clock, so two colors and Shifting drift slowly. */
@@ -143,7 +119,6 @@ fun todayRamp(mode: String, p: AppPrefs, t: Tok, sec: Float): Ramp {
             val ease = f * f * (3f - 2f * f)
             rampOf(hueShift(a, stops[i]), dark, ground).mixWith(rampOf(hueShift(a, stops[(i + 1) % 4]), dark, ground), ease)
         }
-        "Time of day" -> timeRamp(dark, System.currentTimeMillis())
         else -> if (b == null) rampOf(a, dark, ground) else {
             // Two colors take turns: one fills the soft middle while the other lights the brightest spots.
             val ra = rampOf(a, dark, ground); val rb = rampOf(b, dark, ground)

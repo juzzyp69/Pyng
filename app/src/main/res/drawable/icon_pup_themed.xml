@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- One-color icon: the phone tints it. Soft bubbles, solid face. -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.93" android:scaleY="0.93" android:translateY="0.37">
+        <path android:pathData="M71,37.5 C80,36.5 84.5,45 83.5,54 C83,59.5 76.5,60.5 74,55.5 C71.5,50.5 67.5,45 65.5,39.5 Z" android:fillColor="#99FFFFFF"/>
+        <path android:pathData="M37,37.5 C28,36.5 23.5,45 24.5,54 C25,59.5 31.5,60.5 34,55.5 C36.5,50.5 40.5,45 42.5,39.5 Z" android:fillColor="#99FFFFFF"/>
+        <path android:pathData="M59.50,35.00 L48.50,35.00 A18,18 0 0 0 30.50,53.00 L30.50,54.00 A18,18 0 0 0 48.50,72.00 L59.14,72.00 C61.66,72.00 63.82,71.82 65.62,71.28 C68.50,73.95 71.74,75.64 74.62,76.16 C76.78,76.42 77.86,75.25 76.60,74.21 C74.62,72.52 73.90,69.48 74.08,65.16 C76.24,61.56 77.50,57.96 77.50,54.00 L77.50,53.00 A18,18 0 0 0 59.50,35.00 Z" android:fillColor="#73FFFFFF"/>
+        <path android:pathData="M51.30,58.60 a2.70,1.90 0 1 0 5.40,0 a2.70,1.90 0 1 0 -5.40,0 Z" android:fillColor="#FFFFFFFF"/>
+        <path android:pathData="M42.42,53.40 a2.46,3.54 0 1 0 4.92,0 a2.46,3.54 0 1 0 -4.92,0 Z" android:fillColor="#FFFFFFFF"/>
+        <path android:pathData="M60.66,53.40 a2.46,3.54 0 1 0 4.92,0 a2.46,3.54 0 1 0 -4.92,0 Z" android:fillColor="#FFFFFFFF"/>
+        <path android:pathData="M50.76,57.00 q3.24,3.96 6.48,0" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.86" android:strokeLineCap="round"/>
+    </group>
+</vector>

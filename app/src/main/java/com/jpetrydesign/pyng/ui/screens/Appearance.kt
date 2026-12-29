@@ -196,7 +196,7 @@ fun AppearanceScreen(nav: Nav) {
                 Hairline(72.dp)
                 // Where Pyng opens, and Today's background.
                 LookRow("Today", { todaySheet = true }) {
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))) { FlowBackground(todayMode(p).let { if (it == "Photo") "Color" else it }, p, t, move = false) }
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))) { TodayThumb(todayMode(p), p, t) }
                 }
                 Hairline(72.dp)
                 LookRow("App icon", { pick = "appIcon" }) { AppIconPreview(AppIcons.key(p.appIcon, AppIcons.colorFor(p, p.appIcon)), 40.dp) }
@@ -451,7 +451,7 @@ fun StyleTiles(k: String, pickWall: () -> Unit) {
                 "photoGroups" -> { cols = 2; pvH = 92.dp; tiles = listOf("Peek" to "Next photo peeks in", "Stack" to "Swipe to fan out", "Rail" to "Thumbnails beside", "Deck" to "Flick through").map { (n, sub) ->
                     Tile(n, sub, p.opt("photoGroups") == n, { repo.prefs.setOpt("photoGroups", n) }) { PhotoGroupMini(n, t) }
                 } }
-                "appIcon" -> { cols = 3; pvH = 84.dp; tiles = AppIcons.styles.map { st ->
+                "appIcon" -> { cols = 3; pvH = 84.dp; tiles = AppIcons.offered(p.appIcon).map { st ->
                     val color = AppIcons.colorFor(p, st)
                     Tile(st, null, p.appIcon == st, {
                         AppIcons.set(ctx, st, color); repo.prefs.edit { it.copy(appIcon = st) }
@@ -572,7 +572,10 @@ object AppIcons {
     /** A color choice for Soft or Duotone, with the two colors its swatch shows. */
     class Color2(val name: String, val a: Color, val b: Color)
 
-    val styles = listOf("Frost", "Frost dark", "Glass", "Soft", "Duotone", "Mono")
+    val styles = listOf("Buddy", "Buddy night", "Besties", "Kitty", "Pup", "Dozy", "Jelly", "Ink", "Glass", "Soft", "Duotone")
+    /** Earlier icons. Still offered to anyone using one, so an update never takes your icon away. */
+    private val earlier = listOf("Frost", "Frost dark", "Mono")
+    fun offered(cur: String) = styles + listOf(cur).filter { it in earlier }
     val colors = mapOf(
         "Soft" to listOf(
             Color2("Blue", hex("#D6E3FF"), hex("#4A86FF")), Color2("Rose", hex("#FFD9E5"), hex("#F0679A")),
@@ -598,6 +601,7 @@ object AppIcons {
         "Glass" -> "glass"
         "Mono" -> "mono"
         "Soft" -> "soft_" + (color ?: "Blue").lowercase()
+        in styles.take(8) -> style.lowercase().replace(' ', '_')
         else -> "duo_" + (color ?: "Midnight").lowercase()
     }
 
@@ -607,11 +611,13 @@ object AppIcons {
         "Frost dark" -> ".IconFrostDark"
         "Glass" -> ".IconGlass"
         "Mono" -> ".IconMono"
+        "Buddy night" -> ".IconBuddyNight"
+        in styles.take(8) -> ".Icon$style"
         "Soft" -> if (color == null || color == "Blue") ".IconSoft" else ".IconSoft$color"
         else -> if (color == null || color == "Midnight") ".IconDuotone" else ".IconDuo$color"
     }
 
-    private val allAliases: List<String> get() = styles.flatMap { st -> colors[st]?.map { alias(st, it.name) } ?: listOf(alias(st, null)) }
+    private val allAliases: List<String> get() = (styles + earlier).flatMap { st -> colors[st]?.map { alias(st, it.name) } ?: listOf(alias(st, null)) }
 
     fun set(ctx: android.content.Context, style: String, color: String? = null) {
         val pm = ctx.packageManager

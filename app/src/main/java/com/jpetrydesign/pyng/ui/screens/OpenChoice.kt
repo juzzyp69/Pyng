@@ -95,12 +95,14 @@ private fun Bar(w: Dp, h: Dp, c: Color) = Box(Modifier.size(w, h).clip(RoundedCo
 private fun MiniToday(t: Tok) {
     val r = rampOf(t.p, t.dark, t.bg)
     val card = if (t.dark) lerp(r.g, Color.Black, 0.35f).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.7f)
+    val p = com.jpetrydesign.pyng.ui.kit.LocalRepo.current.prefs.state
+    Box(Modifier.fillMaxSize()) { TodayThumb(todayMode(p), p, t) }
     Column(
-        Modifier.fillMaxSize().background(Brush.linearGradient(listOf(r.m, r.g, r.m.copy(alpha = 0.7f).let { lerp(r.g, it, 0.7f) }))).padding(horizontal = 10.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Bar(58.dp, 10.dp, t.ink.copy(alpha = 0.85f))
-        Bar(40.dp, 4.dp, t.ink.copy(alpha = 0.45f))
+        Bar(58.dp, 10.dp, Color.White.copy(alpha = 0.92f))
+        Bar(40.dp, 4.dp, Color.White.copy(alpha = 0.6f))
         Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(card).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Bar(34.dp, 5.dp, t.soft.copy(alpha = 0.6f)); Bar(60.dp, 7.dp, t.ink.copy(alpha = 0.8f)) }
             Box(Modifier.size(16.dp).clip(CircleShape).background(t.tone))

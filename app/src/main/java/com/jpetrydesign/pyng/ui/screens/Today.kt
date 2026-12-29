@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -104,6 +106,7 @@ import com.jpetrydesign.pyng.ui.kit.press
 import com.jpetrydesign.pyng.ui.theme.LocalTok
 import com.jpetrydesign.pyng.ui.theme.Tok
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -119,22 +122,36 @@ object HomeView {
 /** Today is on unless you turned it off (or haven't picked yet, when Chats shows until you do). */
 fun todayOn(p: AppPrefs) = p.opt("startOn") != "Off"
 
-/** The look of Today's surfaces: see-through cards over the moving color, frosted over a photo. */
-private class TodayLook(val card: Color, val dock: Color, val ground: Color, val photo: Boolean)
+/** The look of Today's surfaces: frosted cards over a scene or a photo, see-through ones over the moving color. */
+internal class TodayLook(val card: Color, val dock: Color, val ground: Color, val photo: Boolean, val scene: Boolean) {
+    /** Something is behind the cards worth blurring. */
+    val frosted get() = photo || scene
+}
 
 @Composable
-private fun todayLook(t: Tok, mode: String, p: AppPrefs): TodayLook {
+private fun todayLook(t: Tok, mode: String, p: AppPrefs, part: String): TodayLook {
+    if (mode in SCENES) return if (t.dark) TodayLook(Color(0xFF121426).copy(alpha = 0.34f), Color(0xFF121426).copy(alpha = 0.42f), sceneGround(part), photo = false, scene = true)
+        else TodayLook(Color.White.copy(alpha = 0.52f), Color.White.copy(alpha = 0.62f), lerp(sceneGround(part), Color.White, 0.6f), photo = false, scene = true)
     val r = todayRamp(mode, p, t, 3f)
     val photo = mode == "Photo" && p.opt("todayPhoto").isNotEmpty()
     return if (t.dark) TodayLook(
         card = lerp(r.g, Color.Black, 0.35f).copy(alpha = if (photo) 0.42f else 0.36f),
         dock = lerp(r.g, Color.Black, 0.2f).copy(alpha = 0.55f),
-        ground = r.g, photo = photo,
+        ground = r.g, photo = photo, scene = false,
     ) else TodayLook(
         card = Color.White.copy(alpha = if (photo) 0.55f else 0.62f),
         dock = Color.White.copy(alpha = 0.78f),
-        ground = r.g, photo = photo,
+        ground = r.g, photo = photo, scene = false,
     )
+}
+
+/** Today's frost: what's behind, well blurred, under a light tint, with a very light shadow and no edge. */
+@OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
+@Composable
+internal fun Modifier.todayFrost(shape: androidx.compose.ui.graphics.Shape, tint: Color, ground: Color): Modifier {
+    val hz = LocalHaze.current ?: return this.clip(shape).background(tint)
+    return this.shadow(5.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.10f)).clip(shape)
+        .hazeEffect(state = hz, style = dev.chrisbanes.haze.HazeStyle(backgroundColor = ground, tint = dev.chrisbanes.haze.HazeTint(tint), blurRadius = 30.dp, noiseFactor = 0f)) { inputScale = dev.chrisbanes.haze.HazeInputScale.Auto }
 }
 
 /** Shown over Home when the Today view is on; Chats stays underneath, so its place is kept. */
@@ -162,13 +179,17 @@ fun TodayScreen(nav: Nav) {
     val ctx = LocalContext.current
     val motion = LocalMotion.current && !p.on("reduceMotion")
     val mode = todayMode(p)
-    val look = todayLook(t, mode, p)
+    val part = rememberPart(p)
+    val look = todayLook(t, mode, p, part)
+    // Over a scene or photo, words are plain white (or your dark ink in light mode) so they read on any color.
+    val on = if (t.dark && look.frosted) t.copy(ink = Color.White, soft = Color.White.copy(alpha = 0.76f), faint = Color.White.copy(alpha = 0.55f)) else if (look.frosted) t.copy(soft = t.ink.copy(alpha = 0.66f)) else t
     val haze = remember { HazeState() }
     // Screenshots can open the sheets (sample data only); read before Home clears it.
     val demo = remember { repo.demoOpen }
     var missedOpen by remember { mutableStateOf(demo == "todaymissed") }
     var comingOpen by remember { mutableStateOf(demo == "todaycoming") }
     var sharedOpen by remember { mutableStateOf(demo == "todayshared") }
+    var bizOpen by remember { mutableStateOf(if (demo == "todaycompanies") "" else null) }
     var profileMenu by remember { mutableStateOf(false) }
     var cardMenu by remember { mutableStateOf<String?>(null) }
     var snoozing by remember { mutableStateOf<Conv?>(null) }
@@ -183,6 +204,13 @@ fun TodayScreen(nav: Nav) {
     }
     val shared = remember(sig) { sharedPhotos(repo, now) }
     val code = remember(sig) { latestCode(repo, now) }
+    val biz = remember(sig, p.markedUnread, p.muted, p.opt("todayDismissed")) { companyTexts(repo, now) }
+    val asks = remember(sig, missed, p.opt("todayDismissed")) { waitingOn(repo, missed, now) }
+    val people = if (demo == "todayquiet") emptyList() else reachers(repo, missed, now)
+    val friends = remember(sig, people.isEmpty()) { if (people.isEmpty()) quietFriends(repo, now) else emptyList() }
+    // The next big day has its own countdown, so Coming up doesn't repeat it.
+    val big = nextBigDay(coming)
+    val rest = coming.filter { it !== big }
     val list = rememberLazyListState()
     // Once the cards start sliding under it, the greeting shrinks into the same slim frosted bar as Messages.
     val collapsed by remember { derivedStateOf { list.firstVisibleItemIndex > 1 || (list.firstVisibleItemIndex == 1 && list.firstVisibleItemScrollOffset > 60) } }
@@ -209,19 +237,25 @@ fun TodayScreen(nav: Nav) {
                 )
                 Box(Modifier.fillMaxSize().background(if (t.dark) Color.Black.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.16f)))
                 if (soft) Box(Modifier.fillMaxSize().drawWithContent { grain(0.55f) })
-            } else FlowBackground(mode, p, t, move = motion && p.on("todayMove"))
+            } else if (look.scene) SceneBackground(mode, part, t, sceneTint(p, t), move = motion && p.on("todayMove"))
+            else FlowBackground(mode, p, t, move = motion && p.on("todayMove"))
         }
         // A soft wash behind the greeting, so it reads even when a bright patch drifts under it.
-        Box(Modifier.fillMaxWidth().height(260.dp).background(Brush.verticalGradient(listOf(look.ground.copy(alpha = if (t.dark) 0.62f else 0.55f), look.ground.copy(alpha = 0f)))))
+        if (!look.scene) Box(Modifier.fillMaxWidth().height(260.dp).background(Brush.verticalGradient(listOf(look.ground.copy(alpha = if (t.dark) 0.62f else 0.55f), look.ground.copy(alpha = 0f)))))
 
-        CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null)) {
+        CompositionLocalProvider(LocalHaze provides (if (look.frosted) haze else null), LocalTok provides on) {
+            // On a wide (unfolded) screen the cards keep a comfortable width in the middle.
+            val side = maxOf(12.dp, (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 640.dp) / 2)
             LazyColumn(
                 Modifier.fillMaxSize(), state = list,
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 150.dp),
+                contentPadding = PaddingValues(start = side, end = side, top = 0.dp, bottom = 150.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item("top") { Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)) }
                 item("hey") {
+                    Box {
+                    // The little character peeks over the first card. It naps inside that card when you're caught up.
+                    if (people.isNotEmpty()) Box(Modifier.align(Alignment.BottomEnd).padding(end = 84.dp).offset(y = 10.dp).size(66.dp, 54.dp).clipToBounds()) { Buddy(66.dp, modifier = Modifier.offset(y = 6.dp)) }
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 22.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             // A longer greeting wraps onto two lines instead of being cut off.
@@ -233,21 +267,36 @@ fun TodayScreen(nav: Nav) {
                             Box(Modifier.size(44.dp).clip(CircleShape).press(0.92f) { profileMenu = true }) {
                                 Avatar(p.profilePhoto.ifEmpty { null }, com.jpetrydesign.pyng.ui.kit.initialsOf(p.profileName.ifBlank { "Me" }), 44.dp, t.tone, t.p)
                             }
-                            ProfileMenu(profileMenu, nav, trashCount = p.trash.size) { profileMenu = false }
+                            CompositionLocalProvider(LocalTok provides t) { ProfileMenu(profileMenu, nav, trashCount = p.trash.size) { profileMenu = false } }
                         }
                     }
+                    }
                 }
-                // Your cards, in your order. Hold one to hide it for today, turn it off, or rearrange.
-                cardOrder(p).filter { cardShown(p, it) }.filter { id ->
-                    when (id) { "coming" -> coming.isNotEmpty(); "shared" -> shared.isNotEmpty(); "code" -> code != null; else -> true }
-                }.forEachIndexed { i, id ->
+                // Your cards, in your order, and only the ones with something to say. Hold one to hide it for today,
+                // turn it off, or rearrange. A code that just arrived brings its row to the top.
+                val has = { id: String -> cardShown(p, id) && when (id) {
+                    "coming" -> rest.isNotEmpty(); "shared" -> shared.isNotEmpty(); "code" -> code != null
+                    "companies" -> biz.isNotEmpty(); "waiting" -> asks.isNotEmpty(); "hi" -> friends.size >= 2; else -> true
+                } }
+                val count = big?.takeIf { cardShown(p, "coming") }
+                // Photos, the code and the countdown share one row of tiles.
+                val tileIds = listOf("shared", "code").filter(has)
+                val showTiles = tileIds.isNotEmpty() || count != null
+                val order = cardOrder(p).filter { it in tileIds || (it != "shared" && it != "code" && has(it)) }
+                val slots = order.map { if (it in tileIds) "tiles" else it }.distinct().toMutableList()
+                if (showTiles && "tiles" !in slots) slots.add(minOf(1, slots.size), "tiles")
+                if (code != null && now - code.at < 3 * 60_000L && slots.remove("tiles")) slots.add(0, "tiles")
+                fun hold(id: String) = Modifier.pointerInput(id) { detectTapGestures(onLongPress = { cardMenu = id }) }
+                slots.forEachIndexed { i, id ->
                     item(id) {
-                        val hold = Modifier.enterOnce("today:$id", i).pointerInput(id) { detectTapGestures(onLongPress = { cardMenu = id }) }
+                        val m = Modifier.animateItem().enterOnce("today:$id", i)
                         when (id) {
-                            "missed" -> MissedCard(missed, look, hold) { if (missed.isNotEmpty()) missedOpen = true }
-                            "coming" -> ComingCard(coming, look, nav, hold) { comingOpen = true }
-                            "shared" -> SharedCard(shared, look, nav, hold) { sharedOpen = true }
-                            "code" -> code?.let { CodeCard(it, look, hold) }
+                            "missed" -> ReachCard(people, look, nav, m.then(hold(id)), companies = biz.any { it.new } && demo != "todayquiet", startOpen = demo == "todayperson") { missedOpen = true }
+                            "tiles" -> Tiles(m, if ("shared" in tileIds) shared else emptyList(), code.takeIf { "code" in tileIds }, count, look, nav, ::hold, onPhotos = { sharedOpen = true }) { comingOpen = true }
+                            "coming" -> ComingCard(rest, look, nav, m.then(hold(id))) { comingOpen = true }
+                            "companies" -> CompaniesCard(biz, look, m.then(hold(id))) { bizOpen = it }
+                            "waiting" -> WaitingCard(asks, look, nav, m.then(hold(id)))
+                            "hi" -> SayHiCard(friends, look, nav, m.then(hold(id)))
                         }
                     }
                 }
@@ -257,9 +306,9 @@ fun TodayScreen(nav: Nav) {
         // The slim bar, matching Messages.
         AnimatedVisibility(collapsed, enter = fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(220)) { -it / 3 }, exit = fadeOut(tween(140))) {
             val shape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
-            CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null)) {
+            CompositionLocalProvider(LocalHaze provides (if (look.frosted) haze else null), LocalTok provides on) {
                 Row(
-                    Modifier.fillMaxWidth().then(if (look.photo) Modifier.frost(shape, look.dock, 24.dp) else Modifier.clip(shape).background(look.dock.copy(alpha = if (t.dark) 0.86f else 0.9f)))
+                    Modifier.fillMaxWidth().then(if (look.frosted) Modifier.todayFrost(shape, look.dock, look.ground) else Modifier.clip(shape).background(look.dock.copy(alpha = if (t.dark) 0.86f else 0.9f)))
                         .statusBarsPadding().padding(start = 24.dp, end = 18.dp, top = 8.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -271,7 +320,9 @@ fun TodayScreen(nav: Nav) {
             }
         }
 
-        TodayDock(nav, look, Modifier.align(Alignment.BottomEnd))
+        CompositionLocalProvider(LocalHaze provides (if (look.frosted) haze else null), LocalTok provides on) {
+            HomeDock(nav, onToday = true, showSwitch = true, bg = look.dock, ground = look.ground, modifier = Modifier.align(Alignment.BottomEnd))
+        }
 
         CardMenu(cardMenu, onRearrange = { settings = true }) { cardMenu = null }
         TodaySheet(settings, cardsFirst = true) { settings = false }
@@ -279,25 +330,41 @@ fun TodayScreen(nav: Nav) {
         MissedSnoozeSheet(snoozing) { snoozing = null }
         ComingSheet(comingOpen, coming, nav) { comingOpen = false }
         SharedSheet(sharedOpen, shared, nav) { sharedOpen = false }
+        CompaniesSheet(bizOpen, biz, nav) { bizOpen = null }
+    }
+}
+
+/** One row of tiles: photos beside a code and a countdown. Whatever's missing leaves its room to the others. */
+@Composable
+private fun Tiles(
+    modifier: Modifier, photos: List<SharedPhoto>, code: Code?, day: Upcoming?, look: TodayLook, nav: Nav,
+    hold: (String) -> Modifier, onPhotos: () -> Unit, onDay: () -> Unit,
+) {
+    val small = listOfNotNull(code, day)
+    @Composable fun tile(x: Any, m: Modifier) { if (x is Code) CodeTile(x, look, m.then(hold("code"))) else if (x is Upcoming) CountTile(x, look, m.then(hold("coming")), onDay) }
+    if (photos.isEmpty()) Row(modifier.fillMaxWidth().height(93.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { small.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
+    else Row(modifier.fillMaxWidth().height(if (small.isEmpty()) 230.dp else 196.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PhotoShow(photos, look, nav, Modifier.weight(1.12f).fillMaxHeight().then(hold("shared")), onPhotos)
+        if (small.isNotEmpty()) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) { small.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
     }
 }
 
 // ---------- cards ----------
 
 @Composable
-private fun TodayCard(look: TodayLook, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
-    val base = modifier.fillMaxWidth().clip(shape)
-    val surf = if (look.photo) base.frost(shape, look.card, 22.dp) else base.background(look.card)
+internal fun TodayCard(look: TodayLook, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, radius: Int = 28, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(radius.dp)
+    val base = modifier.fillMaxWidth()
+    val surf = if (look.frosted) base.todayFrost(shape, look.card, look.ground) else base.clip(shape).background(look.card)
     Box(if (onClick != null) surf.clickable(onClick = onClick) else surf) { content() }
 }
 
 @Composable
-private fun CardLabel(text: String, right: String? = null, onRight: (() -> Unit)? = null) {
+internal fun CardLabel(text: String, right: String? = null, onRight: (() -> Unit)? = null) {
     val t = LocalTok.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        T(text, size = 13.5.sp, weight = FontWeight.SemiBold, color = t.soft, modifier = Modifier.weight(1f))
-        if (right != null) T(right, size = 13.5.sp, weight = FontWeight.Medium, color = t.p,
+        T(text, size = 15.5.sp, weight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, modifier = Modifier.weight(1f))
+        if (right != null) T(right, size = 13.5.sp, weight = FontWeight.SemiBold, color = t.soft,
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).then(if (onRight != null) Modifier.clickable(onClick = onRight) else Modifier).padding(horizontal = 6.dp, vertical = 3.dp))
     }
 }
@@ -315,33 +382,9 @@ private fun Pill(text: String, primary: Boolean, icon: String? = null, onClick: 
     }
 }
 
-@Composable
-private fun AvatarStack(list: List<Conv>, size: Dp) {
-    val repo = LocalRepo.current
-    val t = LocalTok.current
-    Row {
-        list.take(3).forEachIndexed { i, c ->
-            Box(Modifier.offset(x = (-10 * i).dp).clip(CircleShape).background(t.bg).padding(2.dp)) { WhoAvatar(whoOf(c, repo, t), size) }
-        }
-    }
-}
+internal class Missed(val conv: Conv, val count: Int)
 
-private fun namesOf(list: List<Conv>): String {
-    // Short codes and bare numbers aren't names: people first, then "a number" for the rest.
-    val people = list.filter { c -> c.name.any { it.isLetter() } }
-    val others = list.size - people.size
-    val n = people.map { it.name.substringBefore(' ').ifBlank { it.name } } + (if (others == 1) listOf("a number") else if (others > 1) listOf("$others numbers") else emptyList())
-    return when {
-        n.size <= 1 -> n.firstOrNull().orEmpty()
-        n.size == 2 -> "${n[0]} and ${n[1]}"
-        n.size == 3 -> "${n[0]}, ${n[1]} and ${n[2]}"
-        else -> "${n[0]}, ${n[1]} and ${n.size - 2} more"
-    }
-}
-
-class Missed(val conv: Conv, val count: Int)
-
-private fun missedOf(repo: Repo): List<Missed> {
+internal fun missedOf(repo: Repo): List<Missed> {
     val p = repo.prefs.state
     val trashed = repo.trashedChats()
     return repo.convs.values.filter { c ->
@@ -349,31 +392,6 @@ private fun missedOf(repo: Repo): List<Missed> {
             !isSnoozed(p, c)
     }.sortedByDescending { it.ts }.map { c ->
         Missed(c, repo.msgs[c.id]?.filter { it.visible && !it.isSys }?.takeLastWhile { !it.fromMe }?.size?.coerceAtLeast(1) ?: 1)
-    }
-}
-
-@Composable
-private fun MissedCard(list: List<Missed>, look: TodayLook, modifier: Modifier, onOpen: () -> Unit) {
-    val t = LocalTok.current
-    TodayCard(look, modifier, onClick = onOpen) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                if (list.isEmpty()) {
-                    T("Missed", size = 13.5.sp, weight = FontWeight.SemiBold, color = t.soft)
-                    T("You’re all caught up", size = 19.sp, weight = FontWeight.Bold, letterSpacing = (-0.4).sp)
-                } else {
-                    val n = list.sumOf { it.count }
-                    T("Missed", size = 13.5.sp, weight = FontWeight.SemiBold, color = t.soft)
-                    T("$n new message" + if (n > 1) "s" else "", size = 20.sp, weight = FontWeight.Bold, letterSpacing = (-0.5).sp)
-                    T(namesOf(list.map { it.conv }), size = 14.sp, color = t.soft, maxLines = 1)
-                }
-            }
-            if (list.isNotEmpty()) {
-                AvatarStack(list.map { it.conv }, 38.dp)
-                Spacer(Modifier.width(4.dp))
-                Ico(Icons.chev, t.faint, 18.dp)
-            }
-        }
     }
 }
 
@@ -385,6 +403,8 @@ class Upcoming(val day: Long, val at: Long?, val title: String, val sub: String,
 
 /** Plans you've added to your calendar this session, so the button can say so. */
 object Added { val ids = androidx.compose.runtime.mutableStateListOf<String>() }
+
+internal fun daysTo(day: Long) = Math.round((day - dayStart(System.currentTimeMillis())) / 86_400_000.0).toInt()
 
 private fun dayStart(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
 
@@ -515,8 +535,8 @@ private fun UpIcon(u: Upcoming, size: Dp = 44.dp) {
     val t = LocalTok.current
     val conv = u.convId?.let { repo.convs[it] }
     if (u.kind == "plan" && conv != null) WhoAvatar(whoOf(conv, repo, t), size)
-    else Box(Modifier.size(size).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) {
-        Ico(when (u.kind) { "bday" -> Icons.heart; "pkg" -> Icons.box; "holiday" -> Icons.spark; "saved" -> Icons.star; else -> Icons.cal }, t.p, (size.value * 0.46f).dp)
+    else Box(Modifier.size(size).clip(CircleShape).background(t.ink.copy(alpha = if (t.dark) 0.14f else 0.08f)), contentAlignment = Alignment.Center) {
+        Ico(when (u.kind) { "bday" -> Icons.heart; "pkg" -> Icons.box; "holiday" -> Icons.spark; "saved" -> Icons.star; else -> Icons.cal }, t.ink, (size.value * 0.46f).dp)
     }
 }
 
@@ -590,43 +610,14 @@ private fun SharedTile(s: SharedPhoto, nav: Nav, modifier: Modifier) {
     }
 }
 
-@Composable
-private fun SharedCard(list: List<SharedPhoto>, look: TodayLook, nav: Nav, modifier: Modifier, onAll: () -> Unit) {
-    TodayCard(look, modifier) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CardLabel("Shared with you", "${list.size} photo" + if (list.size > 1) "s" else "", onAll)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                list.take(3).forEach { SharedTile(it, nav, Modifier.weight(1f).aspectRatio(1f)) }
-                repeat(3 - list.size.coerceAtMost(3)) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
 // ---------- code ----------
 
-class Code(val conv: Conv, val code: String)
+class Code(val conv: Conv, val code: String, val at: Long)
 
 private fun latestCode(repo: Repo, now: Long): Code? {
     val since = now - 10 * 60_000L
     return repo.msgs.flatMap { (cid, list) -> list.asReversed().takeWhile { it.ts > since }.filter { !it.fromMe }.mapNotNull { m -> detect(m.text).code?.let { Triple(cid, it, m.ts) } } }
-        .maxByOrNull { it.third }?.let { (cid, code, _) -> repo.convs[cid]?.let { Code(it, code) } }
-}
-
-@Composable
-private fun CodeCard(c: Code, look: TodayLook, modifier: Modifier) {
-    val repo = LocalRepo.current
-    val t = LocalTok.current
-    val clip = LocalClipboardManager.current
-    TodayCard(look, modifier) {
-        Row(Modifier.padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T("Code from ${c.conv.name}", size = 13.5.sp, weight = FontWeight.SemiBold, color = t.soft, maxLines = 1)
-                T(c.code.chunked(3).joinToString(" "), size = 24.sp, weight = FontWeight.Bold, letterSpacing = 2.sp)
-            }
-            Pill("Copy", false, Icons.copy) { clip.setText(AnnotatedString(c.code)); repo.toast("Copied") }
-        }
-    }
+        .maxByOrNull { it.third }?.let { (cid, code, at) -> repo.convs[cid]?.let { Code(it, code, at) } }
 }
 
 // ---------- sheets ----------
@@ -755,7 +746,7 @@ private fun SharedSheet(open: Boolean, list: List<SharedPhoto>, nav: Nav, onClos
  * to Today) and Search, beside the + bubble. With Today turned off, the bubble holds only Search.
  */
 @Composable
-fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, modifier: Modifier = Modifier) {
+fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, ground: Color? = null, modifier: Modifier = Modifier) {
     val t = LocalTok.current
     val motion = LocalMotion.current
     val searchAt = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
@@ -764,8 +755,7 @@ fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, modifi
     val pill = RoundedCornerShape(30.dp)
     Row(modifier.navigationBarsPadding().padding(end = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.height(60.dp).shadow(14.dp, pill, clip = false, ambientColor = t.shadow.copy(alpha = 0.22f), spotColor = t.shadow.copy(alpha = 0.28f))
-                .glassRim(pill).then(if (bg != null) Modifier.clip(pill).background(bg) else Modifier.frost(pill, if (t.solid) t.fab else t.fab.copy(alpha = if (t.dark) 0.14f else 0.2f), 9.dp))
+            Modifier.height(60.dp).then(if (bg != null) Modifier.todayFrost(pill, bg, ground ?: bg) else Modifier.glassRim(pill)).then(if (bg != null) Modifier else Modifier.frost(pill, if (t.solid) t.fab else t.fab.copy(alpha = if (t.dark) 0.14f else 0.2f), 9.dp))
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -782,6 +772,14 @@ fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, modifi
                         if (today) Ico(Icons.house, t.ink, 23.dp, 1.9f)
                         else Ico(Icons.star, t.ink, 23.dp, 1.9f)
                     }
+                    // On Chats, a dot says something's waiting on Today.
+                    if (!onToday) {
+                        val repo = LocalRepo.current
+                        val waiting by remember { derivedStateOf { missedOf(repo).any { m -> !automated(m.conv, m.conv.preview) || spamCheck(m.conv, m.conv.preview) == null } } }
+                        AnimatedVisibility(waiting, Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp), enter = scaleIn(androidx.compose.animation.core.spring(0.5f, 500f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(t.plusFlat))
+                        }
+                    }
                 }
                 Box(Modifier.width(1.dp).height(22.dp).background(t.ink.copy(alpha = 0.12f)))
             }
@@ -790,16 +788,9 @@ fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, modifi
             }
         }
         Box(
-            Modifier.size(60.dp).onGloballyPositioned { newAt[0] = it }.shadow(16.dp, CircleShape, clip = false, ambientColor = t.plusFlat.copy(alpha = 0.35f), spotColor = t.plusFlat.copy(alpha = 0.45f))
+            Modifier.size(60.dp).onGloballyPositioned { newAt[0] = it }.shadow(6.dp, CircleShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
                 .clip(CircleShape).background(t.plusFlat).press(0.9f) { nav.go(Route.NewChat(), fromBtn(newAt[0])) },
             contentAlignment = Alignment.Center,
         ) { SolidCompose(t.plusInk, t.plusFlat, 27.dp) }
-    }
-}
-
-@Composable
-private fun TodayDock(nav: Nav, look: TodayLook, modifier: Modifier) {
-    CompositionLocalProvider(LocalHaze provides null) {
-        HomeDock(nav, onToday = true, showSwitch = true, bg = look.dock, modifier = modifier)
     }
 }

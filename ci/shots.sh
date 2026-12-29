@@ -18,8 +18,12 @@ adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher > /dev/
 # Turning the launcher off restarts the system UI; let it settle before the first screenshot.
 sleep 15
 
+ONLY=""
+git log -1 --format=%s 2>/dev/null | grep -q "\[today\]" && ONLY="^000-|^00a3-(react|status)|^00w2|^01-|home-dark"
 shot() {
   local name="$1"; shift
+  # A commit marked [today] only shoots Today, the icons and the style previews.
+  if [ -n "$ONLY" ] && ! echo "$name" | grep -qE "$ONLY"; then return; fi
   timeout 20 adb shell am force-stop $PKG
   timeout 10 adb logcat -b crash -c
   timeout 40 adb shell am start -W -n $PKG/.IconClassic --ez demo true "$@" > /dev/null || echo "start timed out: $name" >> ci-logs/crashes.txt
@@ -52,9 +56,10 @@ if git log -1 --format=%s 2>/dev/null | grep -q "\[layouts\]"; then
   exit 0
 fi
 # Voice transcripts: Whisper on a sample recording with a pause in it; the words land in ci-logs/voice.txt.
-timeout 20 adb shell am force-stop $PKG
-timeout 40 adb shell am start -W -n $PKG/.IconClassic --ez demo true --es voiceTest https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.6/samples/jfk.wav > /dev/null
+[ -n "$ONLY" ] || timeout 20 adb shell am force-stop $PKG
+[ -n "$ONLY" ] || timeout 40 adb shell am start -W -n $PKG/.IconClassic --ez demo true --es voiceTest https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.6/samples/jfk.wav > /dev/null
 for i in $(seq 1 120); do
+  [ -n "$ONLY" ] && break
   sleep 2
   adb logcat -d -s PyngVoice:I > ci-logs/voice.txt 2>&1
   grep -q "voiceTest whisper=.* ms=[1-9]" ci-logs/voice.txt && break
@@ -63,15 +68,22 @@ cat ci-logs/voice.txt
 # A commit marked [voice] only needs this check.
 git log -1 --format=%s 2>/dev/null | grep -q "\[voice\]" && exit 0
 # 0.9.7.5 first: the color page, Appearance with Style open, the viewer dock and the editor.
-WAIT=8 shot 000-today-light --es start Today --es mode Light --es theme Blue
-WAIT=8 shot 000-today-dark --es start Today --es mode Dark --es theme Blue
-WAIT=8 shot 000-today-merlot --es start Today --es mode Light --es theme d:Merlot
-WAIT=8 shot 000-today-shifting-dark --es start Today --es todaybg Shifting --es mode Dark --es theme Blue
-WAIT=8 shot 000-today-time --es start Today --es todaybg "'Time of day'" --es mode Light --es theme Blue
+WAIT=8 shot 000-today-evening --es start Today --es hour 18 --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-morning --es start Today --es hour 7 --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-midday --es start Today --es hour 13 --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-night --es start Today --es hour 23 --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-light --es start Today --es hour 13 --es mode Light --es theme Blue
+WAIT=8 shot 000-today-person --es start Today --es hour 18 --es open todayperson --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-quiet --es start Today --es hour 23 --es open todayquiet --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-companies --es start Today --es hour 18 --es open todaycompanies --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-mountain --es start Today --es hour 7 --es todaybg Mountain --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-city --es start Today --es hour 23 --es todaybg City --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-tint --es start Today --es hour 18 --es todaytint app --es mode Dark --es theme Blue
+WAIT=8 shot 000-today-color --es start Today --es todaybg Color --es mode Light --es theme d:Merlot
 WAIT=8 shot 000-today-missed --es start Today --es open todaymissed --es mode Light --es theme Blue
 WAIT=8 shot 000-today-coming --es start Today --es open todaycoming --es mode Dark --es theme Blue
-WAIT=8 shot 000-today-shared --es start Today --es open todayshared --es mode Light --es theme Blue
-WAIT=6 shot 000-today-settings --es route appearance --es open today --es mode Light --es theme Blue
+WAIT=6 shot 000-today-settings --es route appearance --es open today --es mode Dark --es theme Blue
+WAIT=6 shot 000-icons --es route appearance --es open pick:appIcon --es mode Dark --es theme Blue
 WAIT=8 shot 00a0-color --es open strip --es mode Light --es theme Blue
 WAIT=6 shot 00a0-color-dark --es open strip --es mode Dark
 WAIT=8 shot 00a0-color-merlot --es open strip --es theme d:Merlot --es mode Light

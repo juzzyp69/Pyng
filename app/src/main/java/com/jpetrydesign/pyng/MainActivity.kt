@@ -98,6 +98,7 @@ class MainActivity : FragmentActivity() {
             androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
         } else repo.loadDemo()
         repo.demoOpen = i.getStringExtra("open")
+        com.jpetrydesign.pyng.ui.screens.SceneClock.hour = i.getStringExtra("hour")?.toIntOrNull()
         // Build check: transcribe a sample recording and write the result to the log.
         if (com.jpetrydesign.pyng.ui.screens.Voice.working["voiceTest"] != true) i.getStringExtra("voiceTest")?.let { url ->
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
@@ -128,7 +129,7 @@ class MainActivity : FragmentActivity() {
             i.getStringExtra("wall")?.let { x = x.copy(defWall = it) }
             i.getStringExtra("pinstyle")?.let { x = x.copy(pinStyle = it) }
             // Each screenshot starts fresh: on Chats with the standard background unless it asks otherwise.
-            x = x.copy(opts = x.opts + ("startOn" to (i.getStringExtra("start") ?: "")) + ("todayBg" to (i.getStringExtra("todaybg") ?: "Your color")))
+            x = x.copy(opts = x.opts + ("startOn" to (i.getStringExtra("start") ?: "")) + ("todayBack" to (i.getStringExtra("todaybg") ?: "Ocean")) + ("todayTint" to (i.getStringExtra("todaytint") ?: "")))
             x
         }
     }
