@@ -20,6 +20,8 @@ sleep 15
 
 ONLY=""
 git log -1 --format=%s 2>/dev/null | grep -q "\[today\]" && ONLY="^000-|^00a3-(react|status)|^00w2|^01-|home-dark"
+# A commit marked [reply] only shoots answering from Today.
+git log -1 --format=%s 2>/dev/null | grep -q "\[reply\]" && ONLY="^000-today-reply"
 shot() {
   local name="$1"; shift
   # A commit marked [today] only shoots Today, the icons and the style previews.
@@ -84,6 +86,8 @@ WAIT=8 shot 000-today-person --es start Today --es hour 18 --es open todayperson
 WAIT=8 shot 000-today-second --es start Today --es hour 18 --es open todaysecond --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-many --es start Today --es hour 18 --es open todaymany --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-reply --es start Today --es hour 18 --es open todayreply --es mode Dark --es theme Blue
+# The same screen a few seconds later, once the slow emulator has finished raising the keyboard.
+if [ -z "$ONLY" ] || echo "000-today-reply" | grep -qE "$ONLY"; then sleep 8; timeout 30 adb exec-out screencap -p > "$OUT/000-today-reply-later.png"; fi
 WAIT=8 shot 000-today-quiet --es start Today --es hour 23 --es open todayquiet --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-companies --es start Today --es hour 18 --es open todaycompanies --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-mountain --es start Today --es hour 7 --es todaybg Mountain --es mode Dark --es theme Blue

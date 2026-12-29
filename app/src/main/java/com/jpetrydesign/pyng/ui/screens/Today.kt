@@ -251,7 +251,7 @@ fun TodayScreen(nav: Nav) {
         // A soft wash behind the greeting, so it reads even when a bright patch drifts under it.
         if (!look.scene) Box(Modifier.fillMaxWidth().height(260.dp).background(Brush.verticalGradient(listOf(look.ground.copy(alpha = if (t.dark) 0.62f else 0.55f), look.ground.copy(alpha = 0f)))))
 
-        CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null), LocalSceneFrost provides glass, LocalTok provides on) {
+        CompositionLocalProvider(LocalHaze provides (if (look.photo) haze else null), LocalSceneFrost provides glass, LocalTok provides on, LocalTodayList provides list) {
             // On a wide (unfolded) screen the cards keep a comfortable width in the middle.
             val side = maxOf(12.dp, (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 640.dp) / 2)
             LazyColumn(
