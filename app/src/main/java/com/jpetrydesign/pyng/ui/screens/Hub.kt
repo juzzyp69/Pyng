@@ -18,10 +18,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -163,6 +162,8 @@ private fun daysAgo(ts: Long, now: Long): Int {
     return java.time.temporal.ChronoUnit.DAYS.between(day(ts), day(now)).toInt().coerceAtLeast(0)
 }
 
+/** Dismissed from Today, still unread in Messages. A newer message brings them back. */
+internal fun missedId(c: Conv) = "miss|${c.id}|${c.ts}"
 private fun quietId(c: Conv) = "hi|${c.id}|${c.ts}"
 
 /** A name short enough for under a face. A number with no name keeps its ending, so two from one area code differ. */
@@ -194,9 +195,8 @@ private fun shortLinks(text: String): String =
     WebLinks.find(text).sortedByDescending { it.first.first }.fold(text.trimEnd()) { s, (r, url) -> if (r.last < s.length) s.replaceRange(r, siteOf(url) ?: hostOf(url)) else s }
 
 @Composable
-internal fun ReachCard(people: List<Reacher>, back: List<Reacher>, look: TodayLook, nav: Nav, modifier: Modifier, companies: Boolean, startOpen: Boolean = false, startAt: Int = 0, desktop: Boolean = false, onAll: () -> Unit) {
+internal fun ReachCard(people: List<Reacher>, back: List<Reacher>, look: TodayLook, nav: Nav, modifier: Modifier, companies: Boolean, startOpen: Boolean = false, startAt: Int = 0, replyNow: Boolean = false, onMore: (Conv) -> Unit, onAll: () -> Unit) {
     val motion = LocalMotion.current
-    val arrows = hasMouse() || desktop
     TodayCard(look, modifier, radius = 34) {
         AnimatedContent(
             if (people.isNotEmpty()) "missed" else if (back.isNotEmpty()) "back" else "",
@@ -208,8 +208,8 @@ internal fun ReachCard(people: List<Reacher>, back: List<Reacher>, look: TodayLo
             val caught = if (companies) "Nothing new from people" else "You’re all caught up"
             when (mode) {
                 "" -> Box(Modifier.fillMaxWidth().padding(vertical = 34.dp), contentAlignment = Alignment.Center) { T(caught, size = 20.sp, weight = FontWeight.Bold, letterSpacing = (-0.5).sp) }
-                "missed" -> Carousel(people, "Who reached out", nav, startOpen, startAt, arrows, onAll)
-                else -> Carousel(back, caught, nav, startOpen, startAt, arrows, null)
+                "missed" -> Carousel(people, "Who reached out", nav, startOpen, startAt, replyNow, onMore, onAll)
+                else -> Carousel(back, caught, nav, startOpen, startAt, replyNow, onMore, null)
             }
         }
     }
@@ -218,27 +218,14 @@ internal fun ReachCard(people: List<Reacher>, back: List<Reacher>, look: TodayLo
 /** Which person each page shows. With three or more the pages go around, so there's always someone on both sides. */
 private class Ring(var page: Int, var idx: Int, var ids: List<String>)
 
-/** A mouse or trackpad is connected (a desktop, DeX, a Chromebook), so arrow buttons help. */
-@Composable
-private fun hasMouse(): Boolean {
-    val conf = LocalConfiguration.current
-    val ctx = LocalContext.current
-    return remember(conf) {
-        conf.touchscreen == android.content.res.Configuration.TOUCHSCREEN_NOTOUCH ||
-            conf.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_DESK ||
-            ctx.packageManager.hasSystemFeature("android.hardware.type.pc") ||
-            android.view.InputDevice.getDeviceIds().any { id -> android.view.InputDevice.getDevice(id)?.let { !it.isVirtual && it.isExternal && it.supportsSource(android.view.InputDevice.SOURCE_MOUSE) } == true }
-    }
-}
-
 /**
  * One person at a time: their face and name big in the middle with everyone else to the sides, what they said
- * filling the card, and a slider for where you are. Swipe, drag the slider, tap a face or use the arrows to move;
- * tap the message to open it up and answer. Looking never marks anything read: only answering, reacting,
- * "Mark read" or opening the chat does.
+ * filling the card, what you can do on the bottom left and a dot for each person on the bottom right. Swipe, tap a
+ * face or run a finger along the dots to move; tap the message to see more of it. Looking never marks anything
+ * read: only answering, reacting, "Mark read" or opening the chat does.
  */
 @Composable
-private fun Carousel(now: List<Reacher>, title: String, nav: Nav, startOpen: Boolean, startAt: Int, arrows: Boolean, onAll: (() -> Unit)?) {
+private fun Carousel(now: List<Reacher>, title: String, nav: Nav, startOpen: Boolean, startAt: Int, replyNow: Boolean, onMore: (Conv) -> Unit, onAll: (() -> Unit)?) {
     // While the card fades to its next state the list is already empty, so the last one stays on screen.
     val kept = remember { arrayOf(now) }
     if (now.isNotEmpty()) kept[0] = now
@@ -251,12 +238,12 @@ private fun Carousel(now: List<Reacher>, title: String, nav: Nav, startOpen: Boo
         Box(Modifier.padding(start = 16.dp, end = 10.dp)) { CardLabel(title, if (open) "Close" else if (onAll != null) "See all" else null) { if (open) { open = false; focus.clearFocus() } else onAll?.invoke() } }
         Spacer(Modifier.height(10.dp))
         val loop = people.size >= 3
-        key(loop) { Deck(people, loop, nav, on, open, arrows) { open = it } }
+        key(loop) { Deck(people, loop, nav, on, open, replyNow, onMore) { open = it } }
     }
 }
 
 @Composable
-private fun Deck(people: List<Reacher>, loop: Boolean, nav: Nav, on: Array<String>, open: Boolean, arrows: Boolean, setOpen: (Boolean) -> Unit) {
+private fun Deck(people: List<Reacher>, loop: Boolean, nav: Nav, on: Array<String>, open: Boolean, replyNow: Boolean, onMore: (Conv) -> Unit, setOpen: (Boolean) -> Unit) {
     val repo = LocalRepo.current
     val t = LocalTok.current
     val motion = LocalMotion.current
@@ -280,6 +267,20 @@ private fun Deck(people: List<Reacher>, loop: Boolean, nav: Nav, on: Array<Strin
     val drafts = remember { mutableStateMapOf<String, String>() }
     val heights = remember { mutableStateMapOf<String, Int>() }
     fun go(to: Int) { scope.launch { if (motion) pager.animateScrollToPage(to, animationSpec = spring(0.86f, 340f)) else pager.scrollToPage(to) } }
+
+    var typeNow by remember { mutableStateOf(replyNow) }
+    var busy by remember { mutableStateOf(false) }
+    // Done with someone: slide to the next person, then let this one go.
+    fun leave(r: Reacher, act: (Reacher) -> Unit) {
+        if (busy) return
+        busy = true; focus.clearFocus(); setOpen(false)
+        scope.launch {
+            try {
+                val to = if (loop || pager.currentPage + 1 < n) pager.currentPage + 1 else pager.currentPage - 1
+                if (n > 1) { if (motion) pager.animateScrollToPage(to, animationSpec = spring(0.9f, 420f)) else pager.scrollToPage(to) }
+            } finally { act(r); busy = false }
+        }
+    }
 
     // The hand shows how to swipe until you've done it a few times.
     val swiped = repo.prefs.state.opt("reachSwipes").toIntOrNull() ?: 0
@@ -372,51 +373,77 @@ private fun Deck(people: List<Reacher>, loop: Boolean, nav: Nav, on: Array<Strin
         }
     }
 
-    // ---- where you are ----
-    if (n > 1) Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(if (arrows) 48.dp else 34.dp), contentAlignment = Alignment.Center) {
-        @Composable fun arrow(icon: String, by: Int) {
-            val can = loop || (page + by) in 0 until n
-            Box(Modifier.size(40.dp).clip(CircleShape).background(fill).press(0.9f) { if (can) go(pager.currentPage + by) }, contentAlignment = Alignment.Center) { Ico(icon, if (can) t.ink else t.faint, 18.dp, 2.2f) }
+    // ---- answer ----
+    AnimatedVisibility(open, enter = expandVertically(spring(0.86f, 420f)) + fadeIn(tween(180, 40)), exit = shrinkVertically(spring(0.95f, 500f)) + fadeOut(tween(110))) {
+        Answer(cur, drafts[cur.conv.id].orEmpty(), { drafts[cur.conv.id] = it }, nav, fill, typeNow, { typeNow = false }) { text, react ->
+            val id = cur.conv.id
+            if (text != null) { repo.send(id, text); repo.toast("Sent to ${faceName(cur.conv)}") } else if (react != null) repo.react(react.first, react.second)
+            drafts.remove(id); leave(cur) { if (it.count > 0) repo.markRead(id); if (it.doneId.isNotEmpty()) dismissUpcoming(repo, it.doneId) }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (arrows) arrow(Icons.back, -1)
-            Slider(n, t.ink, { val o = pager.currentPageOffsetFraction; if (loop) (who(pager.currentPage) + o + n) % n else pager.currentPage + o }) { i, drag ->
+    }
+
+    // ---- what you can do, and where you are ----
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 20.dp, top = 3.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(!open) { Act(if (cur.doneId.startsWith("hi|")) "Say hi" else "Reply", Icons.reply) { typeNow = true; setOpen(true) } }
+            if (cur.count > 0) Act("Mark read") {
+                leave(cur) { r -> repo.markRead(r.conv.id); repo.toast("Marked as read") { repo.prefs.edit { it.copy(markedUnread = it.markedUnread + r.conv.id) } } }
+            }
+            if (cur.count > 0 || cur.doneId.isNotEmpty()) Act("Dismiss") {
+                leave(cur) { r ->
+                    val id = r.doneId.ifEmpty { missedId(r.conv) }
+                    dismissUpcoming(repo, id)
+                    repo.toast("Dismissed") { repo.setLines("todayDismissed", repo.prefs.state.lines("todayDismissed") - id) }
+                }
+            }
+            if (cur.count > 0) Box(Modifier.size(38.dp, 44.dp).press(0.88f) { onMore(cur.conv) }, contentAlignment = Alignment.Center) { Ico("M5 12h.01M12 12h.01M19 12h.01", t.ink, 20.dp, 3f) }
+            else Act("Open chat") { nav.openChat(cur.conv.id) }
+        }
+        if (n > 1) Box(contentAlignment = Alignment.Center) {
+            Dots(n, t.ink, { val o = pager.currentPageOffsetFraction; if (loop) (who(pager.currentPage) + o + n) % n else pager.currentPage + o }) { i, drag ->
                 val to = pager.currentPage + i - who(pager.currentPage)
                 if (to != pager.currentPage) { if (drag) scope.launch { pager.scrollToPage(to) } else go(to) }
             }
-            if (arrows) arrow(Icons.chev, 1)
+            androidx.compose.animation.AnimatedVisibility(swiped < 3 && !open, Modifier.offset(y = 13.dp), enter = fadeIn(), exit = fadeOut()) { SwipeHint(t.ink) }
         }
-        androidx.compose.animation.AnimatedVisibility(!arrows && swiped < 3 && !open, Modifier.align(Alignment.CenterEnd).padding(end = 22.dp), enter = fadeIn(), exit = fadeOut()) { SwipeHint(t.ink) }
-    } else Spacer(Modifier.height(4.dp))
-
-    // ---- answer ----
-    AnimatedVisibility(open, enter = expandVertically(spring(0.86f, 420f)) + fadeIn(tween(180, 40)), exit = shrinkVertically(spring(0.95f, 500f)) + fadeOut(tween(110))) {
-        Answer(cur, drafts[cur.conv.id].orEmpty(), { drafts[cur.conv.id] = it }, nav, fill) { drafts.remove(cur.conv.id); focus.clearFocus(); setOpen(false) }
     }
 }
 
-/** A short track with a thumb that follows your finger as pages slide. Tap or drag it to jump around. */
+/** One thing you can do, as plain words. */
 @Composable
-private fun Slider(n: Int, ink: Color, at: () -> Float, onPick: (Int, Boolean) -> Unit) {
+private fun Act(text: String, icon: String? = null, onClick: () -> Unit) {
+    val t = LocalTok.current
+    Row(Modifier.height(44.dp).press(0.93f, onClick).padding(end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) { Ico(icon, t.ink, 17.dp, 2.3f); Spacer(Modifier.width(6.dp)) }
+        T(text, size = 14.5.sp, weight = if (icon != null) FontWeight.Bold else FontWeight.SemiBold, color = if (icon != null) t.ink else t.ink.copy(alpha = 0.8f), maxLines = 1)
+    }
+}
+
+/** A dot for each person. The one you're on stretches out, and it flows from dot to dot as you slide. */
+@Composable
+private fun Dots(n: Int, ink: Color, at: () -> Float, onPick: (Int, Boolean) -> Unit) {
     val pick by rememberUpdatedState(onPick)
+    // Every dot is 7 wide with a 6 gap, and the long one 20. A long list shrinks to fit.
+    val full = n * 7 + (n - 1) * 6 + 13
+    val k = minOf(1f, 104f / full)
     Box(
-        Modifier.width((n * 26).coerceIn(84, 168).dp).height(34.dp)
+        Modifier.width((full * k).dp).height(44.dp)
             .pointerInput(n) { detectTapGestures { pick((it.x / size.width * n).toInt().coerceIn(0, n - 1), false) } }
             .pointerInput(n) { detectHorizontalDragGestures { ch, _ -> ch.consume(); pick((ch.position.x / size.width * n).toInt().coerceIn(0, n - 1), true) } }
             .drawBehind {
-                val h = 5.dp.toPx(); val y = (size.height - h) / 2; val r = CornerRadius(h / 2)
-                clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y, size.width, y + h, r)) }) {
-                    drawRect(ink.copy(alpha = 0.18f))
-                    val w = size.width / n; val x = at() * w
-                    drawRoundRect(ink, Offset(x, y), androidx.compose.ui.geometry.Size(w, h), r)
-                    // Going around from the last person to the first, the thumb leaves one end and comes in at the other.
-                    if (x + w > size.width + 0.5f) drawRoundRect(ink, Offset(x - size.width, y), androidx.compose.ui.geometry.Size(w, h), r)
+                val d = 7.dp.toPx() * k; val pos = at(); var x = 0f
+                for (i in 0 until n) {
+                    val off = kotlin.math.abs(i - pos).let { minOf(it, n - it) }
+                    val near = (1f - off).coerceIn(0f, 1f)
+                    val w = d + 13.dp.toPx() * k * near
+                    drawRoundRect(ink.copy(alpha = 0.32f + 0.68f * near), Offset(x, (size.height - d) / 2), androidx.compose.ui.geometry.Size(w, d), CornerRadius(d / 2))
+                    x += w + 6.dp.toPx() * k
                 }
             },
     )
 }
 
-/** A little hand that presses and slides, leaving a soft trail. */
+/** A little hand under the dots that presses and slides. */
 @Composable
 private fun SwipeHint(ink: Color) {
     val motion = LocalMotion.current
@@ -425,20 +452,11 @@ private fun SwipeHint(ink: Color) {
     // Fade in and press, slide left, lift off, rest.
     fun slide(v: Float) = FastOutSlowInEasing.transform(((v - 0.18f) / 0.37f).coerceIn(0f, 1f))
     fun show(v: Float) = (v / 0.12f).coerceIn(0f, 1f) * (1f - ((v - 0.56f) / 0.14f).coerceIn(0f, 1f))
-    Box(
-        Modifier.size(52.dp, 34.dp).drawBehind {
-            val v = k?.value ?: 0.35f
-            val head = size.width - 14.dp.toPx() - slide(v) * 24.dp.toPx(); val tail = size.width - 12.dp.toPx(); val y = 9.dp.toPx()
-            if (tail - head > 3.dp.toPx()) drawLine(Brush.horizontalGradient(listOf(ink.copy(alpha = 0.55f * show(v)), ink.copy(alpha = 0f)), head, tail), Offset(head, y), Offset(tail, y), 4.dp.toPx(), StrokeCap.Round)
-        },
-        contentAlignment = Alignment.TopEnd,
-    ) {
-        Box(Modifier.padding(top = 6.dp).graphicsLayer {
-            val v = k?.value ?: 0.35f
-            translationX = -slide(v) * 24.dp.toPx(); alpha = 0.85f * show(v)
-            val press = 1.12f - 0.12f * (v / 0.18f).coerceIn(0f, 1f) + 0.12f * ((v - 0.56f) / 0.14f).coerceIn(0f, 1f); scaleX = press; scaleY = press
-        }) { Ico("M8 13V4.8a1.5 1.5 0 0 1 3 0V12M11 11.5v-1.7a1.5 1.5 0 0 1 3 0V12M14 11.4v-.7a1.5 1.5 0 0 1 3 0V12M17 12.2a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.9a6 6 0 0 1-5-2.7L4 13.9a1.55 1.55 0 0 1 2.5-1.8L8 13.8", ink, 24.dp, 1.8f) }
-    }
+    Box(Modifier.graphicsLayer {
+        val v = k?.value ?: 0.35f
+        translationX = (14f - slide(v) * 26f) * density; alpha = 0.9f * show(v)
+        val press = 1.12f - 0.12f * (v / 0.18f).coerceIn(0f, 1f) + 0.12f * ((v - 0.56f) / 0.14f).coerceIn(0f, 1f); scaleX = press; scaleY = press
+    }) { Ico("M8 13V4.8a1.5 1.5 0 0 1 3 0V12M11 11.5v-1.7a1.5 1.5 0 0 1 3 0V12M14 11.4v-.7a1.5 1.5 0 0 1 3 0V12M17 12.2a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.9a6 6 0 0 1-5-2.7L4 13.9a1.55 1.55 0 0 1 2.5-1.8L8 13.8", ink, 23.dp, 1.8f) }
 }
 
 /** What one person said: the new messages, or the last thing between you. Opened, it shows more, and holding one reacts. */
@@ -493,30 +511,29 @@ private fun Said(r: Reacher, open: Boolean, nav: Nav, modifier: Modifier, onTap:
     }
 }
 
-/** Quick replies, a heart, "Mark read" and a reply box for whoever you're on. */
+/** Quick replies, a heart and a reply box for whoever you're on. [onDone] gets what you wrote, or the reaction you picked. */
 @Composable
-private fun Answer(r: Reacher, draft: String, onDraft: (String) -> Unit, nav: Nav, chip: Color, onDone: () -> Unit) {
+private fun Answer(r: Reacher, draft: String, onDraft: (String) -> Unit, nav: Nav, chip: Color, typeNow: Boolean, onTyping: () -> Unit, onDone: (String?, Pair<com.jpetrydesign.pyng.data.Msg, String>?) -> Unit) {
     val repo = LocalRepo.current
     val t = LocalTok.current
     val c = r.conv
     val last = (repo.msgs[c.id] ?: emptyList()).lastOrNull { it.visible && !it.isSys && !it.fromMe }
     val quiet = r.doneId.startsWith("hi|")
-    fun clear() { if (r.count > 0) repo.markRead(c.id); if (r.doneId.isNotEmpty()) dismissUpcoming(repo, r.doneId) }
-    fun send(text: String) { repo.send(c.id, text); clear(); repo.toast("Sent to ${faceName(c)}"); onDone() }
-    Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val field = remember { FocusRequester() }
+    // Tapping Reply goes straight to typing. Tapping the message only opens it.
+    LaunchedEffect(typeNow) { if (typeNow) { delay(140); runCatching { field.requestFocus() }; onTyping() } }
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            if (!quiet && last != null) listOf("❤️", "😂").forEach { e -> Chip(e, chip) { repo.react(last, e); clear(); onDone() } }
-            (if (quiet) listOf("Hey, how have you been?", "Long time no talk 😄") else quickReplies(last?.text ?: c.preview)).forEach { q -> Chip(q, chip) { send(q) } }
-            if (r.count > 0) Chip("Mark read", chip) { clear(); onDone() }
-            else if (r.doneId.isNotEmpty()) Chip(if (quiet) "Not now" else "Done", chip) { clear(); onDone() }
+            if (!quiet && last != null) listOf("❤️", "😂").forEach { e -> Chip(e, chip) { onDone(null, last to e) } }
+            (if (quiet) listOf("Hey, how have you been?", "Long time no talk 😄") else quickReplies(last?.text ?: c.preview)).forEach { q -> Chip(q, chip) { onDone(q, null) } }
         }
         Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(chip).press(0.9f) { nav.openChat(c.id) }, contentAlignment = Alignment.Center) { Ico(Icons.message, t.ink, 19.dp, 2f) }
             Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(chip).padding(horizontal = 17.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
                 if (draft.isEmpty()) T("Message ${faceName(c)}", size = 15.sp, color = t.soft, maxLines = 1)
-                BasicTextField(draft, onDraft, textStyle = TextStyle(fontFamily = Geist, fontSize = 15.sp, color = t.ink), cursorBrush = SolidColor(t.ink), maxLines = 4, modifier = Modifier.fillMaxWidth())
+                BasicTextField(draft, onDraft, textStyle = TextStyle(fontFamily = Geist, fontSize = 15.sp, color = t.ink), cursorBrush = SolidColor(t.ink), maxLines = 4, modifier = Modifier.fillMaxWidth().focusRequester(field))
             }
-            Box(Modifier.size(46.dp).clip(CircleShape).background(if (draft.isBlank()) chip else t.plusFlat).press(0.9f) { if (draft.isNotBlank()) send(draft.trim()) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(46.dp).clip(CircleShape).background(if (draft.isBlank()) chip else t.plusFlat).press(0.9f) { if (draft.isNotBlank()) onDone(draft.trim(), null) }, contentAlignment = Alignment.Center) {
                 Ico("M12 19V6M6 11l6-6 6 6", if (draft.isBlank()) t.faint else t.plusInk, 19.dp, 2.2f)
             }
         }

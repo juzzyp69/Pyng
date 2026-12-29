@@ -131,6 +131,17 @@ fun CardMenu(id: String?, onRearrange: () -> Unit, onClose: () -> Unit) {
     }
 }
 
+/** The rest of what you can do with someone in Who reached out. */
+@Composable
+internal fun MissedMoreSheet(c: com.jpetrydesign.pyng.data.Conv?, nav: Nav, onSnooze: (com.jpetrydesign.pyng.data.Conv) -> Unit, onClose: () -> Unit) {
+    Sheet(c != null, onClose) {
+        val cur = c ?: return@Sheet
+        T(cur.title, size = 19.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
+        SheetAction("Open chat", Icons.message, { onClose(); nav.openChat(cur.id) }, first = true)
+        SheetAction("Snooze", Icons.clock, { onClose(); onSnooze(cur) }, index = 1)
+    }
+}
+
 // ---------- snoozing a missed chat ----------
 
 /** Snoozed out of Missed, until the time picked or until they text again, whichever comes first. */

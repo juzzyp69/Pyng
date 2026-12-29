@@ -38,13 +38,13 @@ val RELEASES = listOf(
     Release(
         "0.9.9.10", "Dec 28, 2026",
         highlights = listOf(
-            Highlight("Slide through your messages", "One person at a time, big in the middle, with what they said filling the card. Swipe to the next, or tap the message to answer. Nothing is marked read until you do something with it.", "today", covers = listOf(0, 1)),
+            Highlight("Slide through your messages", "One person at a time, big in the middle, with what they said filling the card. Swipe to the next, or reply, mark it read or dismiss it right there. Nothing is marked read until you do something with it.", "today", covers = listOf(0, 1)),
         ),
         added = listOf(
-            "Who reached out shows one person at a time, with a slider for where you are\nTap it to see more, react, reply or mark it read",
+            "Who reached out shows one person at a time, with a dot for each\nReply, Mark read and Dismiss sit right under the message, with Snooze under the three dots",
             "Looking never marks anything read\nOnly answering, reacting, Mark read or opening the chat does",
             "When you're all caught up, the same card shows who to get back to: questions you haven't answered, then people you haven't talked to in a while",
-            "With a mouse or trackpad, arrows move between people",
+            "Dismiss takes someone off Today and leaves them unread in Messages\nThey come back if they write again",
             "The new message button is tinted frosted glass",
         ),
         fixed = listOf(

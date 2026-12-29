@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -197,12 +198,13 @@ fun TodayScreen(nav: Nav) {
     var bizOpen by remember { mutableStateOf(if (demo == "todaycompanies") "" else null) }
     var profileMenu by remember { mutableStateOf(false) }
     var cardMenu by remember { mutableStateOf<String?>(null) }
+    var more by remember { mutableStateOf<Conv?>(null) }
     var snoozing by remember { mutableStateOf<Conv?>(null) }
     var settings by remember { mutableStateOf(false) }
 
     val now = System.currentTimeMillis()
     val sig = repo.msgs.size to repo.convs.values.maxOfOrNull { it.ts }
-    val missed = remember(sig, p.markedUnread, p.muted, p.opt("missedSnooze")) { missedOf(repo) }
+    val missed = remember(sig, p.markedUnread, p.muted, p.opt("missedSnooze"), p.opt("todayDismissed")) { missedOf(repo) }
     // Contacts and your calendar are read in the background, so opening Today never waits on them.
     val coming by androidx.compose.runtime.produceState(emptyList<Upcoming>(), sig, Moments.today(), p.opt("todayDismissed"), p.opt("remembered"), p.on("todayCalendar")) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { comingUp(ctx, repo, now) }
@@ -253,7 +255,7 @@ fun TodayScreen(nav: Nav) {
             // On a wide (unfolded) screen the cards keep a comfortable width in the middle.
             val side = maxOf(12.dp, (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 640.dp) / 2)
             LazyColumn(
-                Modifier.fillMaxSize(), state = list,
+                Modifier.fillMaxSize().imePadding(), state = list,
                 contentPadding = PaddingValues(start = side, end = side, top = 0.dp, bottom = 150.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -295,7 +297,7 @@ fun TodayScreen(nav: Nav) {
                     item(id) {
                         val m = Modifier.animateItem().enterOnce("today:$id", i)
                         when (id) {
-                            "missed" -> ReachCard(people, back, look, nav, m.then(hold(id)), companies = biz.any { it.new } && demo != "todayquiet", startOpen = demo == "todayperson", startAt = if (demo == "todaysecond") 1 else if (demo == "todaymany") 7 else 0, desktop = demo == "todaydesktop") { missedOpen = true }
+                            "missed" -> ReachCard(people, back, look, nav, m.then(hold(id)), companies = biz.any { it.new } && demo != "todayquiet", startOpen = demo == "todayperson" || demo == "todayreply", startAt = if (demo == "todaysecond") 1 else if (demo == "todaymany") 7 else 0, replyNow = demo == "todayreply", onMore = { more = it }) { missedOpen = true }
                             "tiles" -> Tiles(m, if ("shared" in tileIds) shared else emptyList(), code.takeIf { "code" in tileIds }, count, look, nav, ::hold, onPhotos = { sharedOpen = true }) { comingOpen = true }
                             "coming" -> ComingCard(rest, look, nav, m.then(hold(id))) { comingOpen = true }
                             "companies" -> CompaniesCard(biz, look, m.then(hold(id))) { bizOpen = it }
@@ -330,6 +332,7 @@ fun TodayScreen(nav: Nav) {
         CardMenu(cardMenu, onRearrange = { settings = true }) { cardMenu = null }
         TodaySheet(settings, cardsFirst = true) { settings = false }
         MissedSheet(missedOpen, missed, nav, onSnooze = { snoozing = it }) { missedOpen = false }
+        MissedMoreSheet(more, nav, onSnooze = { snoozing = it }) { more = null }
         MissedSnoozeSheet(snoozing) { snoozing = null }
         ComingSheet(comingOpen, coming, nav) { comingOpen = false }
         SharedSheet(sharedOpen, shared, nav) { sharedOpen = false }
@@ -390,10 +393,11 @@ internal class Missed(val conv: Conv, val count: Int)
 
 internal fun missedOf(repo: Repo): List<Missed> {
     val p = repo.prefs.state
+    val gone = p.lines("todayDismissed").toSet()
     val trashed = repo.trashedChats()
     return repo.convs.values.filter { c ->
         c.status == "active" && (c.unread || c.id in p.markedUnread) && !p.isMuted(c.id) && c.id !in trashed && !c.fromMe &&
-            !isSnoozed(p, c)
+            !isSnoozed(p, c) && missedId(c) !in gone
     }.sortedByDescending { it.ts }.map { c ->
         Missed(c, repo.msgs[c.id]?.filter { it.visible && !it.isSys }?.takeLastWhile { !it.fromMe }?.size?.coerceAtLeast(1) ?: 1)
     }
