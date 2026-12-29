@@ -93,7 +93,7 @@ import java.io.File
 @Composable
 private fun TypingDots(ink: Color, dot: Dp = 6.dp) {
     val tr = rememberInfiniteTransition(label = "dots")
-    val motion = LocalMotion.current && "float" !in com.jpetrydesign.pyng.ui.kit.DebugFlags.off
+    val motion = LocalMotion.current
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(3) { i ->
             val k = if (motion) tr.animateFloat(0f, 1f, infiniteRepeatable(tween(420, delayMillis = 260, easing = FastOutSlowInEasing), RepeatMode.Reverse, androidx.compose.animation.core.StartOffset(i * 140)), label = "d$i") else null
@@ -161,7 +161,7 @@ internal fun ReachCard(people: List<Reacher>, look: TodayLook, nav: Nav, modifie
 private fun Bubbles(people: List<Reacher>, onAll: () -> Unit, onOpen: (String) -> Unit) {
     val repo = LocalRepo.current
     val t = LocalTok.current
-    val motion = LocalMotion.current && "float" !in com.jpetrydesign.pyng.ui.kit.DebugFlags.off
+    val motion = LocalMotion.current
     val (h, spots) = spotsFor(people.size)
     val tr = rememberInfiniteTransition(label = "float")
     Box(Modifier.fillMaxWidth().height(h.dp)) {
@@ -344,18 +344,14 @@ internal fun PhotoShow(list: List<SharedPhoto>, look: TodayLook, nav: Nav, modif
     val motion = LocalMotion.current
     LaunchedEffect(shots.size, i) { if (shots.size > 1 && motion) { delay(5200); i = (i + 1) % shots.size } }
     val cur = shots.getOrNull(i) ?: return
-    if ("show" in com.jpetrydesign.pyng.ui.kit.DebugFlags.off) { Box(modifier); return }
     fun pathOf(s: SharedPhoto) = s.ref.localPath.ifEmpty { repo.media[s.ref.id].orEmpty() }.ifEmpty { repo.media[s.ref.thumbId].orEmpty() }.ifEmpty { s.ref.previewPath }
     LaunchedEffect(shots.map { it.ref.id }) { shots.forEach { s -> if (s.ref.localPath.isEmpty() && repo.media[s.ref.id].isNullOrEmpty()) repo.ensureMedia(s.ref, background = true) } }
     Box(modifier.clip(RoundedCornerShape(28.dp)).background(look.card).clickable { openMedia(ctx, repo, nav, cur.ref) }) {
         Crossfade(cur, animationSpec = tween(if (motion) 900 else 150), label = "show") { s ->
             val path = pathOf(s)
-            // Each photo eases in a touch while it's up.
-            val z = remember { Animatable(1f) }
-            LaunchedEffect(Unit) { if (motion) z.animateTo(1.07f, tween(6200)) }
             if (path.isNotEmpty()) AsyncImage(
-                coil.request.ImageRequest.Builder(ctx).data(File(path)).size(900).build(), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = z.value; scaleY = z.value },
+                coil.request.ImageRequest.Builder(ctx).data(File(path)).size(720).allowHardware(false).crossfade(false).build(), null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             ) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Ico(Icons.gallery, t.soft, 26.dp) }
         }
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.22f), 0.26f to Color.Transparent, 0.52f to Color.Transparent, 1f to Color(0xFF050814).copy(alpha = 0.62f))))
