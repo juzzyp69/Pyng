@@ -1,5 +1,6 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.jpetrydesign.pyng.ui.kit.litEdge
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.compositeOver
@@ -241,6 +242,14 @@ private fun HeroArt(art: String, t: Tok) {
                     CountBadge(n, h = 22.dp, modifier = Modifier.align(Alignment.TopEnd))
                 }
             }
+        }
+        // The real ocean, rolling, with the little character on top.
+        "today" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            SceneBackground("Ocean", "Evening", t, null, move = LocalMotion.current, grain = false)
+            Buddy(104.dp)
+        }
+        "scenes" -> Row(Modifier.fillMaxSize()) {
+            listOf("Ocean" to "Morning", "Mountain" to "Evening", "City" to "Night").forEach { (s, part) -> Box(Modifier.weight(1f).fillMaxHeight()) { SceneBackground(s, part, t, null, move = false, grain = false) } }
         }
         "bleep" -> BleepArt(t)
         "glass" -> GlassArt(t)

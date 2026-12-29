@@ -83,6 +83,7 @@ WAIT=8 shot 000-today-color --es start Today --es todaybg Color --es mode Light 
 WAIT=8 shot 000-today-missed --es start Today --es open todaymissed --es mode Light --es theme Blue
 WAIT=8 shot 000-today-coming --es start Today --es open todaycoming --es mode Dark --es theme Blue
 WAIT=6 shot 000-today-settings --es route appearance --es open today --es mode Dark --es theme Blue
+WAIT=6 shot 000-whatsnew --ez whatsnew true --es mode Dark --es theme Blue
 WAIT=6 shot 000-icons --es route appearance --es open pick:appIcon --es mode Dark --es theme Blue
 WAIT=8 shot 00a0-color --es open strip --es mode Light --es theme Blue
 WAIT=6 shot 00a0-color-dark --es open strip --es mode Dark

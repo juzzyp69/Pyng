@@ -39,7 +39,7 @@ val RELEASES = listOf(
         "0.9.9.9", "Dec 28, 2026",
         highlights = listOf(
             Highlight("Today is a hub", "People float in as bubbles, and more waiting makes a bigger one. Tap someone to read and answer right there, then swipe to the next person.", "today", covers = listOf(0)),
-            Highlight("Scenes", "Ocean, Mountain and City change through the day with your phone's clock. Ocean rolls in slowly, with a little light on the water.", "icon", covers = listOf(1)),
+            Highlight("Scenes", "Ocean, Mountain and City change through the day with your phone's clock. Ocean rolls in slowly, with a little light on the water.", "scenes", covers = listOf(1)),
         ),
         added = listOf(
             "Who reached out: people as bubbles on Today\nTap one for their messages, quick replies and a reply box. Dots show when someone's typing",

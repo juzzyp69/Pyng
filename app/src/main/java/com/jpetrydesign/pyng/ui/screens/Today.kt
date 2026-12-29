@@ -776,7 +776,7 @@ fun HomeDock(nav: Nav, onToday: Boolean, showSwitch: Boolean, bg: Color?, ground
                     if (!onToday) {
                         val repo = LocalRepo.current
                         val waiting by remember { derivedStateOf { missedOf(repo).any { m -> !automated(m.conv, m.conv.preview) || spamCheck(m.conv, m.conv.preview) == null } } }
-                        AnimatedVisibility(waiting, Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp), enter = scaleIn(androidx.compose.animation.core.spring(0.5f, 500f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
+                        androidx.compose.animation.AnimatedVisibility(waiting, Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp), enter = scaleIn(androidx.compose.animation.core.spring(0.5f, 500f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
                             Box(Modifier.size(9.dp).clip(CircleShape).background(t.plusFlat))
                         }
                     }
