@@ -18,6 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -193,9 +198,14 @@ private fun DrawScope.ocean(part: String, art: OceanArt, s: Float) = page {
 // ---------- grain ----------
 
 private var sceneGrain: ImageBitmap? = null
+
+/** Fine noise as light and dark specks over clear, so it lays straight on top without the phone reading the screen back. */
 private fun sceneGrainTile(): ImageBitmap = sceneGrain ?: run {
     val n = 256; val r = java.util.Random(11)
-    val px = IntArray(n * n) { val v = (127 + r.nextGaussian() * 46).toInt().coerceIn(0, 255); android.graphics.Color.argb(255, v, v, v) }
+    val px = IntArray(n * n) {
+        val g = r.nextGaussian()
+        if (g > 0) android.graphics.Color.argb((g * 20).toInt().coerceAtMost(70), 255, 255, 255) else android.graphics.Color.argb((-g * 32).toInt().coerceAtMost(100), 0, 0, 0)
+    }
     android.graphics.Bitmap.createBitmap(px, n, n, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap().also { sceneGrain = it }
 }
 
@@ -220,13 +230,28 @@ private fun slowClock(run: Boolean): State<Float> {
     return sec
 }
 
+/** Washes everything drawn inside with one color: each spot keeps how light it was and takes the color's hue. */
+private fun Modifier.washed(c: Color?): Modifier {
+    if (c == null) return this
+    val lum = 0.3f * c.red + 0.59f * c.green + 0.11f * c.blue
+    val k = 0.86f; val o = 1f - k
+    fun row(self: Int, v: Float) = floatArrayOf(0.3f * k + (if (self == 0) o else 0f), 0.59f * k + (if (self == 1) o else 0f), 0.11f * k + (if (self == 2) o else 0f), 0f, (v - lum) * k * 255f)
+    val m = ColorMatrix(row(0, c.red) + row(1, c.green) + row(2, c.blue) + floatArrayOf(0f, 0f, 0f, 1f, 0f))
+    val paint = Paint().apply { colorFilter = ColorFilter.colorMatrix(m) }
+    return drawWithContent {
+        drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), paint) }
+        drawContent()
+        drawIntoCanvas { it.restore() }
+    }
+}
+
 /** A scene filling its space. [move] lets the ocean roll; [grain] is off for the small pictures in settings. */
 @Composable
 fun SceneBackground(scene: String, part: String, t: Tok, tint: Color?, move: Boolean, modifier: Modifier = Modifier, grain: Boolean = true) {
     val ctx = LocalContext.current
     Box(modifier.fillMaxSize().clipToBounds()) {
         // When the part of the day changes, one picture melts into the next.
-        Crossfade(scene to part, animationSpec = tween(1400), label = "scene") { (sc, pt) ->
+        Crossfade(scene to part, Modifier.washed(tint), animationSpec = tween(1400), label = "scene") { (sc, pt) ->
             if (sc == "Ocean") {
                 val art = remember(pt) { OceanArt(ctx, pt) }
                 val s = slowClock(move)
@@ -238,12 +263,11 @@ fun SceneBackground(scene: String, part: String, t: Tok, tint: Color?, move: Boo
         }
         val g = rememberGrain(androidx.compose.ui.platform.LocalDensity.current.density)
         Canvas(Modifier.fillMaxSize()) {
-            if (tint != null) drawRect(tint, alpha = 0.86f, blendMode = BlendMode.Color)
             // A light veil keeps words readable: a little shade in dark mode, a milky wash in light mode.
             if (grain) {
                 if (t.dark) drawRect(Brush.verticalGradient(0f to Color(0xFF0A0A1C).copy(alpha = 0.26f), 0.45f to Color(0xFF0A0A1C).copy(alpha = 0.12f), 1f to Color(0xFF0A0A1C).copy(alpha = 0.10f)))
                 else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.58f), 0.45f to Color.White.copy(alpha = 0.42f), 1f to Color.White.copy(alpha = 0.34f)))
-                drawRect(g, alpha = 0.62f, blendMode = BlendMode.Softlight)
+                drawRect(g)
             }
         }
     }
