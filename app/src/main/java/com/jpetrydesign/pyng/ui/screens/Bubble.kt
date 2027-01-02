@@ -712,10 +712,20 @@ object Links {
         // A dot or a tiny logo stands in for "no picture" on some sites.
         if (w < 80 || h < 60 || (m.image.contains("ytimg.com") && w <= 120)) return m.copy(image = null)
         val bmp = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        if (bmp != null && blank(bmp)) return m.copy(image = null)
         // YouTube's picture has black bars above and below; this crops them off.
         val ratio = if (Regex("youtu").containsMatchIn(m.host)) 16f / 9f else w.toFloat() / h
         return m.copy(ratio = ratio, tint = if (bmp == null) 0 else withContext(Dispatchers.Default) { mainColor(bmp) })
     }
+
+    /** One flat color, or see-through: a stand-in some pages use while the real picture is on its way. */
+    private fun blank(src: android.graphics.Bitmap): Boolean = runCatching {
+        val n = 16
+        val px = IntArray(n * n); android.graphics.Bitmap.createScaledBitmap(src, n, n, true).getPixels(px, 0, n, 0, 0, n, n)
+        if (px.count { android.graphics.Color.alpha(it) < 20 } > n * n * 9 / 10) return@runCatching true
+        fun spread(of: (Int) -> Int) = px.maxOf(of) - px.minOf(of)
+        spread { android.graphics.Color.red(it) } < 6 && spread { android.graphics.Color.green(it) } < 6 && spread { android.graphics.Color.blue(it) } < 6
+    }.getOrDefault(false)
 
     /** The color a picture feels like: the strongest hue in it, leaning toward its bottom half, where the card's words begin. */
     private fun mainColor(src: android.graphics.Bitmap): Int = runCatching {
@@ -768,9 +778,12 @@ object Links {
         return runCatching {
             val o = org.json.JSONObject(org.json.JSONTokener(raw).nextValue() as String)
             val title = o.optString("t").trim(); val image = o.optString("i").trim(); val host = o.optString("h").removePrefix("www.")
-            if (title.length < 4 || !image.startsWith("http")) null else LinkMeta(title, host, image, "", "https://${o.optString("h")}/favicon.ico")
+            if (title.length < 4 || !image.startsWith("http") || standIn.containsMatchIn(image)) null else LinkMeta(title, host, image, "", "https://${o.optString("h")}/favicon.ico")
         }.getOrNull()
     }
+
+    /** Amazon keeps its page decorations and placeholders apart from product photos. */
+    private val standIn = Regex("pixel|placeholder|spacer|blank|/images/G/|no-img", RegexOption.IGNORE_CASE)
 
     private const val READ = "(function(){function m(n){var e=document.querySelector('meta[property=\"'+n+'\"],meta[name=\"'+n+'\"]');return e?e.content:''}" +
         "var i=document.querySelector('#landingImage,#imgBlkFront,#ebooksImgBlkFront,#main-image,[data-a-dynamic-image]'),s='';" +
@@ -810,7 +823,11 @@ object Links {
             val end = withContext(Dispatchers.IO) { runCatching { lastStop(url) }.getOrNull() }
             if (end != null) got = fromAddress(end).let { g -> g.copy(title = got?.title.orEmpty().ifBlank { g.title }, image = got?.image ?: g.image) }
         }
-        val done = got?.let { finish(it) } ?: return null
+        var done = got?.let { finish(it) } ?: return null
+        if (store && done.image == null) {
+            val spare = withContext(Dispatchers.IO) { runCatching { fromAddress(lastStop(url)) }.getOrNull() }
+            if (spare?.image != null) done = finish(done.copy(image = spare.image))
+        }
         // Only a name or a picture makes it a preview. Otherwise it's tried again later.
         if (done.title.isBlank() && done.image == null) return null
         if (!store || full(done)) withContext(Dispatchers.IO) { writeDisk(url, done) }

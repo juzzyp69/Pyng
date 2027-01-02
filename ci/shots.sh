@@ -104,6 +104,11 @@ WAIT=8 shot 000-color-dark --es open strip --es mode Dark --es theme Blue
 WAIT=8 shot 000-color-system --es open strip --es mode "'Match system'" --es theme Blue
 WAIT=5 shot 000-home-links-early --es route thread:c17 --es mode Dark --es theme Blue
 WAIT=26 shot 000-home-links --es route thread:c17 --es mode Dark --es theme Blue
+# Preview lookups depend on what each site answers, so ask again from nothing twice more.
+for N in 2 3; do
+  if [ -z "$ONLY" ] || echo "000-home-links" | grep -qE "$ONLY"; then adb shell run-as com.jpetrydesign.pyng rm -rf files/links2 >/dev/null 2>&1 || echo "could not clear previews"; fi
+  WAIT=26 shot 000-home-links-again$N --es route thread:c17 --es mode Dark --es theme Blue --es linkstyle Compact
+done
 if [ -z "$ONLY" ] || echo "000-home-links" | grep -qE "$ONLY"; then adb shell input swipe 540 700 540 1700 300; sleep 3; timeout 30 adb exec-out screencap -p > "$OUT/000-home-links-up.png"; fi
 WAIT=12 shot 000-home-links-full --es route thread:c17 --es mode Dark --es theme Blue --es linkstyle "'Full photo'"
 WAIT=12 shot 000-home-links-post --es route thread:c17 --es mode Dark --es theme Blue --es linkstyle Post
