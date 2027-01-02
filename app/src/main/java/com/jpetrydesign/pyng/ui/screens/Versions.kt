@@ -36,6 +36,20 @@ data class Release(val version: String, val date: String, val added: List<String
  */
 val RELEASES = listOf(
     Release(
+        "0.9.10", "Jan 2, 2027",
+        highlights = listOf(
+            Highlight("Links that look good", "The picture melts into a color of its own, with just the caption and who it's from. Want another look? There are four under Appearance, Chat, Links.", "linkcards"),
+        ),
+        added = listOf(
+            "Four looks for link previews: Melt, Full photo, Post and Compact",
+            "Tall pictures and videos keep more of their shape",
+        ),
+        fixed = listOf(
+            "Amazon and other store links show the product\nIf a store won't share it, the card uses the name from the link",
+            "Captions show once, without the hashtags",
+        ),
+    ),
+    Release(
         "0.9.9.11", "Jan 1, 2027",
         highlights = listOf(
             Highlight("A new look for Messages", "Your pinned people and your chats each sit on their own card, like Today. The title floats on the page and frosts over as you scroll.", "home"),

@@ -121,6 +121,7 @@ class MainActivity : FragmentActivity() {
                 seenVersion = if (i.getBooleanExtra("whatsnew", false)) "" else BuildConfig.VERSION_NAME)
             i.getStringExtra("glass")?.let { x = x.copy(opts = x.opts + ("glass" to it)) }
             com.jpetrydesign.pyng.ui.kit.DebugFlags.off = i.getStringExtra("dbg")?.split(',')?.map { it.trim() }?.toSet() ?: emptySet()
+            x = x.copy(opts = x.opts + ("linkStyle" to (i.getStringExtra("linkstyle") ?: "Melt")))
             i.getStringExtra("mode")?.let { x = x.copy(mode = it) }
             i.getStringExtra("layout")?.let { x = x.copy(pinLayout = it) }
             i.getStringExtra("text")?.let { x = x.copy(textSize = it) }

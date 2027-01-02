@@ -12,6 +12,7 @@ internal val SETTINGS_INDEX: List<SettingHit> = listOf(
     SettingHit("Transcribe voice messages", "Chats · Conversation", Route.Section("chats")),
     SettingHit("Hide swear words in transcripts", "Chats · Conversation", Route.Section("chats")),
     SettingHit("Link previews", "Chats · Conversation", Route.Section("chats")),
+    SettingHit("Link preview style", "Appearance · Chat", Route.Appearance),
     SettingHit("Enter key sends", "Chats · Conversation", Route.Section("chats")),
     SettingHit("Undo send", "Chats · Conversation", Route.Section("chats")),
     SettingHit("Message effects", "Chats · Reactions & effects", Route.Section("chats")),

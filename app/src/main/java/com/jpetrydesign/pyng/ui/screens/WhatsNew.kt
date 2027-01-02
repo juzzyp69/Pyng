@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -277,6 +278,7 @@ private fun HeroArt(art: String, t: Tok) {
                 }
             }
         }
+        "linkcards" -> Box(Modifier.graphicsLayer { scaleX = 0.72f; scaleY = 0.72f }.requiredSize(260.dp, 250.dp)) { LinkSample("Melt") }
         "scenes" -> Row(Modifier.fillMaxSize()) {
             listOf("Ocean" to "Morning", "Mountain" to "Evening", "City" to "Night").forEach { (s, part) -> Box(Modifier.weight(1f).fillMaxHeight()) { SceneBackground(s, part, t, null, move = false, grain = false) } }
         }

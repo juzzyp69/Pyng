@@ -103,7 +103,14 @@ WAIT=6 shot 000-home-light --es mode Light --es theme Blue
 WAIT=8 shot 000-color-dark --es open strip --es mode Dark --es theme Blue
 WAIT=8 shot 000-color-system --es open strip --es mode "'Match system'" --es theme Blue
 WAIT=5 shot 000-home-links-early --es route thread:c17 --es mode Dark --es theme Blue
-WAIT=16 shot 000-home-links --es route thread:c17 --es mode Dark --es theme Blue
+WAIT=26 shot 000-home-links --es route thread:c17 --es mode Dark --es theme Blue
+if [ -z "$ONLY" ] || echo "000-home-links" | grep -qE "$ONLY"; then adb shell input swipe 540 700 540 1700 300; sleep 3; timeout 30 adb exec-out screencap -p > "$OUT/000-home-links-up.png"; fi
+WAIT=12 shot 000-home-links-full --es route thread:c17 --es mode Dark --es theme Blue --es linkstyle "'Full photo'"
+WAIT=12 shot 000-home-links-post --es route thread:c17 --es mode Dark --es theme Blue --es linkstyle Post
+WAIT=12 shot 000-home-links-compact --es route thread:c17 --es mode Dark --es theme Blue --es linkstyle Compact
+WAIT=12 shot 000-home-links-light --es route thread:c17 --es mode Light --es theme Blue
+WAIT=6 shot 000-home-linkstyle --es route appearance --es open studio:chat:linkStyle --es mode Dark --es theme Blue
+WAIT=6 shot 000-home-linkstyle-light --es route appearance --es open studio:chat:linkStyle --es mode Light --es theme Blue
 WAIT=6 shot 000-dock-navy --es mode Dark --es theme d:Midnight
 WAIT=6 shot 000-dock-light --es mode Light --es theme Blue
 WAIT=8 shot 000-today-missed --es start Today --es open todaymissed --es mode Light --es theme Blue

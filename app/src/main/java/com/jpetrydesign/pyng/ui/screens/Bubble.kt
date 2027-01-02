@@ -613,7 +613,7 @@ fun sizeText(b: Long): String = when {
 
 // ---------- link previews ----------
 
-data class LinkMeta(val title: String, val host: String, val image: String?, val desc: String = "", val icon: String? = null)
+data class LinkMeta(val title: String, val host: String, val image: String?, val desc: String = "", val icon: String? = null, val ratio: Float = 0f, val tint: Int = 0)
 
 object Links {
     /** What's known about each link. Null means every try has failed so far. */
@@ -630,7 +630,11 @@ object Links {
     private val social = Regex("(^|\\.)(instagram\\.com|instagr\\.am|threads\\.net|threads\\.com|facebook\\.com|fb\\.watch|fb\\.com|x\\.com|twitter\\.com|tiktok\\.com|pinterest\\.com|pin\\.it|snapchat\\.com|linkedin\\.com|reddit\\.com|redd\\.it)$", RegexOption.IGNORE_CASE)
     private var dir: File? = null
 
-    fun init(ctx: android.content.Context) { if (dir == null) { app = ctx.applicationContext; dir = File(ctx.filesDir, "links").apply { mkdirs() } } }
+    fun init(ctx: android.content.Context) { if (dir == null) { 
+        app = ctx.applicationContext; dir = File(ctx.filesDir, "links2").apply { mkdirs() }
+        // The first version also kept pages that weren't previews at all, so those start over.
+        scope.launch(Dispatchers.IO) { runCatching { File(ctx.filesDir, "links").deleteRecursively() } }
+    } }
 
     private fun diskFile(url: String) = dir?.let { File(it, Integer.toHexString(url.hashCode()) + "-" + url.length + ".json") }
 
@@ -639,12 +643,12 @@ object Links {
         if (!f.exists() || System.currentTimeMillis() - f.lastModified() > 180L * 24 * 3600_000) return null
         val o = org.json.JSONObject(f.readText())
         if (o.optString("url") != url) return null
-        LinkMeta(o.optString("title"), o.optString("host"), o.optString("image").ifBlank { null }, o.optString("desc"), o.optString("icon").ifBlank { null })
+        LinkMeta(o.optString("title"), o.optString("host"), o.optString("image").ifBlank { null }, o.optString("desc"), o.optString("icon").ifBlank { null }, o.optDouble("ratio", 0.0).toFloat(), o.optInt("tint"))
     }.getOrNull()
 
     private fun writeDisk(url: String, m: LinkMeta) {
         runCatching {
-            val o = org.json.JSONObject().put("url", url).put("title", m.title).put("host", m.host).put("image", m.image ?: "").put("desc", m.desc).put("icon", m.icon ?: "")
+            val o = org.json.JSONObject().put("url", url).put("title", m.title).put("host", m.host).put("image", m.image ?: "").put("desc", m.desc).put("icon", m.icon ?: "").put("ratio", m.ratio.toDouble()).put("tint", m.tint)
             diskFile(url)?.writeText(o.toString())
         }
     }
@@ -687,6 +691,91 @@ object Links {
         scope.launch { val m = find(url); busy -= url; if (m?.image != null) cache[url] = m }
     }
 
+    /** Gets the picture itself before the card shows: its shape, its main color, and whether it's a picture at all. */
+    private suspend fun finish(m: LinkMeta): LinkMeta {
+        val ctx = app ?: return m
+        if (m.image == null) return m
+        val got = kotlinx.coroutines.withTimeoutOrNull(7_000) {
+            coil.Coil.imageLoader(ctx).execute(picture(ctx, m.image).newBuilder().size(480).scale(coil.size.Scale.FIT).allowHardware(false).build())
+        } ?: return m
+        if (got is coil.request.ErrorResult) return m.copy(image = null)
+        val d = got.drawable ?: return m.copy(image = null)
+        val w = d.intrinsicWidth; val h = d.intrinsicHeight
+        // A dot or a tiny logo stands in for "no picture" on some sites.
+        if (w < 80 || h < 60) return m.copy(image = null)
+        val bmp = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        // YouTube's picture has black bars above and below; this crops them off.
+        val ratio = if (Regex("youtu").containsMatchIn(m.host)) 16f / 9f else w.toFloat() / h
+        return m.copy(ratio = ratio, tint = if (bmp == null) 0 else withContext(Dispatchers.Default) { mainColor(bmp) })
+    }
+
+    /** The color a picture feels like: the strongest hue in it, leaning toward its bottom half, where the card's words begin. */
+    private fun mainColor(src: android.graphics.Bitmap): Int = runCatching {
+        val n = 24
+        val b = android.graphics.Bitmap.createScaledBitmap(src, n, n, true)
+        val px = IntArray(n * n); b.getPixels(px, 0, n, 0, 0, n, n)
+        val w = FloatArray(12); val r = FloatArray(12); val g = FloatArray(12); val bl = FloatArray(12)
+        val hsv = FloatArray(3)
+        px.forEachIndexed { i, c ->
+            android.graphics.Color.colorToHSV(c, hsv)
+            val k = (hsv[0] / 30f).toInt().coerceIn(0, 11)
+            val v = (hsv[1] * hsv[2] + 0.01f) * (if (i / n >= n / 2) 1.6f else 1f)
+            w[k] += v; r[k] += v * android.graphics.Color.red(c); g[k] += v * android.graphics.Color.green(c); bl[k] += v * android.graphics.Color.blue(c)
+        }
+        val k = w.indices.maxBy { w[it] }
+        android.graphics.Color.rgb((r[k] / w[k]).toInt(), (g[k] / w[k]).toInt(), (bl[k] / w[k]).toInt())
+    }.getOrDefault(0)
+
+    private val stores = Regex("(^|\\.)(amazon\\.[a-z.]+|a\\.co|amzn\\.to|amzn\\.com|walmart\\.com|bestbuy\\.com|target\\.com|etsy\\.com|ebay\\.com|homedepot\\.com)$", RegexOption.IGNORE_CASE)
+
+    /**
+     * Stores often send apps an empty page and only show the product in a real browser. So this opens the link in
+     * one, out of sight with pictures off, and reads the product's name and picture the way you'd see them.
+     */
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    private suspend fun browse(url: String): LinkMeta? = withContext(Dispatchers.Main) {
+        val ctx = app ?: return@withContext null
+        val web = runCatching { android.webkit.WebView(ctx) }.getOrNull() ?: return@withContext null
+        try {
+            web.settings.apply {
+                javaScriptEnabled = true; domStorageEnabled = true; blockNetworkImage = true
+                allowFileAccess = false; allowContentAccess = false; setGeolocationEnabled(false)
+            }
+            web.webViewClient = object : android.webkit.WebViewClient() {
+                // Stay on the web: a page can't bounce out to an app from here.
+                override fun shouldOverrideUrlLoading(v: android.webkit.WebView, r: android.webkit.WebResourceRequest) = r.url.scheme != "https" && r.url.scheme != "http"
+            }
+            web.layout(0, 0, 1080, 2000)
+            web.loadUrl(url)
+            kotlinx.coroutines.withTimeoutOrNull(13_000) {
+                var found: LinkMeta? = null
+                while (found == null) { delay(400); found = product(web) }
+                found
+            }
+        } finally { runCatching { web.stopLoading(); web.destroy() } }
+    }
+
+    private suspend fun product(web: android.webkit.WebView): LinkMeta? {
+        val raw = kotlinx.coroutines.suspendCancellableCoroutine<String?> { c -> web.evaluateJavascript(READ) { v -> if (c.isActive) c.resumeWith(Result.success(v)) } } ?: return null
+        return runCatching {
+            val o = org.json.JSONObject(org.json.JSONTokener(raw).nextValue() as String)
+            val title = o.optString("t").trim(); val image = o.optString("i").trim(); val host = o.optString("h").removePrefix("www.")
+            if (title.length < 4 || !image.startsWith("http")) null else LinkMeta(title, host, image, "", "https://${o.optString("h")}/favicon.ico")
+        }.getOrNull()
+    }
+
+    private const val READ = "(function(){function m(n){var e=document.querySelector('meta[property=\"'+n+'\"],meta[name=\"'+n+'\"]');return e?e.content:''}" +
+        "var i=document.querySelector('#landingImage,#imgBlkFront,#ebooksImgBlkFront,#main-image,[data-a-dynamic-image]'),s='';" +
+        "if(i){s=i.getAttribute('data-old-hires')||'';if(!s){try{s=Object.keys(JSON.parse(i.getAttribute('data-a-dynamic-image')||'{}'))[0]||''}catch(e){}}if(!s)s=i.src||'';if(s.indexOf('data:')==0)s=''}" +
+        "var t=document.querySelector('#productTitle,span#title,h1#title');return JSON.stringify({t:(t?t.innerText:'')||m('og:title'),i:s||m('og:image'),h:location.hostname})})()"
+
+    /** When a store won't show its page at all: the product's name is often in the address, and Amazon's pictures go by product number. */
+    private fun fromAddress(u: URL): LinkMeta {
+        val name = Regex("/([^/]{8,})/(?:dp|gp/product|ip|p|itm|site)/").find(u.path)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8").replace('-', ' ').trim() }.orEmpty()
+        val asin = Regex("/(?:dp|gp/product|gp/aw/d)/([A-Z0-9]{10})").find(u.path)?.groupValues?.get(1)?.takeIf { u.host.contains("amazon") }
+        return LinkMeta(name, u.host.removePrefix("www."), asin?.let { "https://m.media-amazon.com/images/P/$it.01._SL500_.jpg" }, "", "https://${u.host}/favicon.ico")
+    }
+
     /**
      * Asks as a link-preview crawler and as a browser. The likelier one goes first; the other joins in a moment
      * later (or right away if the first comes back empty), and whichever finds a full preview first wins.
@@ -694,21 +783,42 @@ object Links {
     private suspend fun find(url: String): LinkMeta? {
         val host = runCatching { URL(url).host }.getOrDefault("")
         val crawl = social.containsMatchIn(host)
+        val store = stores.containsMatchIn(host)
+        val service = Regex("(^|\\.)(youtube\\.com|youtu\\.be|tiktok\\.com|spotify\\.com)$").containsMatchIn(host)
         fun full(m: LinkMeta?) = m != null && m.image != null && m.title.isNotBlank()
-        val first = scope.async(Dispatchers.IO) { fetch(url, if (crawl) CRAWLER else UA) }
+        val first = scope.async(Dispatchers.IO) { (if (service) embed(url, host) else null) ?: fetch(url, if (crawl) CRAWLER else UA) }
         val second = scope.async(Dispatchers.IO) {
-            val a = kotlinx.coroutines.withTimeoutOrNull(1_200) { first.await() }
-            if (full(a)) null else embed(url, host) ?: fetch(url, if (crawl) UA else CRAWLER)
+            val a = kotlinx.coroutines.withTimeoutOrNull(if (store) 2_500 else 1_200) { first.await() }
+            if (full(a)) null else if (store) browse(url) else (if (service) null else embed(url, host)) ?: fetch(url, if (crawl) UA else CRAWLER)
         }
-        val got = kotlinx.coroutines.withTimeoutOrNull(11_000) {
+        var got = kotlinx.coroutines.withTimeoutOrNull(if (store) 17_000 else 11_000) {
             val early = select<LinkMeta?> { first.onAwait { it }; second.onAwait { it } }
             if (full(early)) early else {
                 val a = first.await(); val b = second.await()
                 when { full(a) -> a; full(b) -> b; a == null -> b; b == null -> a; a.image == null && b.image != null -> b; a.title.isBlank() -> b; else -> a }
             }
         }
-        if (got != null) withContext(Dispatchers.IO) { writeDisk(url, got) }
-        return got
+        if (store && !full(got)) {
+            val end = withContext(Dispatchers.IO) { runCatching { lastStop(url) }.getOrNull() }
+            if (end != null) got = fromAddress(end).let { g -> g.copy(title = got?.title.orEmpty().ifBlank { g.title }, image = got?.image ?: g.image) }
+        }
+        val done = got?.let { finish(it) } ?: return null
+        // Only a name or a picture makes it a preview. Otherwise it's tried again later.
+        if (done.title.isBlank() && done.image == null) return null
+        if (!store || full(done)) withContext(Dispatchers.IO) { writeDisk(url, done) }
+        return done
+    }
+
+    /** Where a short link (a.co, amzn.to) really goes. */
+    private fun lastStop(url: String): URL {
+        var u = URL(url)
+        repeat(6) {
+            val c = (u.openConnection() as HttpURLConnection).apply { connectTimeout = 4000; readTimeout = 5000; instanceFollowRedirects = false; setRequestProperty("User-Agent", UA) }
+            val next = if (c.responseCode in 300..399) c.getHeaderField("Location") else null
+            c.disconnect()
+            u = URL(u, next ?: return u)
+        }
+        return u
     }
 
     /** Sites with an official, open preview service. It answers faster than their pages do. */
@@ -766,69 +876,14 @@ object Links {
         val icon = abs(Regex("<link[^>]+rel=[\"'](?:apple-touch-icon|icon|shortcut icon)[\"'][^>]*href=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)?.let(::clean))
             ?: "https://${base.host}/favicon.ico"
         conn.disconnect()
+        // A page named only after its own site ("Amazon.com") isn't a preview of anything.
+        if (img == null && URL(url).path.trim('/').isNotEmpty() && (title.isBlank() || title.trim().removePrefix("www.").equals(base.host.removePrefix("www."), true) || title.trim().equals(siteOf("https://" + base.host), true))) return null
         // A login wall isn't a preview.
         if (img == null && (title.equals("Instagram", true) || Regex("(?i)\\b(log ?in|sign ?in|sign ?up)\\b").containsMatchIn(title)) || Regex("/(accounts/)?login").containsMatchIn(base.path)) return null
         // Nor is a site's own front page, which is what a deleted or private post turns into.
         if (Regex("(?i)^(tiktok - make your day|reddit - .*|facebook|x|threads)$").matches(title.trim()) && URL(url).path.trim('/').isNotEmpty()) return null
         LinkMeta(title, base.host.removePrefix("www."), img, desc, icon)
     }.getOrNull()
-}
-
-/** A link preview card: picture, title, a line of description and the site with its icon. */
-@Composable
-fun LinkCard(url: String, me: Boolean, modifier: Modifier = Modifier, onLong: (() -> Unit)? = null) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val t = LocalTok.current
-    // The bars only hold the place for a moment. If a site is slow, the card settles on its name and fills in when it answers.
-    var waited by remember(url) { mutableStateOf(false) }
-    LaunchedEffect(url) {
-        Links.init(ctx); Links.load(url)
-        kotlinx.coroutines.delay(6_000); waited = true
-        repeat(3) { if (Links.cache[url] == null) { kotlinx.coroutines.delay(21_000); Links.load(url) } }
-    }
-    val meta = Links.cache[url]
-    val host = runCatching { URL(url).host.removePrefix("www.") }.getOrDefault(url)
-    var imgFailed by remember(meta?.image) { mutableStateOf(false) }
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier.widthIn(max = 300.dp).fillMaxWidth().edge(shape, elevation = 2.dp).clip(shape).background(if (t.dark) t.neutral else Color.White)
-            .holdable(onLong) { runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(android.net.Uri.parse(url))) } },
-    ) {
-        if (meta?.image != null && !imgFailed) {
-            val req = remember(meta.image) { Links.picture(ctx, meta.image) }
-            AsyncImage(
-                req, null, contentScale = ContentScale.Crop,
-                onState = { st -> if (st is coil.compose.AsyncImagePainter.State.Error) { imgFailed = true; Links.refresh(url) } },
-                modifier = Modifier.fillMaxWidth().aspectRatio(1.91f).background(t.tone),
-            )
-        }
-        // While it loads, the card is already as big as a full preview, so nothing around it has to move.
-        val loading = meta == null && !waited && !Links.cache.containsKey(url)
-        if (loading) Box(Modifier.fillMaxWidth().aspectRatio(1.91f).background(t.ink.copy(alpha = 0.05f)))
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
-            if (loading) {
-                Box(Modifier.fillMaxWidth(0.7f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(t.tone))
-                Spacer(Modifier.height(7.dp))
-                Box(Modifier.fillMaxWidth(0.45f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(t.tone))
-            } else {
-                T(meta?.title?.ifBlank { null } ?: siteOf(url)?.let { "$it link" } ?: "Open link", size = 14.sp, weight = FontWeight.SemiBold, maxLines = 2, lineHeight = 18.sp)
-                if (!meta?.desc.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    T(meta!!.desc, size = 12.5.sp, color = t.soft, maxLines = 2, lineHeight = 16.5.sp)
-                }
-            }
-            Spacer(Modifier.height(7.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                var iconFailed by remember(meta?.icon) { mutableStateOf(false) }
-                if (meta?.icon != null && !iconFailed) {
-                    AsyncImage(meta.icon, null, onState = { st -> if (st is coil.compose.AsyncImagePainter.State.Error) iconFailed = true },
-                        modifier = Modifier.size(15.dp).clip(RoundedCornerShape(4.dp)))
-                } else Ico(Icons.link, t.soft, 14.dp)
-                Spacer(Modifier.width(6.dp))
-                T(meta?.host ?: host, size = 12.sp, weight = FontWeight.Medium, color = t.soft, maxLines = 1)
-            }
-        }
-    }
 }
 
 @Composable

@@ -296,7 +296,7 @@ private fun StylePreview() {
 // ---------- the style picker sheet ----------
 
 @Composable
-private fun StylePicker(key: String?, onDone: () -> Unit) {
+internal fun StylePicker(key: String?, onDone: () -> Unit) {
     val repo = LocalRepo.current
     val ctx = LocalContext.current
     val t = LocalTok.current
@@ -323,6 +323,7 @@ private fun StylePicker(key: String?, onDone: () -> Unit) {
             "gradient" -> "Bubble gradient"
             "sendStyle" -> "Send animation"
             "reactStyle" -> "Reactions"
+            "linkStyle" -> "Link previews"
             "textSize" -> "Text size"
             "font" -> "Font"
             "showPhotos" -> "Contact photos"
@@ -444,6 +445,9 @@ fun StyleTiles(k: String, pickWall: () -> Unit) {
                 } }
                 "reactStyle" -> { cols = 3; pvH = 84.dp; tiles = listOf("Faces" to "Big emoji", "Cards" to "Grouped by emoji", "Tabs" to "A list with tabs").map { (n, sub) ->
                     Tile(n, sub, p.opt("reactStyle").ifBlank { "Faces" } == n, { repo.prefs.setOpt("reactStyle", n) }) { ReactMini(n, t) }
+                } }
+                "linkStyle" -> { cols = 2; pvH = 124.dp; tiles = LinkStyles.all.map { (n, sub) ->
+                    Tile(n, sub, LinkStyles.of(p.opt("linkStyle")) == n, { repo.prefs.setOpt("linkStyle", n) }) { LinkMini(n, t) }
                 } }
                 "statusStyle" -> { cols = 3; pvH = 72.dp; tiles = listOf("Icon and text" to "Check, then Read", "Face" to "Their photo", "Checks" to "Ticks only", "Text" to "Words only", "Off" to "Tap to see").map { (n, sub) ->
                     Tile(n, sub, p.opt("statusStyle") == n, { repo.prefs.setOpt("statusStyle", n) }) { StatusSample(n, t) }
@@ -787,7 +791,7 @@ private fun StyleStudio(kind: String?, onClose: () -> Unit) {
     ) {
         val k = last ?: return@AnimatedVisibility
         val chat = k == "chat"
-        val tabs = if (chat) listOf("bubble" to "Bubbles", "sendStyle" to "Send", "reactStyle" to "Reactions", "gradient" to "Gradient", "statusStyle" to "Status", "textSize" to "Text", "font" to "Font", "defWall" to "Wallpaper")
+        val tabs = if (chat) listOf("bubble" to "Bubbles", "sendStyle" to "Send", "reactStyle" to "Reactions", "linkStyle" to "Links", "gradient" to "Gradient", "statusStyle" to "Status", "textSize" to "Text", "font" to "Font", "defWall" to "Wallpaper")
             else listOf("pinned" to "Pinned chats", "news" to "New messages", "list" to "Chat list", "motion" to "Motion")
         var tab by remember(k) { mutableStateOf(StudioTab.pending?.takeIf { want -> tabs.any { it.first == want } }.also { StudioTab.pending = null } ?: tabs.first().first) }
         Column(Modifier.fillMaxSize().background(t.bg).statusBarsPadding().navigationBarsPadding()) {
@@ -804,6 +808,7 @@ private fun StyleStudio(kind: String?, onClose: () -> Unit) {
                 // On the Send tab the preview plays your send animation on a loop.
                 if (chat && tab == "sendStyle") SendPreview(LocalRepo.current.prefs.state.opt("sendStyle").ifBlank { "Jelly" })
                 else if (chat && tab == "reactStyle") ReactPreview()
+                else if (chat && tab == "linkStyle") androidx.compose.animation.Crossfade(LinkStyles.of(LocalRepo.current.prefs.state.opt("linkStyle")), label = "link") { LinkSample(it) }
                 else if (!chat && tab == "motion") MotionMini(com.jpetrydesign.pyng.ui.kit.Mo.of(LocalRepo.current.prefs.state.opt("motion")), t, big = true)
                 else if (chat) ChatStylePreview(compact = false) else HomeStylePreview(compact = false, focus = tab)
             }

@@ -366,6 +366,7 @@ fun SectionScreen(nav: Nav, key: String) {
     val conn by repo.hub.connection.collectAsState()
     val app = ctx.applicationContext as PyngApp
     val title = mapOf("chats" to "Chats", "notifications" to "Notifications", "chatfeat" to "Chat features", "privacy" to "Privacy & security", "access" to "Accessibility", "storage" to "Storage & backup", "about" to "Help & about", "versions" to "Version history", "blockedWords" to "Blocked words", "categories" to "Categories")[key] ?: "Settings"
+    var stylePick by remember { mutableStateOf<String?>(null) }
     // Six groups on the main page; some show two of the old pages one after the other.
     val parts = when (key) { "chats" -> listOf("chats", "categories"); "privacy" -> listOf("chatfeat", "privacy"); "about" -> listOf("about", "access"); else -> listOf(key) }
     Page(title, { nav.back() }) {
@@ -379,6 +380,9 @@ fun SectionScreen(nav: Nav, key: String) {
                     TogRow("Transcribe voice messages", "autoTranscribe", "Done on your phone"); Hairline()
                     TogRow("Hide swear words in transcripts", "maskWords"); Hairline()
                     TogRow("Link previews", "previews"); Hairline()
+                    if (repo.prefs.state.on("previews")) {
+                        ListRow("Link preview style", onClick = { stylePick = "linkStyle" }, trailing = { T(LinkStyles.of(repo.prefs.state.opt("linkStyle")), size = 14.sp, color = t.soft, maxLines = 1) }); Hairline()
+                    }
                     TogRow("Enter key sends", "enterSend"); Hairline()
                     TogRow("Undo send", "undoSend", "A few seconds to take it back")
                 }
@@ -603,6 +607,7 @@ fun SectionScreen(nav: Nav, key: String) {
         }
     }
     @Suppress("UNUSED_EXPRESSION") app
+    StylePicker(stylePick) { stylePick = null }
 }
 
 /** A row that opens something, with its current value on the right. */
