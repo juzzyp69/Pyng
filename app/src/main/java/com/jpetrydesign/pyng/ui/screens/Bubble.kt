@@ -619,6 +619,11 @@ object Links {
     /** What's known about each link. Null means every try has failed so far. */
     val cache = mutableStateMapOf<String, LinkMeta?>()
     private val busy = mutableSetOf<String>()
+    private val thin = mutableSetOf<String>()
+    /** Whether another try could still make this card better. */
+    fun wants(url: String) = cache[url] == null || url in thin
+    // Several store links in a row take turns, two at a time, so none of them runs out of time waiting.
+    private val turns = kotlinx.coroutines.sync.Semaphore(2)
     private val failed = HashMap<String, Long>()
     // Loading belongs to the app, not to the screen: leaving a chat halfway must never strand a preview.
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
@@ -655,14 +660,17 @@ object Links {
 
     /** Gets a link's preview ready. Safe to call as often as you like: a failed one is tried again after a little while. */
     fun load(url: String) {
-        if (cache[url] != null || url in busy) return
+        if ((cache[url] != null && url !in thin) || url in busy) return
         if (System.currentTimeMillis() - (failed[url] ?: 0L) < 20_000L) return
         busy += url
         scope.launch {
             val meta = withContext(Dispatchers.IO) { readDisk(url) } ?: find(url)
             busy -= url
-            if (meta == null) failed[url] = System.currentTimeMillis() else failed -= url
-            cache[url] = meta
+            // A store that gave its name but no picture is worth asking again.
+            val half = meta != null && meta.image == null && stores.containsMatchIn(runCatching { URL(url).host }.getOrDefault(""))
+            if (half) thin += url else thin -= url
+            if (meta == null || half) failed[url] = System.currentTimeMillis() else failed -= url
+            if (meta != null || cache[url] == null) cache[url] = meta
         }
     }
 
@@ -765,7 +773,7 @@ object Links {
             }
             web.layout(0, 0, 1080, 2000)
             web.loadUrl(url)
-            kotlinx.coroutines.withTimeoutOrNull(13_000) {
+            kotlinx.coroutines.withTimeoutOrNull(18_000) {
                 var found: LinkMeta? = null
                 while (found == null) { delay(400); found = product(web) }
                 found
@@ -810,9 +818,9 @@ object Links {
         val first = scope.async(Dispatchers.IO) { (if (service) embed(url, host) else null) ?: fetch(url, if (crawl) CRAWLER else UA) }
         val second = scope.async(Dispatchers.IO) {
             val a = kotlinx.coroutines.withTimeoutOrNull(if (store) 2_500 else 1_200) { first.await() }
-            if (full(a)) null else if (store) browse(url) else (if (service) null else embed(url, host)) ?: fetch(url, if (crawl) UA else CRAWLER)
+            if (full(a)) null else if (store) { turns.acquire(); try { browse(url) } finally { turns.release() } } else (if (service) null else embed(url, host)) ?: fetch(url, if (crawl) UA else CRAWLER)
         }
-        var got = kotlinx.coroutines.withTimeoutOrNull(if (store) 17_000 else 11_000) {
+        var got = kotlinx.coroutines.withTimeoutOrNull(if (store) 60_000 else 11_000) {
             val early = select<LinkMeta?> { first.onAwait { it }; second.onAwait { it } }
             if (full(early)) early else {
                 val a = first.await(); val b = second.await()

@@ -1465,6 +1465,8 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
             msg("c17", false, "https://www.reddit.com/r/Android/", 43290),
             msg("c17", true, "https://www.amazon.com/Alienware-QD-OLED-Curved-Gaming-Monitor/dp/B0F6724X5N", 43280),
             msg("c17", true, "https://www.amazon.com/dp/B0FMSJN4SB", 43270),
+            msg("c17", true, "https://www.amazon.com/dp/B0HF1QZ9F8?ref=cm_sw_r_cso_cp_apan_dp", 43265),
+            msg("c17", true, "https://www.amazon.com/dp/B09VQ48X5Q", 43260),
             msg("c17", false, "https://www.tiktok.com/t/ZTe4pYng1/", 43000),
         )
         // A sample photo and a shared contact, so the photo viewer and contact card can be checked.

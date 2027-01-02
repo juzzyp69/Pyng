@@ -98,7 +98,7 @@ fun LinkCard(url: String, me: Boolean, modifier: Modifier = Modifier, onLong: ((
     LaunchedEffect(url) {
         Links.init(ctx); Links.load(url)
         kotlinx.coroutines.delay(8_000); waited = true
-        repeat(3) { if (Links.cache[url] == null) { kotlinx.coroutines.delay(21_000); Links.load(url) } }
+        repeat(3) { if (Links.wants(url)) { kotlinx.coroutines.delay(21_000); Links.load(url) } }
     }
     val meta = Links.cache[url]
     var imgFailed by remember(meta?.image) { mutableStateOf(false) }
