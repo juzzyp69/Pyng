@@ -444,7 +444,7 @@ private fun HomePage(nav: Nav, wide: Boolean) {
         // Two cards on the page: your pinned people, then your chats. Everything scrolls together.
         val sheetMode = pins.isNotEmpty() && layout != "List" && layout != "Dock"
         val plate = t.plate
-        val onCard = remember(t, plate) { t.copy(bg = plate) }
+        val onCard = remember(t, plate) { t.copy(bg = plate, neutral = (if (t.dark) Color.White.copy(alpha = 0.09f) else t.ink.copy(alpha = 0.05f)).compositeOver(plate)) }
         var revealTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         // Once the pins have scrolled away, they pop back in with a little bounce when you return to them.
         LaunchedEffect(sheetMode) {
@@ -2238,7 +2238,7 @@ private fun PadSheet(visible: Boolean, onDismiss: () -> Unit, maxHeightFraction:
     }
 }
 
-private val LATER_OPENS = setOf("profile", "unknown", "snooze", "newcat")
+private val LATER_OPENS = setOf("profile", "unknown", "snooze", "newcat", "homescroll")
 
 
 /** What you can do to the chats you picked: read, unread, archive, mute or delete, plus select all. */

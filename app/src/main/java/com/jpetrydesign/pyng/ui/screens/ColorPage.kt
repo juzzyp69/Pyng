@@ -284,7 +284,7 @@ fun AppColorPage(onClose: () -> Unit) {
             // Shorter phones get a tighter panel and a smaller preview, so everything fits without scrolling.
             val compact = maxHeight < 820.dp
             val gap = if (compact) 12.dp else 18.dp
-            val prevH = (maxHeight - top - panelH).coerceAtLeast(if (compact) 140.dp else 230.dp)
+            val prevH = (maxHeight - top - panelH).coerceAtLeast(if (compact) 140.dp else 170.dp)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Spacer(Modifier.height(top))
                 PreviewFan(L, front, prevH) { front = it }

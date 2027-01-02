@@ -1459,6 +1459,13 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         )
         msgs["c8"] = listOf(msg("c8", false, convs["c8"]!!.preview, 700))
         listOf("c5" to 5L, "c11" to 55L, "c12" to 240L, "c13" to 300L, "c14" to 400L).forEach { (id, ago) -> msgs[id] = listOf(msg(id, false, convs[id]!!.preview, ago)) }
+        // Links from the sites people share most, and one that goes nowhere, so previews can be checked.
+        msgs["c17"] = listOf(
+            msg("c17", false, "https://www.instagram.com/instagram/", 43300),
+            msg("c17", false, "https://www.reddit.com/r/Android/", 43200),
+            msg("c17", true, "https://www.youtube.com/watch?v=dQw4w9WgXcQ", 43100),
+            msg("c17", false, "https://www.tiktok.com/t/ZTe4pYng1/", 43000),
+        )
         // A sample photo and a shared contact, so the photo viewer and contact card can be checked.
         runCatching {
             val dir = File(app.cacheDir, "demo").apply { mkdirs() }
