@@ -48,6 +48,7 @@ internal val SETTINGS_INDEX: List<SettingHit> = listOf(
     SettingHit("Text size (whole app)", "Help & about · Text", Route.Section("about")),
     SettingHit("Bold text", "Help & about · Text", Route.Section("about")),
     SettingHit("High contrast", "Help & about · Text", Route.Section("about")),
+    SettingHit("Pure black", "Appearance · App appearance", Route.Appearance),
     SettingHit("Reduce transparency", "Help & about · Visual", Route.Section("about")),
     SettingHit("Reduce motion", "Help & about · Visual", Route.Section("about")),
     SettingHit("Read messages aloud", "Help & about · Audio", Route.Section("about")),

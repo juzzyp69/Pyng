@@ -326,6 +326,8 @@ class Repo(private val app: Context, val hub: Hub, val prefs: Prefs, private val
         val list = msgs[m.convId] ?: emptyList()
         val i = list.indexOfFirst { (m.id.isNotEmpty() && it.id == m.id) || (m.tmpId.isNotEmpty() && it.tmpId == m.tmpId) }
         val next = if (i >= 0) list.toMutableList().also { it[i] = m } else list + m
+        // A link from someone you know gets its preview ready now, so it's there when you open the chat.
+        if (i < 0 && !m.fromMe && !demo && prefs.state.on("previews") && convs[m.convId]?.known == true) { com.jpetrydesign.pyng.ui.screens.Links.init(app); com.jpetrydesign.pyng.ui.screens.Links.warm(m.text) }
         msgs[m.convId] = tidy(next)
     }
 

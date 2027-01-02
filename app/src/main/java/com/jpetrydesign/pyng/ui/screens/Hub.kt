@@ -192,7 +192,7 @@ private val Sites = listOf(
 )
 
 private fun hostOf(url: String) = url.substringAfter("://").substringBefore('/').substringBefore('?').lowercase().removePrefix("www.")
-private fun siteOf(url: String): String? = hostOf(url).let { h -> Sites.firstOrNull { h == it.first || h.endsWith("." + it.first) }?.second }
+internal fun siteOf(url: String): String? = hostOf(url).let { h -> Sites.firstOrNull { h == it.first || h.endsWith("." + it.first) }?.second }
 
 /** A message that's nothing but a link, in words ("TikTok link"), with where it goes. */
 private fun onlyLink(text: String): Pair<String, String>? {

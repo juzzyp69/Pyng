@@ -258,6 +258,25 @@ private fun HeroArt(art: String, t: Tok) {
                 }
             }
         }
+        // A tiny Messages page: the title, a card of faces and a card of chats.
+        "home" -> androidx.compose.foundation.layout.Column(Modifier.width(210.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val faces = listOf("#F2B08A" to "#C9636B", "#8FD0C2" to "#3F8F93", "#B9A6F0" to "#6A58B8", "#9DB9F5" to "#4A6FC4")
+            @Composable fun face(i: Int, s: androidx.compose.ui.unit.Dp) = Box(Modifier.size(s).clip(CircleShape).background(Brush.verticalGradient(listOf(com.jpetrydesign.pyng.ui.theme.hex(faces[i].first), com.jpetrydesign.pyng.ui.theme.hex(faces[i].second)))))
+            val plate = t.ink.copy(alpha = if (t.dark) 0.08f else 0.06f)
+            T("Messages", size = 19.sp, weight = FontWeight.Bold, letterSpacing = (-0.6).sp, modifier = Modifier.padding(start = 4.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(plate).padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) { repeat(4) { face(it, 36.dp) } }
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(plate).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                repeat(2) { i ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        face(2 - i, 26.dp); Spacer(Modifier.width(10.dp))
+                        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(Modifier.size(if (i == 0) 74.dp else 58.dp, 7.dp).clip(RoundedCornerShape(4.dp)).background(t.ink.copy(alpha = 0.75f)))
+                            Box(Modifier.size(if (i == 0) 120.dp else 136.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(t.ink.copy(alpha = 0.25f)))
+                        }
+                    }
+                }
+            }
+        }
         "scenes" -> Row(Modifier.fillMaxSize()) {
             listOf("Ocean" to "Morning", "Mountain" to "Evening", "City" to "Night").forEach { (s, part) -> Box(Modifier.weight(1f).fillMaxHeight()) { SceneBackground(s, part, t, null, move = false, grain = false) } }
         }

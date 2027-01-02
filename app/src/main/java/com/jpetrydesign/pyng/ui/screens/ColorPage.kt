@@ -195,12 +195,13 @@ fun AppColorPage(onClose: () -> Unit) {
     var dl by remember { mutableStateOf(draftOf(p.mode, p.lookFor(false))) }
     var dd by remember { mutableStateOf(draftOf(p.mode, p.lookFor(true))) }
     var split by remember { mutableStateOf(p.opt("splitLooks") == "1") }
+    var black by remember { mutableStateOf(p.on("pureBlack")) }
     var editDark by remember { mutableStateOf(StripTarget.dark.also { StripTarget.dark = null } ?: sysDark) }
     val splitOn = split && dl.mode == "Match system"
     val onDark = splitOn && editDark
     // The half being edited.
     var d by Pick({ if (onDark) dd else dl }) { v -> if (onDark) dd = v.copy(mode = dl.mode) else { dl = v; if (dd.mode != v.mode) dd = dd.copy(mode = v.mode) } }
-    fun sigAll() = dl.sig + "|" + (if (splitOn) "split|" + dd.sig else "")
+    fun sigAll() = dl.sig + "|" + (if (splitOn) "split|" + dd.sig else "") + "|" + black
     var saved by remember { mutableStateOf(sigAll()) }
     val lib = remember { ThemeLibrary() }
     var slot by remember { mutableStateOf("a") }
@@ -214,9 +215,9 @@ fun AppColorPage(onClose: () -> Unit) {
     val palL = remember(dl.sig) { dl.pal() }
     val palD = if (splitOn) remember(dd.sig) { dd.pal() } else palL
     val solid = app.solid
-    val L = remember(pal, dark, solid) { tok(pal, dark, solid) }
+    val L = remember(pal, dark, solid, black) { tok(pal, dark, solid, black = black) }
     val Ll = remember(palL, solid) { tok(palL, false, solid) }
-    val Ld = remember(palD, solid) { tok(palD, true, solid) }
+    val Ld = remember(palD, solid, black) { tok(palD, true, solid, black = black) }
     val two = d.style != "solid"
     if (!two && slot == "b") slot = "a"
     val cur = if (slot == "b") d.b else d.a
@@ -229,7 +230,7 @@ fun AppColorPage(onClose: () -> Unit) {
     fun close() { if (leaving) return; leaving = true; asking = false; scope.launch { slide.animateTo(1f, tween(240)); onClose() } }
     fun save() {
         val l = dl.look()
-        repo.prefs.edit { it.copy(mode = dl.mode, opts = it.opts + ("splitLooks" to if (split) "1" else "")) }
+        repo.prefs.edit { it.copy(mode = dl.mode, opts = it.opts + ("splitLooks" to if (split) "1" else ""), toggles = it.toggles + ("pureBlack" to black)) }
         repo.prefs.editLook(false) { it.copy(key = l.key, c1 = l.c1, c2 = l.c2) }
         if (splitOn) { val k = dd.look(); repo.prefs.editLook(true) { it.copy(key = k.key, c1 = k.c1, c2 = k.c2) } }
         saved = sigAll(); asking = false; saving = true
@@ -319,6 +320,16 @@ fun AppColorPage(onClose: () -> Unit) {
                                     T(label, size = 14.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) ink else soft, maxLines = 1)
                                 }
                             }
+                        }
+                    }
+                    // Dark is a dark grey; this makes it fully black.
+                    AnimatedVisibility(dl.mode != "Light", enter = androidx.compose.animation.expandVertically() + fadeIn(), exit = androidx.compose.animation.shrinkVertically() + fadeOut()) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { black = !black }.padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            T("Pure black", size = 15.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            com.jpetrydesign.pyng.ui.kit.Toggle(black)
                         }
                     }
                     // Under System: light and dark can each get their own color.

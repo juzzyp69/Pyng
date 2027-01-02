@@ -84,6 +84,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
+import com.jpetrydesign.pyng.ui.kit.plate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -144,9 +145,17 @@ import kotlin.math.roundToInt
 /** One pinned chat as the pinned layouts draw it. */
 private class Pin(val c: Conv, val who: Who, val count: Int, val typing: Boolean, val preview: String)
 
-@OptIn(ExperimentalFoundationApi::class)
+/** What the cards on Home sit on. In light mode with a white background it's a faint grey, so the white cards show. */
 @Composable
 fun HomeScreen(nav: Nav, wide: Boolean) {
+    val app = LocalTok.current
+    val page = remember(app) { if (!app.dark && app.bg == Color.White) app.copy(bg = Color(0xFFF2F3F6)) else app }
+    androidx.compose.runtime.CompositionLocalProvider(LocalTok provides page) { HomePage(nav, wide) }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomePage(nav: Nav, wide: Boolean) {
     val repo = LocalRepo.current
     val t = LocalTok.current
     val p = repo.prefs.state
@@ -166,6 +175,12 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
         else if (!repo.hub.engine.isConnected) repo.hub.io { e -> if (e.isPaired) e.start() }
     }
     val ctx = LocalContext.current
+    // The newest links from people you know get their previews ready while you're still on this page.
+    LaunchedEffect(repo.convs.size) {
+        if (repo.demo || !p.on("previews")) return@LaunchedEffect
+        Links.init(ctx)
+        repo.convs.values.filter { it.known && it.status == "active" }.sortedByDescending { it.ts }.take(12).forEach { Links.warm(it.preview) }
+    }
     var askPerms by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!repo.demo && p.permsAsked < 1 && missingPerms(ctx).isNotEmpty()) { kotlinx.coroutines.delay(700); askPerms = true }
@@ -232,6 +247,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
     fun catUnread(id: String) = unreadByCat[id] ?: 0
     var newCatSheet by remember { mutableStateOf(false) }
 
+    val listState = rememberLazyListState()
     var profileMenu by remember { mutableStateOf(false) }
     // Screenshots can open these too (demo only).
     LaunchedEffect(Unit) {
@@ -240,13 +256,13 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
             "unknown" -> unknownSheet = true
             "snooze" -> SnoozeFor.conv = repo.convs["c6"] ?: repo.convs["g1"]
             "newcat" -> newCatSheet = true
+            "homescroll" -> { kotlinx.coroutines.delay(1500); listState.scrollBy(900f) }
         }
         if (repo.demoOpen in LATER_OPENS) repo.demoOpen = null
     }
     val pinnedIds = p.pinned.filter { id -> active.any { it.id == id } }
 
     // Dragging: a pinned chat (to reorder or drag out) or a list row (to drag up into pins).
-    val listState = rememberLazyListState()
     var barH by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val dh = remember { DragHolder() }
     var dragId by remember { mutableStateOf<String?>(null) }
@@ -425,75 +441,55 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                 }
             },
     ) {
-        // With pins at the top, the chats sit on a sheet that slides up over them and snaps open or shut.
+        // Two cards on the page: your pinned people, then your chats. Everything scrolls together.
         val sheetMode = pins.isNotEmpty() && layout != "List" && layout != "Dock"
-        // The list sits flat on the screen's own background, so the whole page reads as one surface.
-        val sheetBg = t.bg
-        var pinsH by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val plate = t.plate
+        val onCard = remember(t, plate) { t.copy(bg = plate) }
         var revealTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        // Once the pins have scrolled away, they pop back in with a little bounce when you return to them.
         LaunchedEffect(sheetMode) {
             if (!sheetMode) return@LaunchedEffect
-            var last = 0
-            var dir = 0
-            var armed = false
-            snapshotFlow { Triple(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, listState.isScrollInProgress) }.collect { (idx, off, moving) ->
-                val h = pinsH.takeIf { it > 0 } ?: return@collect
-                val y = if (idx == 0) off else h
-                if (y != last) { dir = if (y > last) 1 else -1; last = y }
-                val pr = y.toFloat() / h
-                // Once the pins were covered, uncovering them plays the jelly rise.
-                // Covered: the pins hide (a negative tick), so they stay hidden until they pop back in.
-                if (pr > 0.85f && !armed) { armed = true; revealTick = -(kotlin.math.abs(revealTick) + 1) }
-                if (armed && pr < 0.7f) { armed = false; revealTick = kotlin.math.abs(revealTick) + 1 }
-                if (!moving && idx == 0 && off in 1 until h) {
-                    val collapse = when { pr > 0.85f -> true; pr < 0.15f -> false; else -> dir > 0 }
-                    if (collapse && !listState.canScrollForward) return@collect
-                    launch { if (collapse) listState.animateScrollToItem(1) else listState.animateScrollToItem(0) }
-                }
+            var away = false
+            snapshotFlow { listState.firstVisibleItemIndex > 0 }.collect { gone ->
+                if (gone && !away) { away = true; revealTick = -(kotlin.math.abs(revealTick) + 1) }
+                if (!gone && away) { away = false; revealTick = kotlin.math.abs(revealTick) + 1 }
             }
         }
-        val onSheet = if (sheetMode) Modifier.fillMaxWidth().background(sheetBg).padding(horizontal = 18.dp) else Modifier
+        val onPage = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+        val cardShape = RoundedCornerShape(28.dp)
         val glide = com.jpetrydesign.pyng.ui.kit.LocalMotion.current
         Box(Modifier.fillMaxSize()) {
         // Everything under the top bar is one flat surface, whichever way the pins are laid out.
         Box(Modifier.fillMaxSize().background(t.bg))
         androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
             LazyColumn(
-                Modifier.fillMaxSize().glassSource(haze),
+                Modifier.fillMaxSize().glassSource(haze).drawBehind {
+                    // The chats' card is one shape behind all of them, so rows can glide past each other without breaking it up.
+                    val info = listState.layoutInfo
+                    val seen = info.visibleItemsInfo.filter { (it.key as? String)?.startsWith("r:") == true }
+                    if (seen.isEmpty() || rows.isEmpty()) return@drawBehind
+                    val r = 28.dp.toPx(); val side = 12.dp.toPx()
+                    val top = if (seen.first().key == "r:" + rows.first().id) (seen.first().offset - info.viewportStartOffset).toFloat() else -r
+                    val bottom = if (seen.last().key == "r:" + rows.last().id) (seen.last().let { it.offset + it.size } - info.viewportStartOffset).toFloat() else size.height + r
+                    drawRoundRect(plate, Offset(side, top), androidx.compose.ui.geometry.Size(size.width - side * 2, bottom - top), androidx.compose.ui.geometry.CornerRadius(r))
+                },
                 state = listState,
-                contentPadding = PaddingValues(start = if (sheetMode) 0.dp else 18.dp, end = if (sheetMode) 0.dp else 18.dp, top = with(density) { if (barH > 0) barH.toDp() else WindowInsets.statusBars.getTop(this).toDp() + 66.dp } + 14.dp, bottom = 150.dp),
+                contentPadding = PaddingValues(top = with(density) { if (barH > 0) barH.toDp() else WindowInsets.statusBars.getTop(this).toDp() + 66.dp } + 4.dp, bottom = 150.dp),
             ) {
                 if (sheetMode) {
                     item("pins") {
-                        // Held in place while the sheet scrolls over it, dimming slightly as it's covered.
+                        // Layouts that bring their own cards or backdrop sit straight on the page.
+                        val own = layout == "Cards" || layout == "Spotlight" || p.opt("pinBack").let { it.isNotEmpty() && it != "None" }
                         Box(
-                            Modifier.fillMaxWidth().onSizeChanged { pinsH = it.height }.graphicsLayer {
-                                // Once the sheet is all the way up the pins stay hidden, so they never drift up behind the top bar.
-                                val covered = listState.firstVisibleItemIndex != 0
-                                val off = if (!covered) listState.firstVisibleItemScrollOffset.toFloat() else pinsH.toFloat()
-                                val pr = if (covered) 1f else if (pinsH > 0) (off / pinsH).coerceIn(0f, 1f) else 0f
-                                val tail = ((pr - 0.75f) / 0.25f).coerceIn(0f, 1f)
-                                translationY = off
-                                alpha = (1f - 0.35f * pr) * (1f - tail * tail * (3f - 2f * tail))
-                                scaleX = 1f - 0.04f * pr
-                                scaleY = 1f - 0.04f * pr
-                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
-                            }.padding(horizontal = if (layout == "Grid" || layout == "Large") 12.dp else 18.dp),
-                        ) { PinnedArea(layout, pins, pinCtl, p.pinStyle, revealTick) }
-                    }
-                    item("sheetTop") {
-                        // No card edge: the list's top fades in, and a slim line in the theme color marks where it starts.
-                        Box(
-                            Modifier.fillMaxWidth().height(22.dp)
-                                .background(Brush.verticalGradient(0f to sheetBg.copy(alpha = 0f), 0.6f to sheetBg)),
-                            contentAlignment = Alignment.TopCenter,
-                        ) { Box(Modifier.padding(top = 9.dp).size(56.dp, 3.dp).clip(RoundedCornerShape(1.5.dp)).background(t.p.copy(alpha = if (t.dark) 0.30f else 0.26f))) }
+                            onPage.padding(bottom = if (own) 0.dp else 10.dp)
+                                .then(if (own) Modifier else Modifier.background(plate, cardShape).padding(start = if (layout == "Grid" || layout == "Large") 6.dp else 14.dp, end = if (layout == "Grid" || layout == "Large") 6.dp else 14.dp, top = 12.dp)),
+                        ) { androidx.compose.runtime.CompositionLocalProvider(LocalTok provides if (own) t else onCard) { PinnedArea(layout, pins, pinCtl, p.pinStyle, revealTick) } }
                     }
                 } else if (pins.isEmpty() && rows.isNotEmpty()) {
                     item("nopins") {
                         DisposableEffect(Unit) { onDispose { dh.zone = null } }
                         Row(
-                            Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                            onPage.padding(bottom = 10.dp)
                                 .onGloballyPositioned { c -> dh.home?.let { h -> runCatching { dh.zone = h.localBoundingBoxOf(c) } } }
                                 .clip(RoundedCornerShape(26.dp)).pane(RoundedCornerShape(26.dp)).padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -507,10 +503,10 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         }
                     }
                 }
-                if (rows.isEmpty() && repo.loading && all.isEmpty()) item("skeleton") { Box(onSheet) { SkeletonRows(t) } }
+                if (rows.isEmpty() && repo.loading && all.isEmpty()) item("skeleton") { Box(onPage.background(plate, cardShape).padding(horizontal = 4.dp, vertical = 8.dp)) { SkeletonRows(onCard) } }
                 if (rows.isEmpty() && !repo.loading) {
                     item("empty") {
-                        Column(onSheet.fillMaxWidth().padding(vertical = 64.dp, horizontal = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(onPage.background(plate, cardShape).padding(vertical = 64.dp, horizontal = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(84.dp).clip(CircleShape).background(t.tone), contentAlignment = Alignment.Center) { Ico(if (repo.loadError != null) Icons.warn else Icons.message, t.p, 36.dp, 1.7f) }
                             Spacer(Modifier.height(12.dp))
                             T(if (repo.loadError != null) "Couldn't load your chats" else "Nothing here yet", size = 18.sp, weight = FontWeight.SemiBold)
@@ -528,10 +524,14 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         }
                     }
                 }
-                if (unknownIds.isNotEmpty() && !editPins) item("unknown") { Box(onSheet) { UnknownCard(unknownIds.size) { unknownSheet = true } } }
+                if (unknownIds.isNotEmpty() && !editPins) item("unknown") { Box(Modifier.fillMaxWidth().padding(bottom = 10.dp)) { UnknownCard(unknownIds.size) { unknownSheet = true } } }
                 items(rows, key = { "r:" + it.id }, contentType = { "row" }) { c ->
                     val i = rows.indexOf(c)
-                    Box((if (glide) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) else Modifier).then(onSheet)) { ConvRow(
+                    Box((if (glide) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = Springs.GlideD, stiffness = Springs.GlideS)) else Modifier).fillMaxWidth()
+                        .padding(start = 28.dp, end = 28.dp, top = if (i == 0) 6.dp else 0.dp, bottom = if (i == rows.lastIndex) 6.dp else 0.dp)
+                        // A thin line between chats, starting under the names.
+                        .drawBehind { if (i > 0) drawRect(t.hair, Offset(rowAvatar(p.density).toPx() + 14.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(size.width, 1f).let { s -> s.copy(width = s.width - rowAvatar(p.density).toPx() - 14.dp.toPx()) }) },
+                    ) { androidx.compose.runtime.CompositionLocalProvider(LocalTok provides onCard) { ConvRow(
                         c = c, index = i, pinMark = layout == "List" && c.id in pinnedIds, count = countOf(c), unread = unreadOf(c),
                         typing = typingOf(c), selected = wide && (nav.top as? Route.Thread)?.id == c.id,
                         onOpen = { nav.openChat(c.id) }, onMenu = { menuFor = c },
@@ -548,13 +548,13 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             Selecting.ids = if (c.id in Selecting.ids) Selecting.ids - c.id else Selecting.ids + c.id
                         },
-                    )
+                    ) }
                     }
                 }
                 // Older chats load as you reach the bottom of the list.
                 if (repo.moreConvs == true && !editPins) item("older") {
                     LaunchedEffect(rows.size) { repo.loadOlderConvs() }
-                    Box(onSheet.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Box(onPage.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.CircularProgressIndicator(color = t.soft, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -564,8 +564,8 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                     if (archCount > 0) Triple(Icons.archive, "Archived $archCount", "archived") else null,
                     if (spamCount > 0) Triple(Icons.shield, "Spam $spamCount", "spam") else null,
                 )
-                if (folders.isNotEmpty()) item("folders") { Box(onSheet) { FolderLine(folders) { nav.go(Route.Lists(it)) } } }
-                item("hint") { Box(if (sheetMode) onSheet.heightIn(min = 400.dp) else Modifier.fillMaxWidth()) {
+                if (folders.isNotEmpty()) item("folders") { Box(onPage) { FolderLine(folders) { nav.go(Route.Lists(it)) } } }
+                item("hint") { Box(onPage) {
                     // The swipe tip shows the first two times Home opens, then it's gone for good.
                     val tipRuns = remember { repo.prefs.state.opts["swipeTipRuns"]?.toIntOrNull() ?: 0 }
                     LaunchedEffect(Unit) { if (tipRuns < 2) repo.prefs.setOpt("swipeTipRuns", (tipRuns + 1).toString()) }
@@ -579,14 +579,18 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
             }
 
             // The title bar stays pinned at the top; the chats slide under its frost.
-            com.jpetrydesign.pyng.ui.kit.TopBar(haze, Modifier.align(Alignment.TopCenter).onSizeChanged { barH = it.height }) {
+            com.jpetrydesign.pyng.ui.kit.TopBar(
+                haze, Modifier.align(Alignment.TopCenter).onSizeChanged { barH = it.height },
+                // At the top there's no bar, just the title on the page. It frosts over once something slides under it.
+                shown = { if (listState.firstVisibleItemIndex > 0) 1f else listState.firstVisibleItemScrollOffset / with(density) { 28.dp.toPx() } },
+            ) {
               Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 4.dp, bottom = if (catsOn && !editPins) 10.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         // The big title eases down a size as the chats scroll under it, the One UI way.
-                        T("Messages", size = 28.sp, weight = FontWeight.Bold, letterSpacing = (-0.9).sp, lineHeight = 32.sp, modifier = Modifier.graphicsLayer {
-                            val k = if (listState.firstVisibleItemIndex > 0) 1f else (listState.firstVisibleItemScrollOffset / (140.dp.toPx())).coerceIn(0f, 1f)
-                            val sc = 1f - 0.18f * k
+                        T("Messages", size = 33.sp, weight = FontWeight.Bold, letterSpacing = (-1.2).sp, lineHeight = 40.sp, modifier = Modifier.graphicsLayer {
+                            val k = if (listState.firstVisibleItemIndex > 0) 1f else (listState.firstVisibleItemScrollOffset / (90.dp.toPx())).coerceIn(0f, 1f)
+                            val sc = 1f - 0.3f * k
                             scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                         })
                         // What's unread lives in Today. With Today turned off, "12 unread messages" or "You're all caught up"
@@ -632,7 +636,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
                         }
                     }
                     val photo = p.profilePhoto.ifEmpty { null }
-                    Box(Modifier.align(Alignment.Top)) {
+                    Box {
                         Box(Modifier.size(44.dp).edge(CircleShape, elevation = 8.dp).clip(CircleShape).press(0.92f) { profileMenu = true }) {
                             Avatar(photo, com.jpetrydesign.pyng.ui.kit.initialsOf(p.profileName.ifBlank { "Me" }), 44.dp, t.tone, t.p)
                         }
@@ -668,7 +672,7 @@ fun HomeScreen(nav: Nav, wide: Boolean) {
             val fabAlpha by androidx.compose.animation.core.animateFloatAsState(if ((dragId != null && dragMoved) || editPins) 0f else 1f, label = "fab")
             // Rows fade out before they reach the buttons, so no preview text sits under them.
             // Only a faint haze at the very bottom; the buttons' own shadows lift them off the list.
-            val fadeTo = if (sheetMode) sheetBg else t.bg
+            val fadeTo = t.bg
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(52.dp).graphicsLayer { alpha = fabAlpha }
                     .background(Brush.verticalGradient(0f to fadeTo.copy(alpha = 0f), 1f to fadeTo.copy(alpha = 0.5f))),
@@ -839,7 +843,8 @@ fun ConvRow(
     val compact = p.density == "Compact"
     val nameSize = 16.5f
     val prevSize = 14.5f
-    val av = if (compact) 46.dp else 56.dp
+    val av = rowAvatar(p.density)
+    val padV = if (compact) 8.dp else 12.dp
     val density = LocalDensity.current
     // You can drag a row all the way across; past the trigger point, letting go does the action.
     val maxPx = with(density) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.toPx() }
@@ -915,10 +920,10 @@ fun ConvRow(
                             val rc = rowCoords[0]; val from = openFromNow
                             if (from != null && rc != null && rc.isAttached) {
                                 val b = rc.boundsInRoot(); val ins = inset.toPx(); val avPx = av.toPx()
-                                val padV = (if (compact) 9.dp else 14.dp).toPx()
+                                val top = padV.toPx()
                                 from(com.jpetrydesign.pyng.ui.Morph(
                                     androidx.compose.ui.geometry.Rect(b.left - ins, b.top, b.right + ins, b.bottom), 22.dp.toPx(),
-                                    androidx.compose.ui.geometry.Rect(b.left, b.top + padV, b.left + avPx, b.top + padV + avPx),
+                                    androidx.compose.ui.geometry.Rect(b.left, b.top + top, b.left + avPx, b.top + top + avPx),
                                     c.id,
                                 ))
                             } else openNow()
@@ -962,7 +967,7 @@ fun ConvRow(
                     },
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = inset).padding(vertical = if (compact) 9.dp else 14.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = inset).padding(vertical = padV),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // Hidden while its copy is flying into (or back out of) the chat, so it's only ever seen once.
@@ -984,18 +989,18 @@ fun ConvRow(
                                 .clip(CircleShape).background(t.bg).padding(2.5.dp).border(2.dp, t.soft.copy(alpha = 0.7f), CircleShape),
                         )
                     }
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                T(c.title, size = nameSize.sp, weight = if (hot || bold) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                                T(c.title, size = nameSize.sp, weight = if (hot || bold) FontWeight.Bold else FontWeight.SemiBold, letterSpacing = (-0.2).sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                                 if (pinMark) { Spacer(Modifier.width(6.dp)); Ico(Icons.pinned, t.p, 13.dp, 1.6f, fill = t.p) }
                                 if (muted) { Spacer(Modifier.width(6.dp)); Ico(Icons.bellOff, t.faint, 13.dp, 2.2f) }
                             }
                             Spacer(Modifier.width(14.dp))
                             T(listTime(c.ts), size = 12.5.sp, color = if (hot) t.p else t.soft, weight = if (hot) FontWeight.SemiBold else FontWeight.Normal)
                         }
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(2.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (c.read && !typing && draft == null) { Ico(Icons.read, t.p, 16.dp, 2.2f); Spacer(Modifier.width(6.dp)) }
                             if (draft != null && !typing) { T("Draft:", size = 14.sp, weight = FontWeight.SemiBold, color = t.danger); Spacer(Modifier.width(6.dp)) }
@@ -1011,7 +1016,7 @@ fun ConvRow(
                     }
                 }
                 if (det.code != null) {
-                    Row(Modifier.padding(start = av + 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(start = inset + av + 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(
                             Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(t.tone).clickable {
                                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -1028,9 +1033,11 @@ fun ConvRow(
                 }
             }
         }
-        Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
     }
 }
+
+/** How big the photos in the chat list are. */
+private fun rowAvatar(density: String) = if (density == "Compact") 44.dp else 50.dp
 
 private fun swipeCfg(a: String, c: Conv, pinned: Boolean, muted: Boolean, unread: Boolean, t: com.jpetrydesign.pyng.ui.theme.Tok): Triple<String, String, Color> = when (a) {
     "Archive" -> Triple(Icons.archive, "Archive", t.fill)
@@ -1317,7 +1324,7 @@ private fun PinnedArea(layout: String, all: List<Pin>, ctl: PinCtl, style: Strin
         "Large", "Grid", "Honeycomb" -> {
             val honey = layout == "Honeycomb"
             val cols = if (layout == "Large") 3 else 4
-            val av = if (layout == "Large") 92.dp else if (honey) 78.dp else 84.dp
+            val av = if (layout == "Large") 88.dp else if (honey) 70.dp else 72.dp
             val tiles = look.back == "Tiles"
             val accent = t.pal.plus ?: t.p
             // What sits behind the faces: nothing, a frosted card, a tinted tray, or a color band reaching up behind the title.
@@ -1334,7 +1341,7 @@ private fun PinnedArea(layout: String, all: List<Pin>, ctl: PinCtl, style: Strin
             // Honeycomb: rows of 4 and 3, the short rows shifted half a step so they nest.
             val rows = if (honey) buildList { var i = 0; var four = true; while (i < pins.size) { val n = if (four) 4 else 3; add(pins.subList(i, minOf(pins.size, i + n))); i += n; four = !four } } else pins.chunked(cols)
             Column(
-                Modifier.fillMaxWidth().padding(bottom = 22.dp).then(backMod).padding(top = 6.dp, bottom = if (look.back == "Frosted" || look.back == "Tray") 8.dp else 0.dp),
+                Modifier.fillMaxWidth().padding(bottom = 16.dp).then(backMod).padding(top = 6.dp, bottom = if (look.back == "Frosted" || look.back == "Tray") 8.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(if (honey) 2.dp else if (tiles) 8.dp else 14.dp),
             ) {
                 val rowsN = rows.size
@@ -1861,7 +1868,7 @@ private fun jellyFrames(t: Float, frames: Array<FloatArray>): FloatArray {
 private fun UnknownCard(n: Int, onReview: () -> Unit) {
     val t = LocalTok.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).clip(RoundedCornerShape(20.dp)).pane(RoundedCornerShape(20.dp)).clickable(onClick = onReview)
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(22.dp)).pane(RoundedCornerShape(22.dp)).clickable(onClick = onReview)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

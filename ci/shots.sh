@@ -20,6 +20,8 @@ sleep 15
 
 ONLY=""
 git log -1 --format=%s 2>/dev/null | grep -q "\[today\]" && ONLY="^000-|^00a3-(react|status)|^00w2|^01-|home-dark"
+# A commit marked [home] shoots Messages, its layouts and the dark look across the app.
+git log -1 --format=%s 2>/dev/null | grep -q "\[home\]" && ONLY="^000-(home|dock|today-evening|color)|^00a-home|^01-|^02-|^03-layout|^09-home-cats|^70-fold-home|^75-cover-home|^00a1-(frost|liquid-home)|^11-|^05-home-rowmenu"
 # A commit marked [reply] only shoots answering from Today.
 git log -1 --format=%s 2>/dev/null | grep -q "\[reply\]" && ONLY="^000-today-reply"
 shot() {
@@ -94,6 +96,12 @@ WAIT=8 shot 000-today-mountain --es start Today --es hour 7 --es todaybg Mountai
 WAIT=8 shot 000-today-city --es start Today --es hour 23 --es todaybg City --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-tint --es start Today --es hour 18 --es todaytint app --es mode Dark --es theme Blue
 WAIT=8 shot 000-today-color --es start Today --es todaybg Color --es mode Light --es theme d:Merlot
+WAIT=6 shot 000-home-grey --es mode Dark --es theme Blue
+WAIT=8 shot 000-home-scrolled --es mode Dark --es theme Blue --es open homescroll
+WAIT=6 shot 000-home-black --es mode Dark --es theme Blue --ez black true
+WAIT=6 shot 000-home-light --es mode Light --es theme Blue
+WAIT=8 shot 000-color-dark --es open strip --es mode Dark --es theme Blue
+WAIT=8 shot 000-color-system --es open strip --es mode "'Match system'" --es theme Blue
 WAIT=6 shot 000-dock-navy --es mode Dark --es theme d:Midnight
 WAIT=6 shot 000-dock-light --es mode Light --es theme Blue
 WAIT=8 shot 000-today-missed --es start Today --es open todaymissed --es mode Light --es theme Blue

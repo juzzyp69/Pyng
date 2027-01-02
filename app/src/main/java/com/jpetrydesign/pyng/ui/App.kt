@@ -178,7 +178,8 @@ fun rememberTok(repo: Repo): Tok {
     val pal = Palettes.byKey(look.key, look.c1, look.c2)
     // Solid glass (or Reduce transparency) draws plain surfaces instead of blurring what's behind.
     val solid = p.on("reduceBlur") || p.opt("glass") == "Solid"
-    return remember(pal, dark, solid, p.on("highContrast")) { tok(pal, dark, solid, p.on("highContrast")) }
+    val black = p.on("pureBlack")
+    return remember(pal, dark, solid, p.on("highContrast"), black) { tok(pal, dark, solid, p.on("highContrast"), black) }
 }
 
 @Composable

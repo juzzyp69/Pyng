@@ -750,7 +750,7 @@ private fun SharedSheet(open: Boolean, list: List<SharedPhoto>, nav: Nav, onClos
 // ---------- the bottom bar ----------
 
 /** One step off the page: lighter on dark, darker on light, so the bubble stands out even on a plain background. */
-private fun dockTint(t: Tok): Color = lerp(t.bg, lerp(t.ink, t.p, 0.4f), if (t.dark) 0.27f else 0.1f)
+private fun dockTint(t: Tok): Color = lerp(t.bg, lerp(t.ink, t.p, 0.4f), if (!t.dark) 0.1f else if (t.bg == Color.Black) 0.27f else 0.21f)
 
 /**
  * Bottom right: one frosted bubble holding the switch (a house on Today goes to Chats, a star on Chats goes

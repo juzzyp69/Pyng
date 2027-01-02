@@ -210,9 +210,11 @@ val AddressRx = Regex(
         "(?:,?\\s+[A-Z][A-Za-z.]+(?:\\s+[A-Z][A-Za-z.]+){0,2},?\\s+[A-Z]{2}(?:\\s+\\d{5}(?:-\\d{4})?)?)?"
 )
 
+private val CodeWords = Regex("(?i)\\b(codes?|passcode|verif\\w*|otp|pin)\\b")
 fun detect(text: String): Detected {
     if (text.isEmpty()) return Detected()
-    val code = Regex("\\b(\\d{4,8})\\b").find(text)?.groupValues?.get(1)?.takeIf { Regex("(?i)code|verif|otp|pin").containsMatchIn(text) }
+    // A year ("Happy 2027!") isn't a code, and "shopping" doesn't make one a PIN.
+    val code = if (!CodeWords.containsMatchIn(text)) null else Regex("\\b(\\d{4,8})\\b").findAll(text).map { it.groupValues[1] }.firstOrNull { !(it.length == 4 && it.toInt() in 1950..2099) }
     val track = Regex("\\b1Z[0-9A-Z]{16}\\b").find(text)?.value
     val addr = AddressRx.find(text)?.value
     val dm = Regex("(?i)\\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b[^.?!]*?\\b(\\d{1,2}(:\\d{2})?\\s?(am|pm))").find(text)

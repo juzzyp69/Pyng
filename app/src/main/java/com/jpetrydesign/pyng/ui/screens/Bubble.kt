@@ -1,5 +1,9 @@
 package com.jpetrydesign.pyng.ui.screens
 
+import kotlinx.coroutines.selects.select
+import androidx.compose.animation.animateContentSize
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
 import com.jpetrydesign.pyng.ui.kit.litEdge
 import com.jpetrydesign.pyng.ui.kit.Springs
 
@@ -613,22 +617,27 @@ fun sizeText(b: Long): String = when {
 data class LinkMeta(val title: String, val host: String, val image: String?, val desc: String = "", val icon: String? = null)
 
 object Links {
+    /** What's known about each link. Null means every try has failed so far. */
     val cache = mutableStateMapOf<String, LinkMeta?>()
     private val busy = mutableSetOf<String>()
+    private val failed = HashMap<String, Long>()
+    // Loading belongs to the app, not to the screen: leaving a chat halfway must never strand a preview.
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
+    private var app: android.content.Context? = null
     const val UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36"
     // Social sites hide their preview details from browsers that aren't signed in, but share them
     // with the link-preview crawlers chat apps use. Asking the way those crawlers do gets the card.
     private const val CRAWLER = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
-    private val social = Regex("(^|\\.)(instagram\\.com|instagr\\.am|threads\\.net|threads\\.com|facebook\\.com|fb\\.watch|fb\\.com|x\\.com|twitter\\.com|tiktok\\.com|pinterest\\.com|pin\\.it|snapchat\\.com|linkedin\\.com)$", RegexOption.IGNORE_CASE)
+    private val social = Regex("(^|\\.)(instagram\\.com|instagr\\.am|threads\\.net|threads\\.com|facebook\\.com|fb\\.watch|fb\\.com|x\\.com|twitter\\.com|tiktok\\.com|pinterest\\.com|pin\\.it|snapchat\\.com|linkedin\\.com|reddit\\.com|redd\\.it)$", RegexOption.IGNORE_CASE)
     private var dir: File? = null
 
-    fun init(ctx: android.content.Context) { if (dir == null) dir = File(ctx.cacheDir, "links").apply { mkdirs() } }
+    fun init(ctx: android.content.Context) { if (dir == null) { app = ctx.applicationContext; dir = File(ctx.filesDir, "links").apply { mkdirs() } } }
 
     private fun diskFile(url: String) = dir?.let { File(it, Integer.toHexString(url.hashCode()) + "-" + url.length + ".json") }
 
     private fun readDisk(url: String): LinkMeta? = runCatching {
         val f = diskFile(url) ?: return null
-        if (!f.exists() || System.currentTimeMillis() - f.lastModified() > 14L * 24 * 3600_000) return null
+        if (!f.exists() || System.currentTimeMillis() - f.lastModified() > 180L * 24 * 3600_000) return null
         val o = org.json.JSONObject(f.readText())
         if (o.optString("url") != url) return null
         LinkMeta(o.optString("title"), o.optString("host"), o.optString("image").ifBlank { null }, o.optString("desc"), o.optString("icon").ifBlank { null })
@@ -641,33 +650,88 @@ object Links {
         }
     }
 
-    suspend fun load(url: String) {
-        if (cache.containsKey(url) || !busy.add(url)) return
-        val meta = withContext(Dispatchers.IO) {
-            readDisk(url)?.let { return@withContext it }
-            val host = runCatching { URL(url).host }.getOrDefault("")
-            val first = if (social.containsMatchIn(host)) CRAWLER else UA
-            val a = fetch(url, first)
-            // A page with no picture or title gets a second try the other way.
-            val got = if (a == null || a.image == null || a.title.isBlank()) {
-                val b = fetch(url, if (first == UA) CRAWLER else UA)
-                when {
-                    b == null -> a
-                    a == null -> b
-                    (b.image != null) && (a.image == null) -> b
-                    a.title.isBlank() && b.title.isNotBlank() -> b
-                    else -> a
-                }
-            } else a
-            got?.also { writeDisk(url, it) }
+    /** Gets a link's preview ready. Safe to call as often as you like: a failed one is tried again after a little while. */
+    fun load(url: String) {
+        if (cache[url] != null || url in busy) return
+        if (System.currentTimeMillis() - (failed[url] ?: 0L) < 20_000L) return
+        busy += url
+        scope.launch {
+            val meta = withContext(Dispatchers.IO) { readDisk(url) } ?: find(url)
+            busy -= url
+            if (meta == null) failed[url] = System.currentTimeMillis() else failed -= url
+            cache[url] = meta
         }
-        cache[url] = meta
-        busy.remove(url)
     }
+
+    /** The same for the links in a text that just arrived, picture included, so it's ready before you open the chat. */
+    fun warm(text: String) {
+        if (!text.contains("://") && !text.contains("www.")) return
+        scope.launch {
+            WebLinks.find(text).take(2).forEach { (_, url) ->
+                load(url)
+                val meta = kotlinx.coroutines.withTimeoutOrNull(12_000) { androidx.compose.runtime.snapshotFlow { cache[url] }.first { it != null } }
+                val ctx = app
+                if (meta?.image != null && ctx != null) coil.Coil.imageLoader(ctx).enqueue(picture(ctx, meta.image))
+            }
+        }
+    }
+
+    /** The picture for a preview, asked for the same way everywhere so it's only ever downloaded once. */
+    fun picture(ctx: android.content.Context, url: String): coil.request.ImageRequest =
+        coil.request.ImageRequest.Builder(ctx).data(url).addHeader("User-Agent", UA).crossfade(true).build()
+
+    /** A saved picture's address stopped working (some sites change them): look the link up fresh. */
+    fun refresh(url: String) {
+        if (url in busy || (failed["img:$url"] ?: 0L) > 0L) return
+        failed["img:$url"] = 1L
+        busy += url
+        scope.launch { val m = find(url); busy -= url; if (m?.image != null) cache[url] = m }
+    }
+
+    /**
+     * Asks as a link-preview crawler and as a browser. The likelier one goes first; the other joins in a moment
+     * later (or right away if the first comes back empty), and whichever finds a full preview first wins.
+     */
+    private suspend fun find(url: String): LinkMeta? {
+        val host = runCatching { URL(url).host }.getOrDefault("")
+        val crawl = social.containsMatchIn(host)
+        fun full(m: LinkMeta?) = m != null && m.image != null && m.title.isNotBlank()
+        val first = scope.async(Dispatchers.IO) { fetch(url, if (crawl) CRAWLER else UA) }
+        val second = scope.async(Dispatchers.IO) {
+            val a = kotlinx.coroutines.withTimeoutOrNull(1_200) { first.await() }
+            if (full(a)) null else embed(url, host) ?: fetch(url, if (crawl) UA else CRAWLER)
+        }
+        val got = kotlinx.coroutines.withTimeoutOrNull(11_000) {
+            val early = select<LinkMeta?> { first.onAwait { it }; second.onAwait { it } }
+            if (full(early)) early else {
+                val a = first.await(); val b = second.await()
+                when { full(a) -> a; full(b) -> b; a == null -> b; b == null -> a; a.image == null && b.image != null -> b; a.title.isBlank() -> b; else -> a }
+            }
+        }
+        if (got != null) withContext(Dispatchers.IO) { writeDisk(url, got) }
+        return got
+    }
+
+    /** Sites with an official, open preview service. It answers faster than their pages do. */
+    private fun embed(url: String, host: String): LinkMeta? = runCatching {
+        val api = when {
+            Regex("(^|\\.)(youtube\\.com|youtu\\.be)$").containsMatchIn(host) -> "https://www.youtube.com/oembed?format=json&url="
+            Regex("(^|\\.)tiktok\\.com$").containsMatchIn(host) -> "https://www.tiktok.com/oembed?url="
+            Regex("(^|\\.)reddit\\.com$").containsMatchIn(host) -> "https://www.reddit.com/oembed?url="
+            Regex("(^|\\.)spotify\\.com$").containsMatchIn(host) -> "https://open.spotify.com/oembed?url="
+            else -> return null
+        }
+        val c = (URL(api + java.net.URLEncoder.encode(url, "UTF-8")).openConnection() as HttpURLConnection).apply { connectTimeout = 4000; readTimeout = 5000; setRequestProperty("User-Agent", UA) }
+        if (c.responseCode != 200) { c.disconnect(); return null }
+        val o = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        val title = o.optString("title").trim()
+        if (title.isEmpty()) return null
+        LinkMeta(title, host.removePrefix("www."), o.optString("thumbnail_url").ifBlank { null }, o.optString("author_name"), "https://$host/favicon.ico")
+    }.getOrNull()
 
     private fun fetch(url: String, ua: String): LinkMeta? = runCatching {
         fun open(u: URL) = (u.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 7000; readTimeout = 8000; instanceFollowRedirects = true
+            connectTimeout = 4000; readTimeout = 6000; instanceFollowRedirects = true
             setRequestProperty("User-Agent", ua)
             setRequestProperty("Accept", "text/html,application/xhtml+xml")
             setRequestProperty("Accept-Language", "en-US,en;q=0.9")
@@ -714,32 +778,37 @@ object Links {
 fun LinkCard(url: String, me: Boolean, modifier: Modifier = Modifier, onLong: (() -> Unit)? = null) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val t = LocalTok.current
-    LaunchedEffect(url) { Links.init(ctx); Links.load(url) }
+    // The bars only hold the place for a moment. If a site is slow, the card settles on its name and fills in when it answers.
+    var waited by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(url) {
+        Links.init(ctx); Links.load(url)
+        kotlinx.coroutines.delay(2_500); waited = true
+        repeat(3) { if (Links.cache[url] == null) { kotlinx.coroutines.delay(21_000); Links.load(url) } }
+    }
     val meta = Links.cache[url]
     val host = runCatching { URL(url).host.removePrefix("www.") }.getOrDefault(url)
     var imgFailed by remember(meta?.image) { mutableStateOf(false) }
     val shape = RoundedCornerShape(18.dp)
     Column(
         modifier.widthIn(max = 300.dp).fillMaxWidth().edge(shape, elevation = 2.dp).clip(shape).background(if (t.dark) t.neutral else Color.White)
+            .animateContentSize(androidx.compose.animation.core.spring(0.9f, 420f))
             .holdable(onLong) { runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(android.net.Uri.parse(url))) } },
     ) {
         if (meta?.image != null && !imgFailed) {
-            val req = remember(meta.image) {
-                coil.request.ImageRequest.Builder(ctx).data(meta.image).addHeader("User-Agent", Links.UA).crossfade(true).build()
-            }
+            val req = remember(meta.image) { Links.picture(ctx, meta.image) }
             AsyncImage(
                 req, null, contentScale = ContentScale.Crop,
-                onState = { st -> if (st is coil.compose.AsyncImagePainter.State.Error) imgFailed = true },
+                onState = { st -> if (st is coil.compose.AsyncImagePainter.State.Error) { imgFailed = true; Links.refresh(url) } },
                 modifier = Modifier.fillMaxWidth().aspectRatio(1.91f).background(t.tone),
             )
         }
         Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
-            if (meta == null && !Links.cache.containsKey(url)) {
+            if (meta == null && !waited && !Links.cache.containsKey(url)) {
                 Box(Modifier.fillMaxWidth(0.7f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(t.tone))
                 Spacer(Modifier.height(7.dp))
                 Box(Modifier.fillMaxWidth(0.45f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(t.tone))
             } else {
-                T(meta?.title?.ifBlank { null } ?: host, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 2, lineHeight = 18.sp)
+                T(meta?.title?.ifBlank { null } ?: siteOf(url)?.let { "$it link" } ?: "Open link", size = 14.sp, weight = FontWeight.SemiBold, maxLines = 2, lineHeight = 18.sp)
                 if (!meta?.desc.isNullOrBlank()) {
                     Spacer(Modifier.height(2.dp))
                     T(meta!!.desc, size = 12.5.sp, color = t.soft, maxLines = 2, lineHeight = 16.5.sp)

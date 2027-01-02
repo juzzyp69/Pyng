@@ -107,13 +107,14 @@ fun swatchOf(x: Pal): Brush {
     return Brush.linearGradient(0f to x.p, 0.5f to x.p, 0.5f to second, 1f to second)
 }
 
-fun tok(P: Pal, dark: Boolean, solid: Boolean = false, highContrast: Boolean = false): Tok {
+fun tok(P: Pal, dark: Boolean, solid: Boolean = false, highContrast: Boolean = false, black: Boolean = false): Tok {
     val p = if (dark) P.pd else (P.pt ?: P.p)
     // Dark mode: one scale tinted with the theme's own hue, so the screen, header and sheets sit a few
     // small steps apart instead of a lifted header over a near-black list.
     val bg0 = if (dark) (P.bgd ?: androidx.compose.ui.graphics.lerp(hex("#0B0D12"), (P.grad?.first ?: P.p), 0.08f)) else (P.bg ?: Color.White)
     // A dark background never drifts up into mid-grey: past a point it's taken back down, keeping its tint.
-    val bg = if (dark) darkEnough(bg0) else bg0
+    // Dark mode is a dark grey unless you turn on Pure black.
+    val bg = if (!dark) bg0 else if (black) Color.Black else darkEnough(greyEnough(bg0))
     val step1 = Color.White.copy(alpha = 0.055f).compositeOver(bg)
     val step2 = Color.White.copy(alpha = 0.085f).compositeOver(bg)
     val fill = if (dark) P.pd else P.p
@@ -254,6 +255,16 @@ private fun darkEnough(c: Color): Color {
         if (out.luminance() <= 0.012f) break
     }
     return out
+}
+
+/** Lifts a near-black background to a dark grey (about #18191C), keeping whatever tint it has. */
+private fun greyEnough(c: Color): Color {
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(android.graphics.Color.argb(255, (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()), hsl)
+    if (hsl[2] >= 0.1f) return c
+    if (hsl[1] < 0.03f || hsl[2] < 0.01f) return hex("#18191C")
+    hsl[2] = 0.1f
+    return Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
 }
 
 private fun saturation(c: Color): Float {

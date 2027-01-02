@@ -117,7 +117,7 @@ class MainActivity : FragmentActivity() {
         }
         repo.prefs.edit { pr ->
             // Screenshots skip the What's New card unless they ask for it.
-            var x = pr.copy(toggles = pr.toggles + ("bioLock" to false) + ("todayMove" to i.getBooleanExtra("move", false)) + ("cats" to i.getBooleanExtra("cats", false)) + ("unknownFilter" to true),
+            var x = pr.copy(toggles = pr.toggles + ("bioLock" to false) + ("todayMove" to i.getBooleanExtra("move", false)) + ("pureBlack" to i.getBooleanExtra("black", false)) + ("cats" to i.getBooleanExtra("cats", false)) + ("unknownFilter" to true),
                 seenVersion = if (i.getBooleanExtra("whatsnew", false)) "" else BuildConfig.VERSION_NAME)
             i.getStringExtra("glass")?.let { x = x.copy(opts = x.opts + ("glass" to it)) }
             com.jpetrydesign.pyng.ui.kit.DebugFlags.off = i.getStringExtra("dbg")?.split(',')?.map { it.trim() }?.toSet() ?: emptySet()

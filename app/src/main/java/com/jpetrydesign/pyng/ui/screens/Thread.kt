@@ -151,7 +151,7 @@ fun chatTok(convId: String): Tok {
     if (look == null || (look.key.isEmpty() && look.custom.isEmpty())) return app
     val base = if (look.key.isEmpty()) app else {
         val pal = if (look.key == "chat-custom") Palettes.chatCustom(look) else Palettes.byKey(look.key, p.c1, p.c2)
-        remember(pal, app.dark, app.solid) { tok(pal, app.dark, app.solid, p.on("highContrast")) }
+        remember(pal, app.dark, app.solid, p.on("pureBlack")) { tok(pal, app.dark, app.solid, p.on("highContrast"), p.on("pureBlack")) }
     }
     return remember(base, look.custom) { base.withCustom(look.custom) }
 }
