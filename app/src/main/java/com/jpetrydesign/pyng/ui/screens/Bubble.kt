@@ -693,6 +693,14 @@ object Links {
 
     /** Gets the picture itself before the card shows: its shape, its main color, and whether it's a picture at all. */
     private suspend fun finish(m: LinkMeta): LinkMeta {
+        // YouTube's usual picture has black bars built in. The large one doesn't, but old videos don't have it, so there's a smaller one too.
+        if (m.image != null && m.image.contains("ytimg.com") && m.image.endsWith("/hqdefault.jpg")) {
+            for (size in listOf("maxresdefault", "mqdefault")) look(m.copy(image = m.image.replace("hqdefault", size))).let { if (it.image != null) return it }
+        }
+        return look(m)
+    }
+
+    private suspend fun look(m: LinkMeta): LinkMeta {
         val ctx = app ?: return m
         if (m.image == null) return m
         val got = kotlinx.coroutines.withTimeoutOrNull(7_000) {
@@ -702,7 +710,7 @@ object Links {
         val d = got.drawable ?: return m.copy(image = null)
         val w = d.intrinsicWidth; val h = d.intrinsicHeight
         // A dot or a tiny logo stands in for "no picture" on some sites.
-        if (w < 80 || h < 60) return m.copy(image = null)
+        if (w < 80 || h < 60 || (m.image.contains("ytimg.com") && w <= 120)) return m.copy(image = null)
         val bmp = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap
         // YouTube's picture has black bars above and below; this crops them off.
         val ratio = if (Regex("youtu").containsMatchIn(m.host)) 16f / 9f else w.toFloat() / h

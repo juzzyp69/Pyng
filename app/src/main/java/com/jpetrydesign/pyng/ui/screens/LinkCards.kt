@@ -150,7 +150,7 @@ internal fun LinkFace(style: String, says: LinkSays, icon: String?, modifier: Mo
         return
     }
     when (style) {
-        "Full photo" -> Box(modifier.width(250.dp).clip(shape).aspectRatio(ratio.coerceIn(0.8f, 1.35f)).background(Color(0xFF1B1B20))) {
+        "Full photo" -> Box(modifier.width(250.dp).clip(shape).aspectRatio(ratio.coerceIn(0.8f, 1.12f)).background(Color(0xFF1B1B20))) {
             pic(Modifier.fillMaxSize())
             // The bottom of the picture again, blurred, fading in from above: frost without a hard edge.
             Box(Modifier.fillMaxSize().fade(0.34f, 0.72f, show = true)) { pic(Modifier.fillMaxSize().blur(20.dp)) }
