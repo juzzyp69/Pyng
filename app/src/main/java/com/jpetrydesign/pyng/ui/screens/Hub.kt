@@ -195,7 +195,7 @@ private fun hostOf(url: String) = url.substringAfter("://").substringBefore('/')
 internal fun siteOf(url: String): String? = hostOf(url).let { h -> Sites.firstOrNull { h == it.first || h.endsWith("." + it.first) }?.second }
 
 /** A message that's nothing but a link, in words ("TikTok link"), with where it goes. */
-private fun onlyLink(text: String): Pair<String, String>? {
+internal fun onlyLink(text: String): Pair<String, String>? {
     val s = text.trim()
     val (range, url) = WebLinks.find(s).singleOrNull() ?: return null
     if (s.length - (range.last - range.first + 1) > 1) return null
@@ -203,7 +203,7 @@ private fun onlyLink(text: String): Pair<String, String>? {
 }
 
 /** Long links inside a message become the site's name, so the words around them stay readable. */
-private fun shortLinks(text: String): String =
+internal fun shortLinks(text: String): String =
     WebLinks.find(text).sortedByDescending { it.first.first }.fold(text.trimEnd()) { s, (r, url) -> if (r.last < s.length) s.replaceRange(r, siteOf(url) ?: hostOf(url)) else s }
 
 @Composable

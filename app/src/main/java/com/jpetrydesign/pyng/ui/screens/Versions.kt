@@ -46,6 +46,7 @@ val RELEASES = listOf(
         ),
         fixed = listOf(
             "Link previews no longer get stuck on gray bars\nA slow site shows its name first and fills in when it answers",
+            "The chat list says TikTok link instead of the whole address",
             "A year in a text, like 2027, isn't mistaken for a code",
         ),
     ),

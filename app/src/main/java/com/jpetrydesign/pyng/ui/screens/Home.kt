@@ -860,7 +860,7 @@ fun ConvRow(
         } else "typing…"
         draft != null -> draft
         else -> (if (c.fromMe) "You: " else if (c.group && c.sender.isNotBlank()) c.sender.substringBefore(' ') + ": " else "") +
-            repo.previewOf(c).let { com.jpetrydesign.pyng.data.Tapbacks.summary(it) ?: it }
+            repo.previewOf(c).let { com.jpetrydesign.pyng.data.Tapbacks.summary(it) ?: onlyLink(it)?.first ?: shortLinks(it) }
     }.replace(Regex("\\s*\\n\\s*"), " ")
     val action = if (dx.value > 0) p.opt("swipeR") else p.opt("swipe")
     val cfg = swipeCfg(action, c, p.isPinned(c.id), p.isMuted(c.id), unread, t)
