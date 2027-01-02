@@ -1,7 +1,6 @@
 package com.jpetrydesign.pyng.ui.screens
 
 import kotlinx.coroutines.selects.select
-import androidx.compose.animation.animateContentSize
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 import com.jpetrydesign.pyng.ui.kit.litEdge
@@ -768,7 +767,9 @@ object Links {
             ?: "https://${base.host}/favicon.ico"
         conn.disconnect()
         // A login wall isn't a preview.
-        if (title.equals("Instagram", true) && img == null || title.contains("Log in", true) && img == null) return null
+        if (img == null && (title.equals("Instagram", true) || Regex("(?i)\\b(log ?in|sign ?in|sign ?up)\\b").containsMatchIn(title)) || Regex("/(accounts/)?login").containsMatchIn(base.path)) return null
+        // Nor is a site's own front page, which is what a deleted or private post turns into.
+        if (Regex("(?i)^(tiktok - make your day|reddit - .*|facebook|x|threads)$").matches(title.trim()) && URL(url).path.trim('/').isNotEmpty()) return null
         LinkMeta(title, base.host.removePrefix("www."), img, desc, icon)
     }.getOrNull()
 }
@@ -782,7 +783,7 @@ fun LinkCard(url: String, me: Boolean, modifier: Modifier = Modifier, onLong: ((
     var waited by remember(url) { mutableStateOf(false) }
     LaunchedEffect(url) {
         Links.init(ctx); Links.load(url)
-        kotlinx.coroutines.delay(2_500); waited = true
+        kotlinx.coroutines.delay(6_000); waited = true
         repeat(3) { if (Links.cache[url] == null) { kotlinx.coroutines.delay(21_000); Links.load(url) } }
     }
     val meta = Links.cache[url]
@@ -791,7 +792,6 @@ fun LinkCard(url: String, me: Boolean, modifier: Modifier = Modifier, onLong: ((
     val shape = RoundedCornerShape(18.dp)
     Column(
         modifier.widthIn(max = 300.dp).fillMaxWidth().edge(shape, elevation = 2.dp).clip(shape).background(if (t.dark) t.neutral else Color.White)
-            .animateContentSize(androidx.compose.animation.core.spring(0.9f, 420f))
             .holdable(onLong) { runCatching { ctx.startActivity(com.jpetrydesign.pyng.ui.screens.outside(android.net.Uri.parse(url))) } },
     ) {
         if (meta?.image != null && !imgFailed) {
@@ -802,8 +802,11 @@ fun LinkCard(url: String, me: Boolean, modifier: Modifier = Modifier, onLong: ((
                 modifier = Modifier.fillMaxWidth().aspectRatio(1.91f).background(t.tone),
             )
         }
+        // While it loads, the card is already as big as a full preview, so nothing around it has to move.
+        val loading = meta == null && !waited && !Links.cache.containsKey(url)
+        if (loading) Box(Modifier.fillMaxWidth().aspectRatio(1.91f).background(t.ink.copy(alpha = 0.05f)))
         Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
-            if (meta == null && !waited && !Links.cache.containsKey(url)) {
+            if (loading) {
                 Box(Modifier.fillMaxWidth(0.7f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(t.tone))
                 Spacer(Modifier.height(7.dp))
                 Box(Modifier.fillMaxWidth(0.45f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(t.tone))
